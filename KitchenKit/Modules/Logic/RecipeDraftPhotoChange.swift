@@ -8,7 +8,7 @@ import Foundation
 enum RecipeDraftPhotoChange: Codable, Sendable {
   typealias Attachment = RecipeDraftPhotoStore.Attachment
   typealias Gap = RecipeDraftHistoryPlacement<RecipeMedia.ID>
-  case hero(before: Attachment?, after: Attachment?, removalGap: Gap?)
+  case hero(before: Attachment?, after: Attachment?, placement: Gap?)
   case galleryAdd([Attachment], Gap)
   case galleryRemove(Attachment, Gap)
   case galleryMove(RecipeDraftListEdit<RecipeMedia>)
@@ -35,10 +35,11 @@ enum RecipeDraftPhotoChange: Codable, Sendable {
     var media = session.media ?? []
     do {
       switch self {
-      case .hero(let before, let after, let removalGap):
-        guard after != nil || removalGap != nil,
+      case .hero(let before, let after, let placement):
+        guard (before != nil && after != nil) || placement != nil,
               try Self.applyHero(to: &media, from: forward ? before : after, to: forward ? after : before,
-                                 removalGap: removalGap, store: store) else { return false }
+                                 placement: placement, allowsLaterMedia: before == nil, store: store)
+        else { return false }
       case .galleryAdd(let members, let gap):
         guard try Self.applyGallery(members, at: gap, delivery: forward ? .insertBatch : .removeBatch,
                                     media: &media, store: store) else { return false }
@@ -55,8 +56,14 @@ enum RecipeDraftPhotoChange: Codable, Sendable {
     } catch { return false }
   }
 
-  private static func applyHero(to media: inout [RecipeMedia], from expected: Attachment?, to next: Attachment?,
-                                removalGap: Gap?, store: RecipeDraftPhotoStore) throws -> Bool {
+  private static func applyHero(
+    to media: inout [RecipeMedia], from expected: Attachment?, to next: Attachment?, placement: Gap?,
+    allowsLaterMedia: Bool, store: RecipeDraftPhotoStore
+  ) throws -> Bool {
+    func insertionIndex(in ids: [RecipeMedia.ID]) -> Int? {
+      guard let placement else { return nil }
+      return allowsLaterMedia ? placement.indexAfterLeadingAnchor(in: ids) : placement.index(in: ids)
+    }
     let positions = media.indices.filter { media[$0].role == .hero }
     if let expected {
       guard positions.count == 1, let index = positions.first, expected.matches(media[index]) else { return false }
@@ -64,22 +71,14 @@ enum RecipeDraftPhotoChange: Codable, Sendable {
         guard !media.contains(where: { $0.id == next.photo.id }) else { return false }
         media[index] = try store.restore(next)
       } else {
-        if let removalGap {
-          var remaining = media.map(\.id)
-          remaining.remove(at: index)
-          guard !remaining.contains(expected.photo.id), removalGap.index(in: remaining) == index else { return false }
-        }
+        var remaining = media.map(\.id)
+        remaining.remove(at: index)
+        guard !remaining.contains(expected.photo.id), insertionIndex(in: remaining) == index else { return false }
         media.remove(at: index)
       }
     } else {
-      guard positions.isEmpty, let next, !media.contains(where: { $0.id == next.photo.id }) else { return false }
-      let index: Int
-      if let removalGap {
-        guard let insertion = removalGap.index(in: media.map(\.id)) else { return false }
-        index = insertion
-      } else {
-        index = media.endIndex
-      }
+      guard positions.isEmpty, let next, !media.contains(where: { $0.id == next.photo.id }),
+            let index = insertionIndex(in: media.map(\.id)) else { return false }
       media.insert(try store.restore(next), at: index)
     }
     return true
@@ -116,8 +115,8 @@ enum RecipeDraftPhotoChange: Codable, Sendable {
 }
 
 private extension RecipeDraftHistoryPlacement {
-  /// A picker batch appended as one ordered block. Later appends can remain
-  /// after it, but the accepted leading neighbor still has to anchor that block.
+  /// Later appends can remain after an added photo or batch, but the accepted
+  /// leading neighbor still anchors the original placement.
   func indexAfterLeadingAnchor(in ids: [ID]) -> Int? {
     guard let before else { return 0 }
     guard let index = ids.firstIndex(of: before), ids.lastIndex(of: before) == index else { return nil }
@@ -129,7 +128,7 @@ private extension RecipeDraftHistoryPlacement {
 /// It is never serialized into UndoKit as image bytes.
 enum RecipeDraftPhotoPreparation {
   case hero(before: RecipeMedia?, after: RecipeMedia?)
-  case galleryAdd([RecipeMedia])
+  case galleryAdd([RecipeMedia], adoption: RecipeDraftSessionPhotoAdoption? = nil)
   case galleryRemove(RecipeMedia)
   case galleryMove(RecipeMedia.ID, Int)
 
@@ -165,7 +164,9 @@ enum RecipeDraftPhotoPreparation {
     }
   }
 
-  func prepare(in media: [RecipeMedia], store: RecipeDraftPhotoStore) throws -> RecipeDraftPhotoChange? {
+  @MainActor
+  func prepare(in draft: RecipeEditingDraft, store: RecipeDraftPhotoStore) throws -> RecipeDraftPhotoChange? {
+    let media = draft.session.media ?? []
     let gallery = media.filter { $0.role == .gallery }
     switch self {
     case .hero(let before, let after):
@@ -174,11 +175,20 @@ enum RecipeDraftPhotoPreparation {
       guard positions.count == (before == nil ? 0 : 1), before?.sameAuthoredPhoto(as: current) ?? true else {
         return nil
       }
-      let removalGap = after == nil ? positions.first.map {
-        RecipeDraftPhotoChange.Gap(around: media.map(\.id), at: $0)
-      } : nil
-      return .hero(before: try current.map(store.retain), after: try after.map(store.retain), removalGap: removalGap)
-    case .galleryAdd(let photos):
+      let placement: RecipeDraftPhotoChange.Gap?
+      if before == nil {
+        placement = .init(gapIn: media.map(\.id), at: media.count)
+      } else if after == nil, let index = positions.first {
+        placement = .init(around: media.map(\.id), at: index)
+      } else {
+        placement = nil
+      }
+      return .hero(before: try current.map(store.retain), after: try after.map(store.retain), placement: placement)
+    case .galleryAdd(let photos, let adoption):
+      if let adoption {
+        guard adoption.referenceIndices(in: draft) != nil, !gallery.contains(where: adoption.photo.matchesGalleryPhoto)
+        else { return nil }
+      }
       return .galleryAdd(try photos.map(store.retain), .init(gapIn: gallery.map(\.id), at: gallery.count))
     case .galleryRemove(let target):
       guard let index = gallery.firstIndex(where: { target.sameAuthoredPhoto(as: $0) }) else { return nil }
@@ -186,6 +196,13 @@ enum RecipeDraftPhotoPreparation {
     case .galleryMove(let id, let offset):
       return RecipeDraftListEdit.moving(id, by: offset, in: gallery).map(RecipeDraftPhotoChange.galleryMove)
     }
+  }
+
+  @MainActor
+  func retainAdoptedReference(in draft: RecipeEditingDraft) {
+    guard case .galleryAdd(let photos, let adoption?) = self, let bytes = photos.first?.imageData,
+          let (group, index) = adoption.referenceIndices(in: draft) else { return }
+    draft.finishedSessionReferences[group].photos[index].jpeg = bytes
   }
 
   func fallback(draftID: UUID) -> RecipeDraftPhotoFallback? {
@@ -196,6 +213,19 @@ enum RecipeDraftPhotoPreparation {
       RecipeDraftPhotoFallback(id: UUID(), draftID: draftID, original: original, replacement: nil)
     default: nil
     }
+  }
+}
+
+struct RecipeDraftSessionPhotoAdoption {
+  let closureID: SessionClosure.ID
+  let photo: SessionPhoto
+
+  @MainActor
+  func referenceIndices(in draft: RecipeEditingDraft) -> (Int, Int)? {
+    guard let group = draft.finishedSessionReferences.firstIndex(where: { $0.id == closureID }),
+          let index = draft.finishedSessionReferences[group].photos.firstIndex(where: { $0.photo == photo })
+    else { return nil }
+    return (group, index)
   }
 }
 

@@ -53,6 +53,15 @@ ordered local Undo group. Gallery batches are atomic. A move only changes the
 order, so a description correction follows the moved image. Typing a description
 still uses native text Undo.
 
+Removing a hero records its place among all draft photos. Undo restores it at
+that place while its neighboring identities still match. Redo of a hero addition
+keeps photos appended later in a different window after the restored hero.
+
+Adding a referenced Finished Session photo records an ordinary gallery addition
+in the initiating window. Undo removes the gallery copy and keeps the Session
+reference available. Redo restores the same gallery identity and processed bytes.
+The Session caption and target stay with the reference.
+
 Photo history keeps exact available processed bytes in a device-local,
 content-addressed directory beside the initiating window's history. UndoKit
 retains references to those copies with the ordinary shared group depth.

@@ -16,7 +16,8 @@ public enum RecipeDraftHistoryCommand: Codable, Sendable {
   case removeIngredientSection(IngredientSection.ID)
   case moveIngredientSection(IngredientSection.ID, by: Int)
 
-  case resolveInterpretation(RecipeIngredient.ID, accepting: Bool)
+  /// Resolves the proposal and prior interpretation that the cook reviewed.
+  case resolveInterpretation(IngredientTextReconciliation.Conflict, prior: RecipeIngredient, accepting: Bool)
   case setAlternatives(IngredientAlternative.ID, options: [RecipeIngredient.ID], preferred: RecipeIngredient.ID?)
 
   /// Keep retry fingerprints identical even when the process hash seed changes.
@@ -63,7 +64,7 @@ public enum RecipeDraftHistoryCommand: Codable, Sendable {
     case .addIngredientSection: .addIngredientSection
     case .removeIngredientSection: .removeIngredientSection
     case .moveIngredientSection: .moveIngredientSection
-    case .resolveInterpretation(_, let accepting): accepting ? .acceptInterpretation : .keepDetails
+    case .resolveInterpretation(_, _, let accepting): accepting ? .acceptInterpretation : .keepDetails
     case .setAlternatives: .alternatives
     case .ingredientPrecision(_, let choice): choice.action
     case .addInstructionSection: .addInstructionSection

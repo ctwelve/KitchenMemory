@@ -8,11 +8,23 @@ extension RecipeDraftHistoryChange {
     let value: RecipeDraftIngredientHistoryValue
     let priorConflict: IngredientTextReconciliation.Conflict?
 
-    static func interpretation(_ id: RecipeIngredient.ID, accepting: Bool, in session: RecipeEditSession) -> Self? {
-      guard let line = session.ingredientText?.ingredientLine(id), let conflict = line.conflict,
-            let before = line.ingredient, line.isInterpreted else { return nil }
+    static func interpretation(
+      _ observed: IngredientTextReconciliation.Conflict, prior: RecipeIngredient, accepting: Bool,
+      in session: RecipeEditSession
+    ) -> Self? {
+      let id = observed.id
+      guard prior.id == id, let line = session.ingredientText?.ingredientLine(id), line.isInterpreted,
+            line.conflict == observed, line.source.utf8.elementsEqual(observed.proposed.originalText.utf8),
+            let before = line.ingredient, matchesPriorInterpretation(before, prior) else { return nil }
       return Self(id: id, value: .interpretation(wording: line.source, before: before,
-        after: accepting ? conflict.proposed : before), priorConflict: conflict)
+        after: accepting ? observed.proposed : before), priorConflict: observed)
+    }
+
+    private static func matchesPriorInterpretation(_ current: RecipeIngredient, _ prior: RecipeIngredient) -> Bool {
+      current.originalText.utf8.elementsEqual(prior.originalText.utf8) && current.quantity == prior.quantity
+        && current.unitText == prior.unitText && current.package == prior.package
+        && current.ingredientText == prior.ingredientText && current.preparation == prior.preparation
+        && current.parseState == prior.parseState
     }
 
     static func precision(_ id: RecipeIngredient.ID, choice: RecipeDraftIngredientChoice,

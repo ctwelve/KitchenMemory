@@ -11,7 +11,7 @@ struct RecipeDraftHistoryChange: Codable, Sendable {
     case ingredientRow(IngredientRow)
     case ingredientSection(IngredientSectionEdit)
     case ingredientFields(IngredientFields)
-    case instructionSection(RecipeDraftListEdit<InstructionSection>)
+    case instructionSection(RecipeDraftSectionEdit<InstructionSection>)
     case instructionStep(InstructionSection.ID, RecipeDraftListEdit<InstructionStep>)
     case instructionTemperature(InstructionStep.ID, before: RecipeTemperature?, after: RecipeTemperature?)
     case equipment(RecipeDraftListEdit<EquipmentItem>)
@@ -52,7 +52,8 @@ struct RecipeDraftHistoryChange: Codable, Sendable {
     case .alternatives, .ingredientRow, .ingredientSection, .ingredientFields:
       return applyIngredient(to: &session)
     case .instructionSection(let section):
-      return section.apply(to: &session.instructionSections, forward: isForward)
+      return section.apply(to: &session, sections: \.instructionSections,
+        position: \.instructionPosition, forward: isForward)
     case .instructionStep(let sectionID, let step):
       guard let index = session.instructionSections.firstIndex(where: { $0.id == sectionID }) else { return false }
       return step.apply(to: &session.instructionSections[index].steps, forward: isForward)
@@ -126,7 +127,7 @@ struct RecipeDraftHistoryChange: Codable, Sendable {
 extension RecipeDraftHistoryCommand {
   fileprivate func prepare(in session: RecipeEditSession) -> RecipeDraftHistoryChange.Edit? {
     prepareIngredient(in: session)
-      ?? prepareInstruction(in: session.instructionSections)
+      ?? prepareInstruction(in: session)
       ?? prepareDetails(in: session)
       ?? prepareYield(in: session)
       ?? prepareClaim(in: session)
@@ -145,15 +146,15 @@ extension RecipeDraftHistoryCommand {
     case .moveIngredient(let id, let offset):
       return ingredientRow(id, in: session) { .moving(id, by: offset, in: $0) }
     case .addIngredientSection:
-      return .ingredientSection(.init(edit: .adding(IngredientSection(ingredients: []),
-        to: session.ingredientSections), lines: []))
+      return ingredientSection(.adding(IngredientSection(ingredients: []),
+        to: session.ingredientSections), in: session)
     case .removeIngredientSection(let id):
       guard let section = RecipeDraftListEdit.removing(id, from: session.ingredientSections),
             let item = session.ingredientSections.first(where: { $0.id == id }) else { return nil }
-      return .ingredientSection(.init(edit: section, lines: session.ingredientText?.historyLines(for: item) ?? []))
+      return ingredientSection(section, in: session, lines: session.ingredientText?.historyLines(for: item) ?? [])
     case .moveIngredientSection(let id, let offset):
       return RecipeDraftListEdit.moving(id, by: offset, in: session.ingredientSections)
-        .map { .ingredientSection(.init(edit: $0, lines: [])) }
+        .map { ingredientSection($0, in: session) }
     case .resolveInterpretation, .ingredientPrecision, .setAlternatives:
       return prepareIngredientFields(in: session)
     default: return nil
@@ -199,8 +200,8 @@ extension RecipeDraftHistoryCommand {
     case .setAlternatives(let id, let options, let preferred):
       return IngredientAlternativeEdit(id, options: Set(options), preferred: preferred, in: session)
         .map(RecipeDraftHistoryChange.Edit.alternatives)
-    case .resolveInterpretation(let id, let accepting):
-      return Fields.interpretation(id, accepting: accepting, in: session).map(Edit.ingredientFields)
+    case .resolveInterpretation(let observed, let prior, let accepting):
+      return Fields.interpretation(observed, prior: prior, accepting: accepting, in: session).map(Edit.ingredientFields)
     case .ingredientPrecision(let id, let choice):
       return Fields.precision(id, choice: choice, in: session).map(Edit.ingredientFields)
     default: return nil
@@ -216,17 +217,23 @@ extension RecipeDraftHistoryCommand {
     return .ingredientRow(.init(section: section.id, edit: edit, line: session.ingredientText?.ingredientLine(id)))
   }
 
-  private func prepareInstruction(in sections: [InstructionSection]) -> RecipeDraftHistoryChange.Edit? {
-    typealias Edit = RecipeDraftHistoryChange.Edit
+  private func ingredientSection(_ edit: RecipeDraftListEdit<IngredientSection>, in session: RecipeEditSession,
+                                 lines: [RecipeIngredientTextDraft.Line] = []) -> RecipeDraftHistoryChange.Edit {
+    .ingredientSection(.init(section: .init(edit, sections: session.ingredientSections, links: session.components,
+      position: \.ingredientPosition), lines: lines))
+  }
+
+  private func prepareInstruction(in session: RecipeEditSession) -> RecipeDraftHistoryChange.Edit? {
+    let sections = session.instructionSections
     switch self {
     case .addInstructionSection:
-      return .instructionSection(.adding(InstructionSection(steps: []), to: sections))
+      return instructionSection(.adding(InstructionSection(steps: []), to: sections), in: session)
     case .removeInstructionSection(let id):
-      return RecipeDraftListEdit.removing(id, from: sections).map(Edit.instructionSection)
+      return RecipeDraftListEdit.removing(id, from: sections).map { instructionSection($0, in: session) }
     case .moveInstructionSection(let id, let offset):
-      return RecipeDraftListEdit.moving(id, by: offset, in: sections).map(Edit.instructionSection)
+      return RecipeDraftListEdit.moving(id, by: offset, in: sections).map { instructionSection($0, in: session) }
     case .addInstructionStep(let id):
-      return addStep(to: id, sections: sections)
+      return addStep(to: id, in: session)
     case .removeInstructionStep(let id):
       guard let section = sections.first(where: { $0.steps.contains { $0.id == id } }),
             let edit = RecipeDraftListEdit.removing(id, from: section.steps) else { return nil }
@@ -251,11 +258,17 @@ extension RecipeDraftHistoryCommand {
     return .instructionTemperature(id, before: before, after: after)
   }
 
-  private func addStep(to id: InstructionSection.ID?,
-                       sections: [InstructionSection]) -> RecipeDraftHistoryChange.Edit? {
+  private func instructionSection(_ edit: RecipeDraftListEdit<InstructionSection>, in session: RecipeEditSession)
+    -> RecipeDraftHistoryChange.Edit {
+    .instructionSection(.init(edit, sections: session.instructionSections, links: session.components,
+      position: \.instructionPosition))
+  }
+
+  private func addStep(to id: InstructionSection.ID?, in session: RecipeEditSession) -> RecipeDraftHistoryChange.Edit? {
+    let sections = session.instructionSections
     let step = InstructionStep(text: "")
     if sections.isEmpty, id == nil {
-      return .instructionSection(.adding(InstructionSection(steps: [step]), to: sections))
+      return instructionSection(.adding(InstructionSection(steps: [step]), to: sections), in: session)
     }
     let selected = id.map { id in sections.first { $0.id == id } } ?? sections.last
     guard let selected else { return nil }
@@ -292,10 +305,11 @@ extension RecipeDraftHistoryChange {
   }
 
   struct IngredientSectionEdit: Codable, Sendable {
-    let edit: RecipeDraftListEdit<IngredientSection>
+    let section: RecipeDraftSectionEdit<IngredientSection>
     let lines: [RecipeIngredientTextDraft.Line]
 
     func apply(to session: inout RecipeEditSession, forward: Bool) -> Bool {
+      let edit = section.edit
       if case .membership(let value, _, let insertsForward) = edit, forward != insertsForward,
          let text = session.ingredientText {
         let retainedRows = lines.filter { $0.ingredient != nil && $0.sectionID == nil }
@@ -303,7 +317,8 @@ extension RecipeDraftHistoryChange {
         guard retainedRows.isEmpty ? currentRows.allSatisfy({ $0.conflict == nil }) : currentRows == retainedRows
         else { return false }
       }
-      guard edit.apply(to: &session.ingredientSections, forward: forward) else { return false }
+      guard section.apply(to: &session, sections: \.ingredientSections,
+        position: \.ingredientPosition, forward: forward) else { return false }
       session.prepareIngredientText()
       if case .membership(_, _, let insertsForward) = edit, forward == insertsForward {
         session.ingredientText?.restoreHistoryLines(lines)

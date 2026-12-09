@@ -101,7 +101,7 @@ final class RecipeDraftHistoryHost: MainActorHistoryOperationHandler {
       change = prepared
     } else {
       do {
-        guard let prepared = try stagedPhotos[request.id]?.prepare(in: draft.session.media ?? [], store: photoStore)
+        guard let prepared = try stagedPhotos[request.id]?.prepare(in: draft, store: photoStore)
         else { return .rejected }
         change = Effect(id: request.id, draftID: draft.id, isForward: true, edit: .photo(prepared))
       } catch {
@@ -175,6 +175,8 @@ final class RecipeDraftHistoryHost: MainActorHistoryOperationHandler {
     // same write covers contents and evidence, so a recovered draft never guesses.
     if !inverse {
       drafts.drafts.forEach { $0.abandonDraftRedoWitnesses(scope: token.scope, generation: token.generation) }
+      // Keep newly available reference bytes in the same write as the accepted gallery change.
+      stagedPhotos[change.id]?.retainAdoptedReference(in: draft)
     }
     draft.acceptDraftHistory(edited, witness: RecipeDraftHistoryWitness(
       id: change.id, token: retainedToken, firstSequence: previous?.firstSequence ?? token.sequence,

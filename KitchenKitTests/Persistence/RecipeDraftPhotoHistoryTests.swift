@@ -32,6 +32,33 @@ final class RecipeDraftPhotoHistoryTests: XCTestCase {
     await presented.close()
   }
 
+  func testRedoOfAddedHeroKeepsGalleryPhotoAppendedInAnotherSceneAfterIt() async throws {
+    let fixture = try HistoryFixture()
+    defer { fixture.removeFiles() }
+    let drafts = RecipeDrafts(library: fixture.makeDraftLibrary(), store: fixture.draftStore)
+    let draft = try XCTUnwrap(drafts.begin())
+    let first = try await fixture.openDraftHistory(drafts)
+    let second = RecipeOrganizationHistory(repository: fixture.repository, drafts: drafts)
+    let secondScope = RecipeOrganizationHistoryScope(ownerID: fixture.scope.ownerID, storeID: fixture.scope.storeID,
+      kitchenID: fixture.kitchenID, logicalSceneID: UUID())
+    let secondDirectory = fixture.directory.appendingPathComponent("SecondScene", isDirectory: true)
+    try FileManager.default.createDirectory(at: secondDirectory, withIntermediateDirectories: true)
+    try await second.open(scope: secondScope, historyURL: secondDirectory.appendingPathComponent("History.sqlite"))
+
+    assertDraftPhotoAccepted(try await first.editDraftPhoto(draft.id, command: .replaceHero(Data([1]))))
+    let hero = try XCTUnwrap(draft.session.media?.first)
+    assertDraftPhotoAccepted(try await second.editDraftPhoto(draft.id, command: .addGallery([Data([2])])))
+    let gallery = try XCTUnwrap(draft.session.media?.last)
+    XCTAssertEqual(draft.session.media, [hero, gallery])
+
+    assertOrganizationHistoryAccepted(await first.undo())
+    XCTAssertEqual(draft.session.media, [gallery])
+    assertOrganizationHistoryAccepted(await first.redo())
+    XCTAssertEqual(draft.session.media, [hero, gallery])
+    await second.close()
+    await first.close()
+  }
+
   func testGalleryBatchRefusesAnyChangedMemberButAnOrderOnlyInverseKeepsCorrectedDescription() async throws {
     let fixture = try HistoryFixture()
     defer { fixture.removeFiles() }
@@ -131,6 +158,37 @@ final class RecipeDraftPhotoHistoryTests: XCTestCase {
     assertOrganizationHistoryAccepted(await presented.redo())
     XCTAssertEqual(restored.drafts.first?.session.media, [gallery])
     await presented.close()
+  }
+
+  func testAdoptingFinishedSessionPhotoUsesGalleryUndoAndKeepsTheReference() async throws {
+    let fixture = try ObservationFixture()
+    defer { fixture.remove() }
+    let finished = try fixture.finishPhoto()
+    let (peer, _) = try fixture.observationPeer(for: finished.projection.id)
+    let photo = finished.input.photo
+    let drafts = fixture.drafts()
+    let draft = try drafts.editFromFinishedSession(finished.projection.id,
+      choosing: RecipeSessionObservationSelection(photos: [photo.id]), using: peer)
+    let reference = try XCTUnwrap(draft.finishedSessionReferences.first)
+    XCTAssertNil(reference.photos.first?.jpeg)
+    _ = try peer.attachPhotos([finished.input], intention: finished.intention)
+    let history = try await fixture.base.openDraftHistory(drafts)
+
+    assertDraftPhotoAccepted(try await history.incorporateSessionPhoto(photo.id, from: reference.id,
+      in: draft.id, using: peer))
+    let adopted = try XCTUnwrap(draft.session.media?.first)
+    XCTAssertEqual(adopted.role, .gallery)
+    XCTAssertEqual(adopted.imageData, finished.input.jpeg)
+    XCTAssertNil(adopted.accessibilityLabel)
+
+    assertOrganizationHistoryAccepted(await history.undo())
+    XCTAssertEqual(draft.session.media, [])
+    XCTAssertEqual(draft.finishedSessionReferences.first?.photos.first?.photo, photo)
+    XCTAssertEqual(draft.finishedSessionReferences.first?.photos.first?.jpeg, finished.input.jpeg)
+    assertOrganizationHistoryAccepted(await history.redo())
+    XCTAssertEqual(draft.session.media, [adopted])
+    XCTAssertEqual(try fixture.sessions.session(id: finished.projection.id), .session(finished.projection))
+    await history.close()
   }
 
   func testRetentionFailureLeavesHeroUntilExplicitPreparedReplacementIsConfirmed() async throws {

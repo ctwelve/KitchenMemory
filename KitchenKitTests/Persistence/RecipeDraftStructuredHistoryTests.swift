@@ -149,9 +149,10 @@ final class RecipeDraftStructuredHistoryTests: XCTestCase {
     XCTAssertTrue(input.replaceCharacters(in: NSRange(location: 0, length: 1), with: "2", source: input.document.text))
     XCTAssertTrue(input.completeLines(locale: Locale(identifier: "en_US")))
     let proposal = try XCTUnwrap(input.document.conflicts.first)
+    let prior = try XCTUnwrap(input.document.ingredientLine(proposal.id)?.ingredient)
     let history = try await fixture.openDraftHistory(drafts)
     assertOrganizationHistoryAccepted(try await history.editDraft(draft.id,
-      command: .resolveInterpretation(proposal.id, accepting: false)))
+      command: .resolveInterpretation(proposal, prior: prior, accepting: false)))
     XCTAssertTrue(input.document.conflicts.isEmpty)
     // An unrelated window can move the live object without submitting to this window's history.
     XCTAssertTrue(draft.moveIngredient(proposal.id, by: 1))

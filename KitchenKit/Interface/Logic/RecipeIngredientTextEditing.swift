@@ -22,9 +22,29 @@ public extension RecipeEditingDraft {
 /// contents and carries subsequent precision edits across those contents. History is never encoded.
 @MainActor
 public final class RecipeIngredientTextEditing {
+  private typealias DisplacedComponents = [RecipeComponentLink.ID: DisplacedComponent]
+
+  private struct DisplacedComponent {
+    let section: IngredientSection.ID
+    let fallback: IngredientSection.ID?
+
+    func restoring(_ position: Int?, from previous: [IngredientSection.ID], to current: [IngredientSection.ID])
+      -> Int? {
+      guard !previous.contains(section) else { return nil }
+      if let fallback {
+        guard let index = previous.firstIndex(of: fallback), position == index else { return nil }
+      } else if position != nil {
+        return nil
+      }
+      return current.firstIndex(of: section)
+    }
+  }
+
   private struct Extent {
     let before: Int
     let after: Int
+    var removedOnEdit: DisplacedComponents = [:]
+    var removedOnUndo: DisplacedComponents = [:]
   }
 
   private let draft: RecipeEditingDraft
@@ -79,7 +99,9 @@ public final class RecipeIngredientTextEditing {
     } else {
       restoredIndex = nil
     }
+    var components = draft.session.components
     if let restoredIndex {
+      restoreComponentPositions(&components, to: restoredIndex)
       snapshotIndex = restoredIndex
       value = snapshots[restoredIndex]
     } else {
@@ -87,11 +109,14 @@ public final class RecipeIngredientTextEditing {
       value.replaceCharacters(in: range, with: replacement)
       let cursor = range.location + (replacement as NSString).length
       value.finishEditing(locale: locale, excludingLineAtUTF16Offset: replacement.contains("\n") ? nil : cursor)
+      let removed = repositionComponents(&components, from: draft.session.ingredientSections, to: value.sections)
       snapshots = Array(snapshots.prefix(snapshotIndex + 1)) + [value]
-      edits = Array(edits.prefix(snapshotIndex + 1)) + [Extent(before: NSMaxRange(range), after: cursor)]
+      edits = Array(edits.prefix(snapshotIndex + 1)) + [
+        Extent(before: NSMaxRange(range), after: cursor, removedOnEdit: removed),
+      ]
       snapshotIndex += 1
     }
-    return draft.updateIngredientText(value, from: self)
+    return draft.updateIngredientText(value, components: components, from: self)
   }
 
   /// Applies a native undo/redo outcome when a platform omits its replacement callback.
@@ -108,8 +133,57 @@ public final class RecipeIngredientTextEditing {
     guard isActive else { return false }
     var value = document
     value.finishEditing(locale: locale, excludingLineAtUTF16Offset: offset)
+    var components = draft.session.components
+    let removed = repositionComponents(&components, from: draft.session.ingredientSections, to: value.sections)
+    edits[snapshotIndex]?.removedOnEdit.merge(removed) { existing, latest in
+      guard existing.fallback == latest.section else { return latest }
+      return DisplacedComponent(section: existing.section, fallback: latest.fallback)
+    }
     snapshots[snapshotIndex] = value
-    return draft.updateIngredientText(value, from: self)
+    return draft.updateIngredientText(value, components: components, from: self)
+  }
+
+  private func restoreComponentPositions(_ components: inout [RecipeComponentLink], to restoredIndex: Int) {
+    guard !components.isEmpty else { return }
+    let forward = restoredIndex > snapshotIndex
+    let step = forward ? 1 : -1
+    var previous = draft.session.ingredientSections
+    // A native group can cross several callbacks, each with a different displaced anchor.
+    for destination in stride(from: snapshotIndex + step, through: restoredIndex, by: step) {
+      let edge = forward ? destination : destination + 1
+      let current = snapshots[destination].sections
+      let restoring = forward ? edits[edge]?.removedOnUndo : edits[edge]?.removedOnEdit
+      let displaced = repositionComponents(&components, from: previous, to: current, restoring: restoring ?? [:])
+      if forward {
+        edits[edge]?.removedOnEdit = displaced
+      } else {
+        edits[edge]?.removedOnUndo = displaced
+      }
+      previous = current
+    }
+  }
+
+  private func repositionComponents(_ components: inout [RecipeComponentLink], from previous: [IngredientSection],
+                                    to current: @autoclosure () -> [IngredientSection],
+                                    restoring: DisplacedComponents = [:])
+    -> DisplacedComponents {
+    guard !components.isEmpty else { return [:] }
+    let previousIDs = previous.map(\.id)
+    let currentIDs = current().map(\.id)
+    guard previousIDs != currentIDs else { return [:] }
+    let removedIDs = Set(previousIDs).subtracting(currentIDs)
+    let projection = RecipeComponentSectionPositions(from: previousIDs, to: currentIDs)
+    var displaced: DisplacedComponents = [:]
+    for index in components.indices {
+      let id = components[index].id
+      let before = components[index].ingredientPosition
+      let after = restoring[id]?.restoring(before, from: previousIDs, to: currentIDs) ?? projection.projected(before)
+      components[index].ingredientPosition = after
+      if let before, previousIDs.indices.contains(before), removedIDs.contains(previousIDs[before]) {
+        displaced[id] = DisplacedComponent(section: previousIDs[before], fallback: after.map { currentIDs[$0] })
+      }
+    }
+    return displaced
   }
 
   func synchronize(retainingControl: Bool = false) {

@@ -241,7 +241,8 @@ public struct RecipeIngredientTextDraft: Codable, Equatable, Sendable {
       + Array(unrepresented[nil, default: []].reversed())
   }
 
-  func ingredientLine(_ id: RecipeIngredient.ID) -> Line? {
+  /// The text line representing an ingredient with this stable identity.
+  public func ingredientLine(_ id: RecipeIngredient.ID) -> Line? {
     lines.first { $0.sectionID == nil && $0.ingredient?.id == id }
   }
 

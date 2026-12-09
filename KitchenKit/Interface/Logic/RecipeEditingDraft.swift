@@ -71,10 +71,11 @@ public final class RecipeEditingDraft: Identifiable {
     contents.media = media
   }
 
-  func updateIngredientText(_ text: RecipeIngredientTextDraft, from editing: RecipeIngredientTextEditing) -> Bool {
+  func updateIngredientText(_ text: RecipeIngredientTextDraft, components: [RecipeComponentLink],
+                            from editing: RecipeIngredientTextEditing) -> Bool {
     guard ingredientTextEditing === editing, pendingSave == nil else { return false }
     var updated = contents
-    updated.updateIngredientText(text)
+    updated.updateIngredientText(text, components: components)
     guard updated != contents else { return false }
     contents = updated
     changed()

@@ -77,6 +77,27 @@ public extension RecipeDrafts {
   func incorporateSessionPhoto(
     _ id: SessionPhoto.ID, from closureID: SessionClosure.ID, in draftID: UUID, using sessions: CookingSessions
   ) throws -> RecipeMedia.ID {
+    let (draft, position, bytes) = try sessionPhotoForIncorporation(id, from: closureID, in: draftID, using: sessions)
+    let (groupIndex, photoIndex) = position
+    let reference = draft.finishedSessionReferences[groupIndex].photos[photoIndex]
+    if let existing = draft.session.media?.first(where: reference.photo.matchesGalleryPhoto) { return existing.id }
+    let media = RecipeMedia(role: .gallery, imageData: bytes)
+    let previousMedia = draft.session.media
+    draft.replaceSessionObservationMedia((previousMedia ?? []) + [media])
+    draft.finishedSessionReferences[groupIndex].photos[photoIndex].jpeg = bytes
+    guard persist() else {
+      draft.replaceSessionObservationMedia(previousMedia)
+      draft.finishedSessionReferences[groupIndex].photos[photoIndex].jpeg = reference.jpeg
+      throw RecipeSessionObservationError.draftUnavailable
+    }
+    return media.id
+  }
+}
+
+extension RecipeDrafts {
+  func sessionPhotoForIncorporation(
+    _ id: SessionPhoto.ID, from closureID: SessionClosure.ID, in draftID: UUID, using sessions: CookingSessions
+  ) throws -> (RecipeEditingDraft, (group: Int, photo: Int), Data) {
     guard storageIsAvailable, library.ownsSessionKitchen(sessions.kitchenID),
           let draft = drafts.first(where: { $0.id == draftID }), draft.pendingSave == nil else {
       throw RecipeSessionObservationError.draftUnavailable
@@ -92,18 +113,19 @@ public extension RecipeDrafts {
           SessionDigest.sha256(bytes) == reference.photo.digest else {
       throw RecipeSessionObservationError.photoBytesUnavailable
     }
-    let existing = (draft.session.media ?? []).first { $0.role == .gallery && $0.acceptsImageData(bytes) }
-    if let existing { return existing.id }
-    let media = RecipeMedia(role: .gallery, imageData: bytes)
-    let previousMedia = draft.session.media
-    draft.replaceSessionObservationMedia((previousMedia ?? []) + [media])
-    draft.finishedSessionReferences[groupIndex].photos[photoIndex].jpeg = bytes
-    guard persist() else {
-      draft.replaceSessionObservationMedia(previousMedia)
-      draft.finishedSessionReferences[groupIndex].photos[photoIndex].jpeg = reference.jpeg
-      throw RecipeSessionObservationError.draftUnavailable
-    }
-    return media.id
+    return (draft, (groupIndex, photoIndex), bytes)
   }
+}
 
+public extension RecipeEditingDraft {
+  /// Whether this referenced Session photo is already represented in the current Recipe gallery.
+  func containsGalleryPhoto(from reference: RecipeSessionPhotoReference) -> Bool {
+    session.media?.contains(where: reference.photo.matchesGalleryPhoto) == true
+  }
+}
+
+extension SessionPhoto {
+  func matchesGalleryPhoto(_ media: RecipeMedia) -> Bool {
+    media.role == .gallery && media.assetName == RecipeMedia.privateReference(forDigest: digest)
+  }
 }

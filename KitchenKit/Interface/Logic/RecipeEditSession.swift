@@ -167,7 +167,7 @@ public struct RecipeEditSession: Codable, Equatable, Sendable {
       media: media,
       equipment: equipment,
       ingredientSections: ingredients,
-      instructionSections: instructionSections, components: components,
+      instructionSections: instructionSections, components: componentsPositioned(in: ingredients),
       mergedComponentSources: preservedMergeSources
     )
   }

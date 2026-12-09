@@ -107,6 +107,8 @@ public struct RecipeEditor {
     let summary = draft.summary?.trimmingCharacters(in: .whitespacesAndNewlines)
     let ingredientSections = preserveAuthoredValues ? draft.ingredientSections : cleaned(draft.ingredientSections)
     let instructionSections = preserveAuthoredValues ? draft.instructionSections : cleaned(draft.instructionSections)
+    let components = preserveAuthoredValues ? draft.components
+      : positionedComponents(from: draft, ingredients: ingredientSections, instructions: instructionSections)
     return RecipeRevision(
       recipeID: recipeID,
       revisionNumber: number,
@@ -133,8 +135,24 @@ public struct RecipeEditor {
       // revision's own rows. Stable ingredient IDs identify edited requirements.
       ingredientSections: existing == nil ? ingredientSections : reidentified(ingredientSections),
       instructionSections: existing == nil ? instructionSections : reidentified(instructionSections),
-      components: draft.components, mergedComponentSources: draft.mergedComponentSources
+      components: components, mergedComponentSources: draft.mergedComponentSources
     )
+  }
+
+  private func positionedComponents(from draft: RecipeDraft, ingredients: [IngredientSection],
+                                    instructions: [InstructionSection]) -> [RecipeComponentLink] {
+    let links = draft.components
+    guard !links.isEmpty else { return links }
+    let ingredientPositions = RecipeComponentSectionPositions(from: draft.ingredientSections.map(\.id),
+      to: ingredients.map(\.id))
+    let instructionPositions = RecipeComponentSectionPositions(from: draft.instructionSections.map(\.id),
+      to: instructions.map(\.id))
+    return links.map { link in
+      var updated = link
+      updated.ingredientPosition = ingredientPositions.projected(link.ingredientPosition)
+      updated.instructionPosition = instructionPositions.projected(link.instructionPosition)
+      return updated
+    }
   }
 
   private func maintainedClaims(from draft: RecipeDraft, existing: RecipeRevision?, ingredients: [IngredientSection])

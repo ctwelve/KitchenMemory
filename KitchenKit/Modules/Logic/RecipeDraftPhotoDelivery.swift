@@ -6,10 +6,8 @@ import Foundation
 import UndoKit
 
 extension RecipeDraftHistoryHost {
-  func editPhoto(_ draftID: UUID, command: RecipeDraftPhotoCommand, in session: HistorySession,
+  func editPhoto(_ draftID: UUID, input: RecipeDraftPhotoPreparation, in session: HistorySession,
                  operation: HistoryOperation<RecipeDraftHistoryRequest>) async throws -> RecipeDraftPhotoResult {
-    guard let draft = drafts.editableDraft(draftID),
-          let input = RecipeDraftPhotoPreparation(command, from: draft.session.media ?? []) else { return .unchanged }
     let request = RecipeDraftHistoryRequest(draftID: draftID, photo: input.action)
     stagedPhotos[request.id] = input
     defer { stagedPhotos[request.id] = nil; photoFailures.remove(request.id) }

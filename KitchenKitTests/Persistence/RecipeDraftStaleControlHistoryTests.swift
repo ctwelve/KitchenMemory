@@ -9,6 +9,39 @@ import XCTest
 
 @MainActor
 final class RecipeDraftStaleControlHistoryTests: XCTestCase {
+  func testDelayedInterpretationChoiceDoesNotAcceptANewerProposal() async throws {
+    let locale = Locale(identifier: "en_US")
+    var authored = IngredientLineParser.parse("1 tsp salt", locale: locale)
+    authored.parseState = .edited
+    let subject = try await DraftCommandFixture.open(RecipeDraft(title: "Soup", ingredientSections: [
+      IngredientSection(ingredients: [authored]),
+    ]))
+    defer { subject.removeFiles() }
+    let native = subject.draft.beginIngredientTextEditing()
+    XCTAssertTrue(native.replaceCharacters(
+      in: NSRange(location: 0, length: 1), with: "2", source: native.document.text))
+    XCTAssertTrue(native.completeLines(locale: locale))
+    let displayed = try XCTUnwrap(native.document.conflicts.first)
+    let prior = try XCTUnwrap(native.document.ingredientLine(displayed.id)?.ingredient)
+    let choice = RecipeDraftHistoryCommand.resolveInterpretation(displayed, prior: prior, accepting: true)
+
+    XCTAssertTrue(native.replaceCharacters(
+      in: NSRange(location: 0, length: 1), with: "3", source: native.document.text))
+    XCTAssertTrue(native.completeLines(locale: locale))
+    let newer = try XCTUnwrap(native.document.conflicts.first)
+    XCTAssertEqual(newer.id, displayed.id)
+    XCTAssertEqual(newer.proposed.originalText, "3 tsp salt")
+
+    let result = try await subject.history.editDraft(subject.draft.id, command: choice)
+    await subject.history.close()
+    guard case .rejected = result else {
+      XCTFail("A choice for a replaced interpretation must be refused, got \(result)")
+      return
+    }
+    XCTAssertEqual(native.document.conflicts, [newer])
+    XCTAssertEqual(subject.draft.session.ingredientSections.first?.ingredients.first?.quantity?.lowerBound?.numerator, 1)
+  }
+
   func testUndoOfAcceptedInterpretationDoesNotEraseANewerQuantityCorrection() async throws {
     var authored = IngredientLineParser.parse("1 tsp salt", locale: Locale(identifier: "en_US"))
     authored.parseState = .edited
@@ -21,7 +54,8 @@ final class RecipeDraftStaleControlHistoryTests: XCTestCase {
       in: NSRange(location: 0, length: 1), with: "2", source: native.document.text))
     XCTAssertTrue(native.completeLines(locale: Locale(identifier: "en_US")))
     let proposal = try XCTUnwrap(native.document.conflicts.first)
-    try await subject.edit(.resolveInterpretation(proposal.id, accepting: true))
+    let prior = try XCTUnwrap(native.document.ingredientLine(proposal.id)?.ingredient)
+    try await subject.edit(.resolveInterpretation(proposal, prior: prior, accepting: true))
     let accepted = try XCTUnwrap(subject.draft.session.ingredientSections.first?.ingredients.first)
     XCTAssertEqual(accepted.quantity?.lowerBound?.numerator, 2)
 

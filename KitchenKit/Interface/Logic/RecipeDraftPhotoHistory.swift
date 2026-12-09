@@ -44,6 +44,28 @@ extension RecipeOrganizationHistory {
 
   /// Records one photo edit in this logical window's ordered history.
   public func editDraftPhoto(_ draftID: UUID, command: RecipeDraftPhotoCommand) async throws -> RecipeDraftPhotoResult {
+    try await editDraftPhoto(draftID) { drafts in
+      guard let draft = drafts.editableDraft(draftID) else { return nil }
+      return RecipeDraftPhotoPreparation(command, from: draft.session.media ?? [])
+    }
+  }
+
+  /// Incorporates selected Finished Session bytes as one ordinary gallery addition in this window.
+  public func incorporateSessionPhoto(
+    _ id: SessionPhoto.ID, from closureID: SessionClosure.ID, in draftID: UUID, using sessions: CookingSessions
+  ) async throws -> RecipeDraftPhotoResult {
+    try await editDraftPhoto(draftID) { drafts in
+      let (draft, position, bytes) = try drafts.sessionPhotoForIncorporation(id, from: closureID,
+        in: draftID, using: sessions)
+      let photo = draft.finishedSessionReferences[position.group].photos[position.photo].photo
+      let adoption = RecipeDraftSessionPhotoAdoption(closureID: closureID, photo: photo)
+      return .galleryAdd([RecipeMedia(role: .gallery, imageData: bytes)], adoption: adoption)
+    }
+  }
+
+  private func editDraftPhoto(
+    _ draftID: UUID, preparing: @MainActor (RecipeDrafts) throws -> RecipeDraftPhotoPreparation?
+  ) async throws -> RecipeDraftPhotoResult {
     guard let session, let host, let draftHost, let draftOperation else {
       throw RecipeOrganizationHistoryError.notOpen
     }
@@ -51,7 +73,8 @@ extension RecipeOrganizationHistory {
     guard host.pending == nil, host.activeSave == nil, !sessionDeliveryIsBlocked else {
       throw RecipeOrganizationHistoryError.ineligible
     }
-    return try await draftHost.editPhoto(draftID, command: command, in: session, operation: draftOperation)
+    guard let input = try preparing(draftHost.drafts) else { return .unchanged }
+    return try await draftHost.editPhoto(draftID, input: input, in: session, operation: draftOperation)
   }
 
   /// Applies the exact confirmation if the original is still the same authored image.

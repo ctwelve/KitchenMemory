@@ -25,6 +25,14 @@ values where appropriate and preserves unrelated edits. Reversing the yield
 scaling toggle restores its affected amount and unit without rewriting wording.
 Rejected inverses do not create a reciprocal action.
 
+Section edits project component placement through surviving section identities.
+A deleted anchor falls to the next surviving section, or to the appended
+position when none remains. Save applies the same rule when removing empty
+untitled sections. Native heading Undo restores only the placements displaced
+by that text edit and preserves later authored pin, quantity and placement edits.
+Interpretation controls carry the displayed proposal and affected ingredient
+values into admission; a delayed gesture cannot accept a replacement proposal.
+
 Structured history is local to one device and one logical window, even when
 both windows display the same local draft. Deliberate Close does not discard
 the draft or its structured history. The draft identity remains eligible on
@@ -45,6 +53,12 @@ existing drafts needs no migration. Existing saved-Recipe and Session group
 formats are unchanged. Draft group payloads and their version-1 preparation
 journal are device-local. Intermediate development-only draft-history encodings
 before this format landed are not a migration source.
+
+The December repairs add displaced component occurrence evidence to local
+section effects and placement evidence to hero-photo membership effects.
+Intermediate development payloads lacking that evidence are not a migration
+source. Unsafe history is withheld; current authored Recipe and draft meaning
+must remain intact.
 
 A prepared delivery is retained before editing the live draft. Its current
 directional witness is written atomically with the authored state in the local
