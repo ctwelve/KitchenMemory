@@ -87,7 +87,7 @@ public final class RecipeEditingDraft: Identifiable {
     guard case .saving(let command) = phase else { return nil }
     return command
   }
-  /// Whether this draft still requires explicit acceptance before editing and Save.
+  /// Whether this draft still requires explicit acceptance before Save.
   public var isImportCandidate: Bool { phase == .importCandidate }
   /// Whether review and reconciliation choices permit Save and the form is valid or already frozen.
   public var canSaveRevision: Bool {

@@ -186,7 +186,7 @@ final class RecipeDraftHistoryHost: MainActorHistoryOperationHandler {
 extension RecipeDrafts {
   func editableDraft(_ id: UUID) -> RecipeEditingDraft? {
     guard storageIsAvailable, let draft = drafts.first(where: { $0.id == id }),
-          !draft.isImportCandidate, draft.pendingSave == nil else { return nil }
+          draft.pendingSave == nil else { return nil }
     return draft
   }
 }

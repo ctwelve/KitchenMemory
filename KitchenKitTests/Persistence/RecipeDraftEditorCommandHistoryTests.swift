@@ -9,6 +9,25 @@ import XCTest
 
 @MainActor
 final class RecipeDraftEditorCommandHistoryTests: XCTestCase {
+  func testImportReviewCanCorrectInstructionsBeforeAcceptance() async throws {
+    let fixture = try HistoryFixture()
+    defer { fixture.removeFiles() }
+    let drafts = RecipeDrafts(library: fixture.makeDraftLibrary(), store: fixture.draftStore)
+    let candidate = try XCTUnwrap(drafts.review(RecipeImportOption(
+      id: .init(blockIndex: 0, objectIndex: 0), draft: RecipeDraft(title: "Imported Soup"), concerns: [])))
+    let history = try await fixture.openDraftHistory(drafts)
+
+    assertOrganizationHistoryAccepted(try await history.editDraft(candidate.id, command: .addInstructionSection))
+    XCTAssertEqual(candidate.session.instructionSections.count, 1)
+    XCTAssertTrue(candidate.isImportCandidate)
+
+    XCTAssertTrue(drafts.accept(candidate.id))
+    assertOrganizationHistoryAccepted(await history.undo())
+    XCTAssertTrue(candidate.session.instructionSections.isEmpty)
+    XCTAssertFalse(candidate.isImportCandidate)
+    await history.close()
+  }
+
   func testEquipmentMembershipOrderAndPrecisionUndoOfferIndependentSteps() async throws {
     let initial = RecipeDraft(title: "Soup", equipment: [
       EquipmentItem(originalText: "pots", quantity: QuantityExpression(
