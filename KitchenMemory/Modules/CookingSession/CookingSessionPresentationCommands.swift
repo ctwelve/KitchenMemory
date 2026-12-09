@@ -8,12 +8,14 @@ import KitchenKit
 extension CookingSessionPresentationModel {
   @discardableResult
   func start(from recipe: StoredRecipe) -> Bool {
-    return submitCommand { .start(
-      sessionID: CookingSession.ID(),
-      recipeID: recipe.recipe.id,
-      revisionID: recipe.revision.id,
-      startedAt: now()
-    ) }
+    submitCommand {
+      let waiting = delivery.waitingComponentStarts.first { command in
+        guard case let .start(_, recipeID, revisionID, _, _) = command else { return false }
+        return recipeID == recipe.id && revisionID == recipe.revision.id
+      }
+      return waiting ?? .start(sessionID: CookingSession.ID(), recipeID: recipe.id,
+        revisionID: recipe.revision.id, startedAt: now())
+    }
   }
   @discardableResult
   func stopCurrentSession() -> Bool {
@@ -140,6 +142,8 @@ extension CookingSessionPresentationModel {
   private func consume(_ events: [CookingSessionDelivery.Event]) {
     for event in events {
       switch event {
+      case let .waitingComponentStart(id):
+        present(.waitingComponentStart(id))
       case let .failed(pending, failure):
         switch failure {
         case let .command(error): present(.command(error))

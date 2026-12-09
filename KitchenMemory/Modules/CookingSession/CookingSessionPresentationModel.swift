@@ -16,13 +16,20 @@ enum CookingSessionPresentationIssue: Equatable {
   case clipboard
   case command(CookingSessionLogicError)
   case componentStart(RecipeComponentError)
+  case waitingComponentStart(CookingSession.ID)
   case attention(CookingSessionAttention)
 
   var canRetry: Bool {
     switch self {
-    case .clipboard, .attention(.workingScaleConsentChanged): false
-    case let .componentStart(error): error.canRetrySessionStart
+    case .clipboard, .componentStart, .attention(.workingScaleConsentChanged): false
     default: true
+    }
+  }
+
+  var isComponentStart: Bool {
+    switch self {
+    case .componentStart, .waitingComponentStart: true
+    default: false
     }
   }
 
@@ -32,6 +39,7 @@ enum CookingSessionPresentationIssue: Equatable {
     case .clipboard: .sessionIssueClipboard
     case .command: .sessionIssueCommand
     case let .componentStart(error): error.sessionStartMessage
+    case .waitingComponentStart: .sessionComponentStartWaiting
     case .attention(.competingDeletions): .sessionHistoryRestoreConsentChanged
     case .attention(.workingScaleConsentChanged): .ingredientChoiceVersionChanged
     case .attention: .sessionIssueAttention
@@ -134,6 +142,9 @@ final class CookingSessionPresentationModel {
       retryPendingCommands()
     }
     reload()
+    if issue == nil, let waiting = delivery.waitingComponentStarts.last {
+      present(.waitingComponentStart(waiting.sessionID))
+    }
     if let currentSession { prepareReadingPreference(for: currentSession) }
     hasLoaded = true
   }
@@ -158,6 +169,7 @@ final class CookingSessionPresentationModel {
     pendingEntryComposerResumes = [:]
     isShowingEntryComposer = false
     entryComposerOrigin = nil
+    componentStart = nil
     sessions = []
     finishedSessions = []
     deletedSessions = []
@@ -182,11 +194,21 @@ final class CookingSessionPresentationModel {
   }
 
   func retryCurrentIssue() {
-    if !pendingCommands.isEmpty {
+    if case let .waitingComponentStart(id)? = issue {
+      submitCommand { delivery.waitingComponentStarts.first { $0.sessionID == id } }
+    } else if !pendingCommands.isEmpty {
       retryPendingCommands()
     } else {
       reload()
     }
+  }
+
+  func cancelCurrentIssue() {
+    if case let .waitingComponentStart(id)? = issue {
+      delivery.cancelWaitingComponentStart(id)
+      issue = nil
+    }
+    dismissIssuePresentation()
   }
 
   func dismissIssuePresentation() {

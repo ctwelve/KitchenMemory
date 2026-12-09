@@ -198,20 +198,23 @@ final class DefaultsCookingSessionPresentationStore: CookingSessionPresentationS
     }
   }
 
-  var pendingCommands: [PendingCookingSessionCommand] {
+  var deliveryState: CookingSessionDeliveryState {
     get {
-      guard let data = defaults.data(forKey: Self.pendingCommandKey) else { return [] }
+      guard let data = defaults.data(forKey: Self.pendingCommandKey) else { return .init() }
+      if let state = try? decoder.decode(CookingSessionDeliveryState.self, from: data) {
+        return state
+      }
       if let commands = try? decoder.decode([PendingCookingSessionCommand].self, from: data) {
-        return commands
+        return .init(pendingCommands: commands)
       }
       // Slice 14 stored one enum value at this key. Decode it as a one-item
       // outbox so an accepted intention is not lost during the Slice 15 upgrade.
       return (try? decoder.decode(PendingCookingSessionCommand.self, from: data)).map {
-        [$0]
-      } ?? []
+        .init(pendingCommands: [$0])
+      } ?? .init()
     }
     set {
-      guard !newValue.isEmpty else {
+      guard !newValue.pendingCommands.isEmpty || !newValue.waitingComponentStarts.isEmpty else {
         defaults.removeObject(forKey: Self.pendingCommandKey)
         return
       }
@@ -275,7 +278,7 @@ final class DefaultsCookingSessionPresentationStore: CookingSessionPresentationS
 @MainActor
 final class VolatileCookingSessionPresentationStore: CookingSessionPresentationStoring {
   var currentSessionID: CookingSession.ID?
-  var pendingCommands: [PendingCookingSessionCommand] = []
+  var deliveryState = CookingSessionDeliveryState()
   var pendingHistoryPublication: CookingSessionHistoryPublication?
   var entryDrafts: [CookingSessionEntryDraft] = []
   var sessionVisits: [CookingSessionVisit] = []

@@ -236,6 +236,7 @@ extension CookingSessionPresentationModel {
        !deletedSessions.contains(where: { $0.id == observedFinishedSessionID }) {
       dismissObservedFinishedSession()
     }
+    if case .waitingComponentStart? = issue { return }
     if pendingCommands.isEmpty {
       issue = nil
       isShowingIssue = false

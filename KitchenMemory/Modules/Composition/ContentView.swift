@@ -100,12 +100,17 @@ struct ContentView: View {
       if preparedApp?.sessionModel.issue?.canRetry == true {
         Button(.actionTryAgain) { preparedApp?.sessionModel.retryCurrentIssue() }
       }
-      if preparedApp?.sessionModel.delivery.canDiscardRetainedHistory == true {
-        Button(.organizationDiscardRejected, role: .destructive) {
-          preparedApp?.sessionModel.delivery.discardRetainedHistory()
+      if case .waitingComponentStart? = preparedApp?.sessionModel.issue {
+        Button(.actionCancel, role: .destructive) { preparedApp?.sessionModel.cancelCurrentIssue() }
+        Button(.actionNotNow, role: .cancel) { preparedApp?.sessionModel.dismissIssuePresentation() }
+      } else {
+        if preparedApp?.sessionModel.delivery.canDiscardRetainedHistory == true {
+          Button(.organizationDiscardRejected, role: .destructive) {
+            preparedApp?.sessionModel.delivery.discardRetainedHistory()
+          }
         }
+        Button(.actionCancel, role: .cancel) {}
       }
-      Button(.actionCancel, role: .cancel) {}
     } message: {
       if let issue = preparedApp?.sessionModel.issue {
         Text(issue.message)
@@ -342,7 +347,7 @@ private extension ContentView {
         guard let model = preparedApp?.sessionModel else { return false }
         // Save recovery remains beside the readable cook. Clipboard errors and
         // failures outside a cooking destination retain the shell alert.
-        if case .componentStart? = model.issue { return model.isShowingIssue }
+        if model.issue?.isComponentStart == true { return model.isShowingIssue }
         return model.isShowingIssue && (model.currentSession == nil || model.issue == .clipboard)
       },
       set: { isPresented in

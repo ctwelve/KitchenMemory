@@ -82,6 +82,7 @@ final class CookingSessionDelivery {
 
   enum Event {
     case resolved(PendingCookingSessionCommand, PendingCookingSessionResolution)
+    case waitingComponentStart(CookingSession.ID)
     case failed(PendingCookingSessionCommand?, Failure)
   }
 
@@ -110,6 +111,7 @@ final class CookingSessionDelivery {
   var photoBatches: [StagedSessionPhotoBatch] = []
   var photoDeliveryFailed = false
   private var outbox: CookingSessionOutbox
+  private(set) var waitingComponentStarts: [PendingCookingSessionCommand]
   private(set) var entryDrafts: [CookingSessionEntryDraft]
 
   init(service: any CookingSessionServing, store: any CookingSessionPresentationStoring,
@@ -117,7 +119,9 @@ final class CookingSessionDelivery {
     self.service = service
     self.store = store
     self.photoStore = photoStore
-    outbox = CookingSessionOutbox(persistedCommands: store.pendingCommands)
+    let state = store.deliveryState
+    outbox = CookingSessionOutbox(persistedCommands: state.pendingCommands)
+    waitingComponentStarts = state.waitingComponentStarts
     entryDrafts = store.entryDrafts
     pendingHistoryPublication = store.pendingHistoryPublication
     reloadPhotoStaging()
@@ -138,7 +142,8 @@ final class CookingSessionDelivery {
     do {
       guard let command = try makeCommand() else { return Report(requested: nil, events: events) }
       outbox.enqueue(command)
-      store.pendingCommands = outbox.commands
+      waitingComponentStarts.removeAll { $0 == command }
+      persistCommands()
       events += retry()
       return Report(requested: command, events: events)
     } catch {
@@ -161,16 +166,23 @@ final class CookingSessionDelivery {
       return Report(requested: command, events: [])
     }
     outbox.enqueue(command)
-    store.pendingCommands = outbox.commands
+    persistCommands()
     return Report(requested: command, events: retry())
+  }
+
+  func cancelWaitingComponentStart(_ id: CookingSession.ID) {
+    guard let index = waitingComponentStarts.firstIndex(where: { $0.sessionID == id }) else { return }
+    waitingComponentStarts.remove(at: index)
+    persistCommands()
+    didChange()
   }
 
   /// Drains the FIFO until the first unresolved result, preserving exact identities.
   ///
   /// Acceptance applies draft effects before removing the head. Terminal
-  /// classifications also retire the head; attention and thrown failures leave
-  /// it pending and stop later work from overtaking it. Returned events let
-  /// presentation choose dialogs and navigation after delivery is resolved.
+  /// classifications also retire the head. A Start blocked before a root write
+  /// waits for an explicit retry. Uncertain results stay in order at the head.
+  /// Returned events let presentation choose dialogs and navigation.
   func retry() -> [Event] {
     guard !historyRecoveryUnavailable(), !historyInFlight, !otherHistoryDeliveryInFlight() else { return [] }
     defer { didChange() }
@@ -190,17 +202,23 @@ final class CookingSessionDelivery {
           applyDraftAcceptance(for: pending, session: session)
         }
         outbox.retireHead()
-        store.pendingCommands = outbox.commands
+        persistCommands()
         events.append(.resolved(pending, resolution))
       } catch let error as RecipeComponentError {
-        // Admission throws before a root write. Static invalid pins cannot be
-        // fixed by retrying an unchanged revision, but late content can arrive.
-        if !error.canRetrySessionStart {
-          outbox.retireHead()
-          store.pendingCommands = outbox.commands
+        guard case .start = pending else {
+          events.append(.failed(pending, .unavailable))
+          return events
         }
-        events.append(.failed(pending, .componentStart(error)))
-        return events
+        // Logic checks for a retained Start before admission. A component error
+        // comes from admission before any attempt to append a root.
+        outbox.retireHead()
+        if error.canRetrySessionStart {
+          waitingComponentStarts.append(pending)
+          events.append(.waitingComponentStart(pending.sessionID))
+        } else {
+          events.append(.failed(pending, .componentStart(error)))
+        }
+        persistCommands()
       } catch let error as CookingSessionLogicError {
         events.append(.failed(pending, .command(error)))
         return events
@@ -254,11 +272,16 @@ final class CookingSessionDelivery {
   func reset() {
     store.clear()
     outbox = CookingSessionOutbox(persistedCommands: [])
+    waitingComponentStarts = []
     entryDrafts = []
     pendingHistoryPublication = nil
     photoImportTokens.removeAll()
     do { try photoStore?.reset() } catch { photoDeliveryFailed = true }
     reloadPhotoStaging()
+  }
+
+  private func persistCommands() {
+    store.deliveryState = .init(pendingCommands: outbox.commands, waitingComponentStarts: waitingComponentStarts)
   }
 
   private func applyDraftAcceptance(for pending: PendingCookingSessionCommand,

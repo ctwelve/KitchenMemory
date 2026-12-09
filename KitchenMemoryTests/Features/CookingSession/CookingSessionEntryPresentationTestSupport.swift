@@ -164,8 +164,8 @@ final class RecordingEntryStore: CookingSessionPresentationStoring {
   }
 
   var currentSessionID: CookingSession.ID?
-  var pendingCommands: [PendingCookingSessionCommand] = [] {
-    didSet { events.append(.pending(pendingCommands.count)) }
+  var deliveryState = CookingSessionDeliveryState() {
+    didSet { events.append(.pending(deliveryState.pendingCommands.count)) }
   }
   var pendingHistoryPublication: CookingSessionHistoryPublication?
   var entryDrafts: [CookingSessionEntryDraft] = [] {

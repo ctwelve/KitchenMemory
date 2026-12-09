@@ -103,16 +103,25 @@ continuation, confirmed copy, or discard. The outbox is not synchronized and
 does not imply that another device has received the evidence.
 
 Delivery distinguishes domain acceptance, terminal retirement without acceptance,
-and pending failure. Stale restore or closure consent retires and requires a new
-explicit choice; an already completed restore retires idempotently. An empty
-queue does not authorize a composite Submit-and-Finish action. Accepted Entry
-clearing and continuation target mapping cross the existing local storage seam
-before retirement, independently of later navigation success. Launch, external
-refresh, and explicit retry all use the same delivery path.
+pending failure, and a Start waiting for unavailable pinned components. Logic
+checks for a retained root before component prerequisites. A Start that reaches
+the component wait stops before a root write and leaves the FIFO, so other Sessions
+can still accept work. The wait keeps the exact identity, revision, time, and
+multipliers. The cook can try again from the alert or choose Start on that same
+Recipe Revision. Not Now dismisses the alert and keeps the waiting Start. Cancel
+withdraws it. Launch and external refresh leave it available for explicit retry.
 
-The store's encoding, legacy single-command decoding, corrupt-storage policy,
-and reset behavior remain unchanged. Delivery does not claim stronger crash
-durability than the existing UserDefaults adapter provides.
+Stale restore or closure consent retires and requires a new explicit choice;
+an already completed restore retires idempotently. An empty queue does not
+authorize a composite Submit-and-Finish action. Accepted Entry clearing and
+continuation target mapping cross the existing local storage seam before retirement,
+independently of later navigation success. Launch, external refresh, and explicit
+retry all use the same path for queued delivery.
+
+The store persists the FIFO and waiting Starts together, including when a Start
+moves between them. It accepts the existing command-array and single-command
+encodings. Reset clears both states. Durability and corrupt-storage handling
+follow the existing UserDefaults policy.
 
 ## Cooking interaction
 
