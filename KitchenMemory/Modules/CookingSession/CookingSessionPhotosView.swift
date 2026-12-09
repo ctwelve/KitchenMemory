@@ -61,7 +61,7 @@ struct CookingSessionPhotosView: View {
       }
     }
     .fileExporter(isPresented: $showingExport, document: export, contentType: .folder,
-                  defaultFilename: "Cooking Photos") {
+                  defaultFilename: LocalizedStringResource.sessionPhotosTitle.localized(for: locale)) {
       if case .failure = $0 { showingFailure = true }
     }
     .confirmationDialog(.sessionPhotosContinueTitle, isPresented: Binding(
