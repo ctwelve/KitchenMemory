@@ -59,6 +59,7 @@ final class RecipeDraftStructuredHistoryTests: XCTestCase {
     assertOrganizationHistoryAccepted(try await history.editDraft(draft.id,
       command: .removeIngredientSection(section.id)))
     XCTAssertTrue(draft.session.ingredientSections.isEmpty)
+    XCTAssertEqual(input.document.text, "")
     assertOrganizationHistoryAccepted(await history.undo())
     XCTAssertEqual(draft.session.ingredientSections, [section])
     XCTAssertEqual(input.document.lines, retainedLines)
@@ -220,6 +221,31 @@ final class RecipeDraftStructuredHistoryTests: XCTestCase {
     XCTAssertEqual(draft.session.ingredientSections.first?.ingredients, [])
     XCTAssertTrue(input.isActive)
     await history.close()
+  }
+
+  func testMovingTheImplicitIngredientSectionCarriesWhitespaceAndInvalidatesOldNativeRanges() async throws {
+    let root = IngredientSection(ingredients: [RecipeIngredient(originalText: "onion")])
+    let seasoning = IngredientSection(title: "Seasoning", ingredients: [RecipeIngredient(originalText: "salt")])
+    let subject = try await DraftCommandFixture.open(RecipeDraft(title: "Soup", ingredientSections: [root, seasoning]))
+    defer { subject.removeFiles() }
+    let firstInput = subject.draft.beginIngredientTextEditing()
+    XCTAssertTrue(firstInput.replaceCharacters(in: NSRange(location: 0, length: 0), with: "  \n",
+      source: firstInput.document.text))
+    let input = subject.draft.beginIngredientTextEditing()
+    let original = input.document.text
+    XCTAssertTrue(input.replaceCharacters(in: NSRange(location: original.utf16.count, length: 0),
+      with: "!", source: original))
+    let nativeRedo = input.document.text
+    XCTAssertTrue(input.observeNativeUndo(text: original, redoing: false))
+    let revision = input.nativeUndoRevision
+
+    try await subject.edit(.moveIngredientSection(root.id, by: 1))
+    XCTAssertEqual(subject.draft.session.ingredientSections, [seasoning, root])
+    XCTAssertEqual(input.document.text, "# Seasoning\nsalt\n# \n  \nonion")
+    XCTAssertNotEqual(input.nativeUndoRevision, revision)
+    XCTAssertFalse(input.observeNativeUndo(text: nativeRedo, redoing: true))
+    XCTAssertTrue(input.isActive)
+    await subject.history.close()
   }
 
 }

@@ -389,9 +389,12 @@ The narrow Apple-runtime exceptions are `PersonalCloudStatusMonitor`,
 `CloudKitAccountChecker`, and `CloudKitKitchenOwnerIDResolver` under
 `KitchenKit/Interface/Persistence/Cloud/`. The account checker was formerly
 colocated with the monitor; splitting its file does not change this boundary.
-Their deterministic status reducer remains inside the exact gate. Missing
-exception paths fail validation explicitly so a source move cannot silently
-change the accounting.
+Their deterministic status reducer remains inside the exact gate.
+`KitchenKit/Modules/Logic/PrivatePhotoJPEGEncoder.swift` is the narrow ImageIO
+encoding exception: allocation and finalization depend on native runtime
+resources. Input limits, JPEG validation, pixel preparation and photo recovery
+remain inside the exact gate. Missing exception paths fail validation explicitly
+so a source move cannot silently change the accounting.
 
 ### Deterministic property-test corpora
 

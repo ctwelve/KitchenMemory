@@ -37,7 +37,7 @@ public final class SessionPhotoStagingStore {
   public func load() throws -> [StagedSessionPhotoBatch] {
     let content: Data
     do { content = try Data(contentsOf: manifest) } catch let error as CocoaError
-      where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile { return [] }
+      where [.fileReadNoSuchFile, .fileNoSuchFile].contains(error.code) { return [] }
     let document = try JSONDecoder().decode(Document.self, from: content)
     let batches = document.batches
     let photoIDs = batches.flatMap(\.photos).map(\.id)
@@ -137,7 +137,7 @@ public final class SessionPhotoStagingStore {
 
   public func reset() throws {
     do { try FileManager.default.removeItem(at: directory) } catch let error as CocoaError
-      where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile { return }
+      where [.fileNoSuchFile, .fileReadNoSuchFile].contains(error.code) { return }
   }
 
   private func transition(_ id: UUID, from: StagedSessionPhotoBatch.Phase,

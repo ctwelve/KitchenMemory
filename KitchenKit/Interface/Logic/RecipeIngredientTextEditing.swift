@@ -41,15 +41,17 @@ public final class RecipeIngredientTextEditing {
   }
 
   private struct Extent {
+    static var initial: Self { Self(before: 0, after: 0, removedOnEdit: [:]) }
+
     let before: Int
     let after: Int
-    var removedOnEdit: DisplacedComponents = [:]
+    var removedOnEdit: DisplacedComponents
     var removedOnUndo: DisplacedComponents = [:]
   }
 
   private let draft: RecipeEditingDraft
   private var snapshots: [RecipeIngredientTextDraft]
-  private var edits: [Extent?] = [nil]
+  private var edits: [Extent] = [.initial]
   private var snapshotIndex = 0
   /// After a structural change, a native inverse must match a rebased semantic
   /// snapshot instead of interpreting unknown text as a new edit.
@@ -75,7 +77,7 @@ public final class RecipeIngredientTextEditing {
   public func end() {
     draft.retireIngredientTextEditing(self)
     snapshots = [document]
-    edits = [nil]
+    edits = [.initial]
     snapshotIndex = 0
   }
 
@@ -135,7 +137,7 @@ public final class RecipeIngredientTextEditing {
     value.finishEditing(locale: locale, excludingLineAtUTF16Offset: offset)
     var components = draft.session.components
     let removed = repositionComponents(&components, from: draft.session.ingredientSections, to: value.sections)
-    edits[snapshotIndex]?.removedOnEdit.merge(removed) { existing, latest in
+    edits[snapshotIndex].removedOnEdit.merge(removed) { existing, latest in
       guard existing.fallback == latest.section else { return latest }
       return DisplacedComponent(section: existing.section, fallback: latest.fallback)
     }
@@ -152,12 +154,12 @@ public final class RecipeIngredientTextEditing {
     for destination in stride(from: snapshotIndex + step, through: restoredIndex, by: step) {
       let edge = forward ? destination : destination + 1
       let current = snapshots[destination].sections
-      let restoring = forward ? edits[edge]?.removedOnUndo : edits[edge]?.removedOnEdit
-      let displaced = repositionComponents(&components, from: previous, to: current, restoring: restoring ?? [:])
+      let restoring = forward ? edits[edge].removedOnUndo : edits[edge].removedOnEdit
+      let displaced = repositionComponents(&components, from: previous, to: current, restoring: restoring)
       if forward {
-        edits[edge]?.removedOnEdit = displaced
+        edits[edge].removedOnEdit = displaced
       } else {
-        edits[edge]?.removedOnUndo = displaced
+        edits[edge].removedOnUndo = displaced
       }
       previous = current
     }
@@ -197,7 +199,7 @@ public final class RecipeIngredientTextEditing {
           snapshots = rebased
         } else {
           snapshots = [current]
-          edits = [nil]
+          edits = [.initial]
           snapshotIndex = 0
           nativeUndoRevision &+= 1
         }
@@ -220,7 +222,7 @@ public final class RecipeIngredientTextEditing {
     for (snapshot, extent) in zip(snapshots, edits) {
       guard let result = snapshot.rebasingHistorySuffix(oldSuffix, to: newSuffix, previous: previous, current: current)
       else { return nil }
-      if let extent, extent.before > priorLength || extent.after > result.prefixLength { return nil }
+      if extent.before > priorLength || extent.after > result.prefixLength { return nil }
       rebased.append(result.document)
       priorLength = result.prefixLength
     }

@@ -19,6 +19,7 @@ class CoreFrameworkCoverageTest < Minitest::Test
         KitchenKit/Interface/Persistence/Cloud/PersonalCloudStatusMonitor.swift
         KitchenKit/Interface/Persistence/Cloud/CloudKitAccountChecker.swift
         KitchenKit/Interface/Persistence/Cloud/CloudKitKitchenOwnerIDResolver.swift
+        KitchenKit/Modules/Logic/PrivatePhotoJPEGEncoder.swift
         KitchenKit/Modules/Domain/Business.swift
         KitchenKitTests/Test.swift
         Configurations/Testing.xcconfig
@@ -34,9 +35,9 @@ class CoreFrameworkCoverageTest < Minitest::Test
       end
       FileUtils.mkdir_p(File.join(root, "Tools"))
       FileUtils.cp(File.expand_path("../check-core-framework-coverage.sh", __dir__), File.join(root, "Tools"))
-      sources = paths.first(4)
+      sources = paths.first(5)
       report = sources.each_with_index.map do |path, index|
-        count = index == 3 ? covered : 0
+        count = index == 4 ? covered : 0
         "#{index} /runner/repository/#{path} 1 #{count * 10}.00% (#{count}/10)"
       end.join("\n")
       File.write(File.join(root, "report"), report)
@@ -63,7 +64,7 @@ class CoreFrameworkCoverageTest < Minitest::Test
   def test_moved_and_split_runtime_adapters_preserve_the_existing_exclusion
     with_report do |out, err, status|
       assert status.success?, err
-      assert_includes out, "10/10 business-logic executable lines covered (30 runtime-adapter lines excluded)"
+      assert_includes out, "10/10 business-logic executable lines covered (40 runtime-adapter lines excluded)"
     end
   end
 

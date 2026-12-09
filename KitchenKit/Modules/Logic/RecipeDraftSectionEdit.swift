@@ -7,7 +7,9 @@ struct RecipeComponentSectionPositions {
   private let positions: [Int?]
 
   init<ID: Hashable>(from previous: [ID], to current: [ID]) {
-    let indices = Dictionary(zip(current, current.indices), uniquingKeysWith: { first, _ in first })
+    var indices: [ID: Int] = [:]
+    // Assign from the end so the first occurrence supplies the index.
+    for index in current.indices.reversed() { indices[current[index]] = index }
     var next: Int?
     let sectionPositions = previous.reversed().map { id in
       next = indices[id] ?? next

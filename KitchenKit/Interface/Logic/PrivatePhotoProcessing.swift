@@ -20,13 +20,7 @@ public enum PrivatePhotoProcessing {
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceThumbnailMaxPixelSize: maximumPixelSize,
           ] as CFDictionary) else { throw CocoaError(.fileReadCorruptFile) }
-    let output = NSMutableData()
-    guard let destination = CGImageDestinationCreateWithData(output, UTType.jpeg.identifier as CFString, 1, nil) else {
-      throw CocoaError(.fileWriteUnknown)
-    }
-    CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary)
-    guard CGImageDestinationFinalize(destination) else { throw CocoaError(.fileWriteUnknown) }
-    return output as Data
+    return try PrivatePhotoJPEGEncoder.encode(image)
   }
 
   static func isUsableJPEG(_ data: Data) -> Bool {

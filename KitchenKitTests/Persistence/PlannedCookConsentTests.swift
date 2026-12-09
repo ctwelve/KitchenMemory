@@ -63,4 +63,42 @@ struct PlannedCookConsentTests {
     #expect(try service.plan(id: displayed.id)?.isDeleted == false)
     await history.close()
   }
+
+  @Test func unrelatedDateChangePreservesPurchaseAndDeletionConsent() async throws {
+    let fixture = try HistoryFixture(draft: RecipeDraft(title: "Soup", ingredientLines: ["onions"]))
+    defer { fixture.removeFiles() }
+    let plans = PlannedCooks(kitchenID: fixture.kitchenID, recipeRepository: fixture.recipes,
+      repository: SwiftDataPlannedCookRepository(modelContainer: fixture.container))
+    let recipe = try #require(try fixture.recipes.recipe(id: fixture.recipeID))
+    let plan = try plans.create(id: .init(), selection: .init(recipeID: recipe.id, revisionID: recipe.revision.id))
+    let row = try #require(plan.ingredients.first?.id)
+    let shopping = try plans.change(.readiness(row, .needToBuy(.wording("one bag"))), in: plan.id)
+    let displayed = try #require(shopping.shopping.first)
+    let history = RecipeOrganizationHistory(repository: fixture.repository, plannedCooks: plans)
+    try await history.open(scope: fixture.scope, historyURL: fixture.historyURL)
+    let day = try #require(PlannedCookDay(year: 2026, month: 12, day: 12))
+    try plans.change(.date(day), in: plan.id)
+    guard case .accepted = try await history.plan(.purchase(plan.id, request: displayed, kind: .bought)) else {
+      Issue.record("Changing the Plan day did not change the displayed shopping contribution")
+      return
+    }
+    let purchased = try #require(try plans.plan(id: plan.id))
+    #expect(purchased.day == day && purchased.shopping.isEmpty)
+    #expect(purchased.purchases.map(\.current) == [.bought])
+    let selection = PlannedCookStartSelection(plan: purchased)
+    let started = try plans.startCooking(plan.id, expectedSelection: selection)
+    #expect(started.sessionLinks.first?.startSelection == selection)
+    #expect(selection.alternatives.isEmpty)
+
+    let consent = PlannedCookDeletionConsent(plan: started)
+    try plans.change(.date(nil), in: plan.id)
+    guard case .accepted = try await history.plan(.delete(consent)) else {
+      Issue.record("Changing the Plan day did not change its purchases or Session links")
+      return
+    }
+    let deleted = try #require(try plans.plan(id: plan.id))
+    #expect(deleted.isDeleted && deleted.day == nil)
+    #expect(deleted.purchases == started.purchases && deleted.sessionLinks == started.sessionLinks)
+    await history.close()
+  }
 }

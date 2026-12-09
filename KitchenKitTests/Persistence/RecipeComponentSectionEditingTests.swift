@@ -192,4 +192,161 @@ final class RecipeComponentSectionEditingTests: XCTestCase {
     XCTAssertEqual(publication?.recipeID, parent.id)
     XCTAssertEqual(try fixture.recipes.recipe(id: parent.id)?.revision.components, [repinned, repositioned])
   }
+
+  func testSectionRemovalUndoRestoresTheDisplacedComponentAfterReopen() async throws {
+    let subject = try placedComponentDraft(position: 1)
+    let fixture = subject.fixture, draft = subject.draft, link = subject.link
+    defer { fixture.removeFiles() }
+    let sections = draft.session.ingredientSections
+    let input = draft.beginIngredientTextEditing()
+    let onion = (input.document.text as NSString).range(of: "onion").location
+    XCTAssertTrue(input.replaceCharacters(in: NSRange(location: onion, length: 0), with: "  \n",
+      source: input.document.text))
+    let originalText = input.document.text
+    let history = try await fixture.openDraftHistory(subject.drafts)
+
+    assertOrganizationHistoryAccepted(try await history.editDraft(draft.id,
+      command: .removeIngredientSection(sections[1].id)))
+    XCTAssertEqual(draft.session.ingredientSections.map(\.title), ["Prep", "Seasoning", "Serve"])
+    XCTAssertEqual(input.document.text, "# Prep\n  \nonion\n# Seasoning\nsalt\n# Serve\nlemon")
+    XCTAssertEqual(draft.session.components, [link])
+    await history.close()
+
+    let reopened = RecipeDrafts(library: fixture.makeDraftLibrary(), store: fixture.draftStore)
+    let restored = try XCTUnwrap(reopened.drafts.first)
+    let recoveredHistory = try await fixture.openDraftHistory(reopened)
+    assertOrganizationHistoryAccepted(await recoveredHistory.undo())
+    XCTAssertEqual(restored.session.ingredientSections, sections)
+    XCTAssertEqual(restored.session.ingredientText?.text, originalText)
+    XCTAssertEqual(restored.session.components, [link])
+    await recoveredHistory.close()
+  }
+
+  func testCompletingPendingHeadingTracksAComponentAcrossBothRemovedAnchors() throws {
+    let subject = try placedComponentDraft(position: 1)
+    let draft = subject.draft, link = subject.link
+    defer { subject.fixture.removeFiles() }
+    let input = draft.beginIngredientTextEditing()
+    let original = input.document.text
+    let start = (original as NSString).range(of: "# Sauce").location
+    let end = (original as NSString).range(of: "# Seasoning").location + 2
+
+    XCTAssertTrue(input.replaceCharacters(in: NSRange(location: start, length: end - start),
+      with: "", source: original))
+    XCTAssertEqual(draft.session.ingredientSections.map(\.title), ["Prep", "Seasoning", "Serve"])
+    XCTAssertTrue(input.completeLines())
+    XCTAssertEqual(draft.session.ingredientSections.map(\.title), ["Prep", "Serve"])
+    XCTAssertEqual(draft.session.components, [link])
+
+    XCTAssertTrue(input.observeNativeUndo(text: original, redoing: false))
+    XCTAssertEqual(draft.session.ingredientSections.map(\.title), ["Prep", "Sauce", "Seasoning", "Serve"])
+    XCTAssertEqual(draft.session.components, [link])
+  }
+
+  func testFinishingSimpleEditorProjectsComponentFromThePendingHeading() throws {
+    let subject = try placedComponentDraft(position: 3)
+    let draft = subject.draft, link = subject.link
+    defer { subject.fixture.removeFiles() }
+    let input = draft.beginIngredientTextEditing()
+    let original = input.document.text
+    let start = (original as NSString).range(of: "# Serve").location
+
+    XCTAssertTrue(input.replaceCharacters(in: NSRange(location: start, length: 2), with: "", source: original))
+    XCTAssertEqual(draft.session.ingredientSections.last?.title, "Serve")
+    XCTAssertEqual(draft.session.components, [link])
+    XCTAssertTrue(draft.finishIngredientText())
+    XCTAssertEqual(draft.session.ingredientSections.map(\.title), ["Prep", "Sauce", "Seasoning"])
+    XCTAssertEqual(draft.session.ingredientSections.last?.ingredients.map(\.originalText),
+      ["salt", "Serve", "lemon"])
+    var appended = link
+    appended.ingredientPosition = nil
+    XCTAssertEqual(draft.session.components, [appended])
+    XCTAssertFalse(input.isActive)
+  }
+
+  func testCompletingPendingHeadingUsesTheComponentsLaterExplicitPlacement() async throws {
+    let subject = try placedComponentDraft(position: 3)
+    let draft = subject.draft, link = subject.link
+    defer { subject.fixture.removeFiles() }
+    let history = try await subject.fixture.openDraftHistory(subject.drafts)
+    let input = draft.beginIngredientTextEditing()
+    let original = input.document.text
+
+    XCTAssertTrue(input.replaceCharacters(in: NSRange(location: 0, length: original.utf16.count),
+      with: "Prep", source: original))
+    XCTAssertEqual(draft.session.ingredientSections.map(\.title), ["Prep"])
+    var appended = link
+    appended.ingredientPosition = nil
+    XCTAssertEqual(draft.session.components, [appended])
+    var moved = link
+    moved.ingredientPosition = 0
+    assertOrganizationHistoryAccepted(try await history.editDraft(draft.id,
+      command: .editComponent(from: appended, to: moved)))
+
+    XCTAssertTrue(input.completeLines())
+    XCTAssertEqual(draft.session.ingredientSections.map(\.title), [nil])
+    XCTAssertEqual(draft.session.components, [appended])
+    XCTAssertTrue(input.observeNativeUndo(text: original, redoing: false))
+    XCTAssertEqual(draft.session.components, [moved])
+    await history.close()
+  }
+
+  func testUndoOfTheLastHeadingRemovalPreservesAComponentMovedOutOfTheAppendPosition() async throws {
+    let subject = try placedComponentDraft(position: 3)
+    let draft = subject.draft, link = subject.link
+    defer { subject.fixture.removeFiles() }
+    let history = try await subject.fixture.openDraftHistory(subject.drafts)
+    let input = draft.beginIngredientTextEditing()
+    let original = input.document.text
+    let start = (original as NSString).range(of: "\n# Serve").location
+
+    XCTAssertTrue(input.replaceCharacters(in: NSRange(location: start, length: original.utf16.count - start),
+      with: "", source: original))
+    XCTAssertEqual(draft.session.ingredientSections.map(\.title), ["Prep", "Sauce", "Seasoning"])
+    var appended = link
+    appended.ingredientPosition = nil
+    XCTAssertEqual(draft.session.components, [appended])
+    var moved = link
+    moved.ingredientPosition = 0
+    assertOrganizationHistoryAccepted(try await history.editDraft(draft.id,
+      command: .editComponent(from: appended, to: moved)))
+
+    XCTAssertTrue(input.observeNativeUndo(text: original, redoing: false))
+    XCTAssertEqual(draft.session.ingredientSections.map(\.title), ["Prep", "Sauce", "Seasoning", "Serve"])
+    XCTAssertEqual(draft.session.components, [moved])
+    await history.close()
+  }
+
+  private struct PlacedComponentDraft {
+    let fixture: HistoryFixture
+    let drafts: RecipeDrafts
+    let draft: RecipeEditingDraft
+    let link: RecipeComponentLink
+  }
+
+  private func placedComponentDraft(position: Int) throws -> PlacedComponentDraft {
+    let amount = RecipeYield(quantity: .init(kind: .exact, lowerBound: .init(numerator: 1)),
+      unitText: "cup", originalText: "1 cup")
+    let fixture = try HistoryFixture(draft: RecipeDraft(title: "Sauce", recipeYield: amount))
+    do {
+      let sauce = try XCTUnwrap(fixture.recipes.recipe(id: fixture.recipeID))
+      let library = fixture.makeDraftLibrary()
+      let ingredients = [
+        IngredientSection(title: "Prep", ingredients: [RecipeIngredient(originalText: "onion")]),
+        IngredientSection(title: "Sauce", ingredients: [RecipeIngredient(originalText: "pepper")]),
+        IngredientSection(title: "Seasoning", ingredients: [RecipeIngredient(originalText: "salt")]),
+        IngredientSection(title: "Serve", ingredients: [RecipeIngredient(originalText: "lemon")]),
+      ]
+      let link = RecipeComponentLink(recipeID: sauce.id, revisionID: sauce.revision.id,
+        quantity: amount, ingredientPosition: position)
+      let parent = try library.create(from: RecipeDraft(title: "Soup", ingredientSections: ingredients,
+        components: [link]))
+      let drafts = RecipeDrafts(library: library, store: fixture.draftStore)
+      return PlacedComponentDraft(fixture: fixture, drafts: drafts,
+        draft: try XCTUnwrap(drafts.begin(parent)), link: link)
+    } catch {
+      fixture.removeFiles()
+      throw error
+    }
+  }
 }

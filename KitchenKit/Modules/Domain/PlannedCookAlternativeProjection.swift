@@ -9,19 +9,27 @@ extension PlannedCookProjection {
     let choiceIDs: [IngredientAlternative.ID: [PlannedCookOperation.ID]]
   }
 
+  private struct AlternativeChoice {
+    let groupID: IngredientAlternative.ID
+    let id: PlannedCookOperation.ID
+    let optionID: RecipeIngredient.ID?
+  }
+
   func projectedAlternatives(for ingredients: [RecipeIngredient]) -> Alternatives {
     let authored = IngredientAlternativeOptions.groups(in: ingredients)
-    let choices = choiceEvidence.compactMap { operation -> (IngredientAlternative.ID, PlannedCookOperation)? in
-      if case let .chooseAlternative(group, _) = operation.value { return (group, operation) }
+    let choices = choiceEvidence.compactMap { operation -> AlternativeChoice? in
+      if case let .chooseAlternative(group, option) = operation.value {
+        return AlternativeChoice(groupID: group, id: operation.id, optionID: option)
+      }
       return nil
     }
-    let grouped = Dictionary(grouping: choices, by: \.0).mapValues { maximal($0.map(\.1)) }
+    let grouped = Dictionary(grouping: choices, by: \.groupID).mapValues { choices in
+      let heads = Set(graph.maximalNodes(among: choices.map(\.id)))
+      return choices.filter { heads.contains($0.id) }
+    }
     let current = authored.map { group in
       guard let chosen = grouped[group.id], !chosen.isEmpty else { return group }
-      let ids = Set(chosen.map { operation -> RecipeIngredient.ID? in
-        if case let .chooseAlternative(_, option) = operation.value { return option }
-        return nil
-      })
+      let ids = Set(chosen.map(\.optionID))
       return group.choosing(ids.count == 1 ? ids.first.flatMap { $0 } : nil, conflicted: ids.count > 1)
     }
     return Alternatives(groups: current, byRow: Dictionary(

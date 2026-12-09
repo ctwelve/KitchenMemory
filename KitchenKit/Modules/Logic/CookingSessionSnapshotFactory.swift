@@ -125,9 +125,8 @@ struct CookingSessionSnapshotFactory {
     snapshot: ExecutionSnapshot, scale: RecipeScale?,
     alternativeSelections: [IngredientAlternativeSelection]?
   ) -> SessionWorkingScale {
-    let unit = RationalQuantity(numerator: 1)
     // Unit scaling always succeeds and doesn't invent an absent authored yield.
-    let working = scale ?? RecipeScale(baseYield: unit, workingYield: unit)
+    let working = scale ?? .identity
     var yield = snapshot.baseYield
     if let scale {
       yield?.quantity = QuantityExpression(kind: .exact, lowerBound: scale.workingYield)
@@ -135,7 +134,7 @@ struct CookingSessionSnapshotFactory {
     let quantities = snapshot.ingredientSections.flatMap(\.ingredients).compactMap { ingredient
       -> SessionIngredientQuantity? in
       let selected: RecipeIngredient
-      if let working, scale != nil || ingredient.componentID != nil {
+      if scale != nil || ingredient.componentID != nil {
         selected = snapshot.scaledIngredient(ingredient, using: working).ingredient
       } else {
         selected = ingredient.value
@@ -143,7 +142,7 @@ struct CookingSessionSnapshotFactory {
       return selected.quantity.map { .init(ingredientID: ingredient.id, quantity: $0) }
     }
     return SessionWorkingScale(
-      workingYield: yield, exactScale: working?.multiplier ?? unit, quantities: quantities,
+      workingYield: yield, exactScale: working.multiplier, quantities: quantities,
       alternativeSelections: alternativeSelections
     )
   }

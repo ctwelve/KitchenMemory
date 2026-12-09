@@ -46,7 +46,7 @@ final class OrganizationHistoryHost: MainActorHistoryOperationHandler, HistoryHo
   static func readPending(at url: URL, scope: RecipeOrganizationHistoryScope) throws -> Pending? {
     let data: Data
     do { data = try Data(contentsOf: url) } catch let error as CocoaError
-      where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile { return nil }
+      where [.fileReadNoSuchFile, .fileNoSuchFile].contains(error.code) { return nil }
     let retained = try JSONDecoder().decode(Pending.self, from: data)
     guard retained.version == 1, retained.delivery.scope == scope,
           retained.delivery.token.scope == scope.identity else { throw RecipeOrganizationHistoryError.invalidScope }

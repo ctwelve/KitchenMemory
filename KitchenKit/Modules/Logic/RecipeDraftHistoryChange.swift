@@ -59,8 +59,17 @@ struct RecipeDraftHistoryChange: Codable, Sendable {
       return step.apply(to: &session.instructionSections[index].steps, forward: isForward)
     case .instructionTemperature(let id, let before, let after):
       return Self.applyTemperature(id, from: isForward ? before : after, to: isForward ? after : before, in: &session)
-    case .equipment, .equipmentOptional, .equipmentQuantity, .yieldScaling, .yieldQuantity:
-      return applyDetails(to: &session)
+    case .equipment(let edit):
+      return applyEquipment(edit, to: &session)
+    case .equipmentOptional(let id, let before, let after):
+      return Self.applyEquipmentOptional(id, from: isForward ? before : after,
+        to: isForward ? after : before, in: &session)
+    case .equipmentQuantity(let id, let quantity):
+      return applyEquipmentQuantity(quantity, to: id, in: &session)
+    case .yieldScaling(let scaling):
+      return scaling.apply(to: &session.recipeYield, forward: isForward)
+    case .yieldQuantity(let quantity):
+      return applyYieldQuantity(quantity, to: &session)
     case .claims(let change): return change.apply(to: &session, forward: isForward)
     case .component(let change):
       return change.apply(to: &session, forward: isForward)
@@ -91,36 +100,37 @@ struct RecipeDraftHistoryChange: Codable, Sendable {
     return true
   }
 
-  private func applyDetails(to session: inout RecipeEditSession) -> Bool {
-    switch edit {
-    case .equipment(let edit):
-      var items = session.equipment ?? []
-      guard edit.apply(to: &items, forward: isForward) else { return false }
-      session.equipment = items
-      return true
-    case .equipmentOptional(let id, let before, let after):
-      guard let index = session.equipment?.firstIndex(where: { $0.id == id }),
-            session.equipment?[index].isOptional == (isForward ? before : after) else { return false }
-      session.equipment?[index].isOptional = isForward ? after : before
-      return true
-    case .equipmentQuantity(let id, let quantity):
-      guard let index = session.equipment?.firstIndex(where: { $0.id == id }),
-            var items = session.equipment, quantity.apply(to: &items[index].quantity, forward: isForward) else {
-        return false
-      }
-      session.equipment = items
-      return true
-    case .yieldScaling(let scaling):
-      return scaling.apply(to: &session.recipeYield, forward: isForward)
-    case .yieldQuantity(let quantity):
-      guard var yield = session.recipeYield, quantity.apply(to: &yield.quantity, forward: isForward) else {
-        return false
-      }
-      session.recipeYield = yield
-      return true
-    default:
+  private func applyEquipment(_ edit: RecipeDraftListEdit<EquipmentItem>, to session: inout RecipeEditSession) -> Bool {
+    var items = session.equipment ?? []
+    guard edit.apply(to: &items, forward: isForward) else { return false }
+    session.equipment = items
+    return true
+  }
+
+  private static func applyEquipmentOptional(
+    _ id: EquipmentItem.ID, from expected: Bool, to value: Bool, in session: inout RecipeEditSession
+  ) -> Bool {
+    guard let index = session.equipment?.firstIndex(where: { $0.id == id }),
+          session.equipment?[index].isOptional == expected else { return false }
+    session.equipment?[index].isOptional = value
+    return true
+  }
+
+  private func applyEquipmentQuantity(
+    _ quantity: QuantityEdit, to id: EquipmentItem.ID, in session: inout RecipeEditSession
+  ) -> Bool {
+    guard let index = session.equipment?.firstIndex(where: { $0.id == id }),
+          var items = session.equipment, quantity.apply(to: &items[index].quantity, forward: isForward) else {
       return false
     }
+    session.equipment = items
+    return true
+  }
+
+  private func applyYieldQuantity(_ quantity: QuantityEdit, to session: inout RecipeEditSession) -> Bool {
+    guard var yield = session.recipeYield, quantity.apply(to: &yield.quantity, forward: isForward) else { return false }
+    session.recipeYield = yield
+    return true
   }
 }
 

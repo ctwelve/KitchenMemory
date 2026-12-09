@@ -171,6 +171,7 @@ final class RecipeDraftPhotoHistoryTests: XCTestCase {
       choosing: RecipeSessionObservationSelection(photos: [photo.id]), using: peer)
     let reference = try XCTUnwrap(draft.finishedSessionReferences.first)
     XCTAssertNil(reference.photos.first?.jpeg)
+    XCTAssertFalse(draft.containsGalleryPhoto(from: try XCTUnwrap(reference.photos.first)))
     _ = try peer.attachPhotos([finished.input], intention: finished.intention)
     let history = try await fixture.base.openDraftHistory(drafts)
 
@@ -180,13 +181,17 @@ final class RecipeDraftPhotoHistoryTests: XCTestCase {
     XCTAssertEqual(adopted.role, .gallery)
     XCTAssertEqual(adopted.imageData, finished.input.jpeg)
     XCTAssertNil(adopted.accessibilityLabel)
+    let sourcePhoto = try XCTUnwrap(draft.finishedSessionReferences.first?.photos.first)
+    XCTAssertTrue(draft.containsGalleryPhoto(from: sourcePhoto))
 
     assertOrganizationHistoryAccepted(await history.undo())
     XCTAssertEqual(draft.session.media, [])
     XCTAssertEqual(draft.finishedSessionReferences.first?.photos.first?.photo, photo)
     XCTAssertEqual(draft.finishedSessionReferences.first?.photos.first?.jpeg, finished.input.jpeg)
+    XCTAssertFalse(draft.containsGalleryPhoto(from: sourcePhoto))
     assertOrganizationHistoryAccepted(await history.redo())
     XCTAssertEqual(draft.session.media, [adopted])
+    XCTAssertTrue(draft.containsGalleryPhoto(from: sourcePhoto))
     XCTAssertEqual(try fixture.sessions.session(id: finished.projection.id), .session(finished.projection))
     await history.close()
   }
