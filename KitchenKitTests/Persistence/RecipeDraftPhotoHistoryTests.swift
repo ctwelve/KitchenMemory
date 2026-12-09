@@ -110,6 +110,29 @@ final class RecipeDraftPhotoHistoryTests: XCTestCase {
     await history.close()
   }
 
+  func testReopenedUndoRestoresUnavailableHeroAtItsAuthoredPosition() async throws {
+    var hero = RecipeMedia(role: .hero, imageData: Data([9]), accessibilityLabel: "Soup from overhead")
+    hero.imageData = nil
+    let gallery = RecipeMedia(role: .gallery, assetName: "bundled-side-view")
+    let fixture = try HistoryFixture(draft: RecipeDraft(title: "Soup", media: [hero, gallery]))
+    defer { fixture.removeFiles() }
+    let library = fixture.makeDraftLibrary()
+    let drafts = RecipeDrafts(library: library, store: fixture.draftStore)
+    let draft = try XCTUnwrap(drafts.begin(try fixture.recipes.recipe(id: fixture.recipeID)))
+    let history = try await fixture.openDraftHistory(drafts)
+    assertDraftPhotoAccepted(try await history.editDraftPhoto(draft.id, command: .removeHero))
+    XCTAssertEqual(draft.session.media, [gallery])
+    await history.close()
+
+    let restored = RecipeDrafts(library: library, store: fixture.draftStore)
+    let presented = try await fixture.openDraftHistory(restored)
+    assertOrganizationHistoryAccepted(await presented.undo())
+    XCTAssertEqual(restored.drafts.first?.session.media, [hero, gallery])
+    assertOrganizationHistoryAccepted(await presented.redo())
+    XCTAssertEqual(restored.drafts.first?.session.media, [gallery])
+    await presented.close()
+  }
+
   func testRetentionFailureLeavesHeroUntilExplicitPreparedReplacementIsConfirmed() async throws {
     let before = RecipeMedia(role: .hero, imageData: Data([1]), accessibilityLabel: "Original description")
     let fixture = try HistoryFixture(draft: RecipeDraft(title: "Soup", media: [before]))

@@ -8,7 +8,7 @@ import Foundation
 enum RecipeDraftPhotoChange: Codable, Sendable {
   typealias Attachment = RecipeDraftPhotoStore.Attachment
   typealias Gap = RecipeDraftHistoryPlacement<RecipeMedia.ID>
-  case hero(before: Attachment?, after: Attachment?)
+  case hero(before: Attachment?, after: Attachment?, removalGap: Gap?)
   case galleryAdd([Attachment], Gap)
   case galleryRemove(Attachment, Gap)
   case galleryMove(RecipeDraftListEdit<RecipeMedia>)
@@ -16,7 +16,7 @@ enum RecipeDraftPhotoChange: Codable, Sendable {
   var retainedKeys: Set<String> {
     let attachments: [Attachment]
     switch self {
-    case .hero(let before, let after): attachments = [before, after].compactMap { $0 }
+    case .hero(let before, let after, _): attachments = [before, after].compactMap { $0 }
     case .galleryAdd(let retained, _): attachments = retained
     case .galleryRemove(let retained, _): attachments = [retained]
     case .galleryMove: attachments = []
@@ -35,9 +35,10 @@ enum RecipeDraftPhotoChange: Codable, Sendable {
     var media = session.media ?? []
     do {
       switch self {
-      case .hero(let before, let after):
-        guard try Self.applyHero(to: &media, from: forward ? before : after, to: forward ? after : before,
-                                 store: store) else { return false }
+      case .hero(let before, let after, let removalGap):
+        guard after != nil || removalGap != nil,
+              try Self.applyHero(to: &media, from: forward ? before : after, to: forward ? after : before,
+                                 removalGap: removalGap, store: store) else { return false }
       case .galleryAdd(let members, let gap):
         guard try Self.applyGallery(members, at: gap, delivery: forward ? .insertBatch : .removeBatch,
                                     media: &media, store: store) else { return false }
@@ -55,7 +56,7 @@ enum RecipeDraftPhotoChange: Codable, Sendable {
   }
 
   private static func applyHero(to media: inout [RecipeMedia], from expected: Attachment?, to next: Attachment?,
-                                store: RecipeDraftPhotoStore) throws -> Bool {
+                                removalGap: Gap?, store: RecipeDraftPhotoStore) throws -> Bool {
     let positions = media.indices.filter { media[$0].role == .hero }
     if let expected {
       guard positions.count == 1, let index = positions.first, expected.matches(media[index]) else { return false }
@@ -63,11 +64,23 @@ enum RecipeDraftPhotoChange: Codable, Sendable {
         guard !media.contains(where: { $0.id == next.photo.id }) else { return false }
         media[index] = try store.restore(next)
       } else {
+        if let removalGap {
+          var remaining = media.map(\.id)
+          remaining.remove(at: index)
+          guard !remaining.contains(expected.photo.id), removalGap.index(in: remaining) == index else { return false }
+        }
         media.remove(at: index)
       }
     } else {
       guard positions.isEmpty, let next, !media.contains(where: { $0.id == next.photo.id }) else { return false }
-      media.append(try store.restore(next))
+      let index: Int
+      if let removalGap {
+        guard let insertion = removalGap.index(in: media.map(\.id)) else { return false }
+        index = insertion
+      } else {
+        index = media.endIndex
+      }
+      media.insert(try store.restore(next), at: index)
     }
     return true
   }
@@ -156,11 +169,15 @@ enum RecipeDraftPhotoPreparation {
     let gallery = media.filter { $0.role == .gallery }
     switch self {
     case .hero(let before, let after):
-      let heroes = media.filter { $0.role == .hero }
-      guard heroes.count == (before == nil ? 0 : 1), before?.sameAuthoredPhoto(as: heroes.first) ?? true else {
+      let positions = media.indices.filter { media[$0].role == .hero }
+      let current = positions.first.map { media[$0] }
+      guard positions.count == (before == nil ? 0 : 1), before?.sameAuthoredPhoto(as: current) ?? true else {
         return nil
       }
-      return .hero(before: try heroes.first.map(store.retain), after: try after.map(store.retain))
+      let removalGap = after == nil ? positions.first.map {
+        RecipeDraftPhotoChange.Gap(around: media.map(\.id), at: $0)
+      } : nil
+      return .hero(before: try current.map(store.retain), after: try after.map(store.retain), removalGap: removalGap)
     case .galleryAdd(let photos):
       return .galleryAdd(try photos.map(store.retain), .init(gapIn: gallery.map(\.id), at: gallery.count))
     case .galleryRemove(let target):
