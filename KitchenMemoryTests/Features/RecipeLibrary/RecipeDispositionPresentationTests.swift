@@ -32,6 +32,33 @@ final class RecipeDispositionPresentationTests: XCTestCase {
     XCTAssertEqual(model.editor?.session.title, "Local soup")
   }
 
+  func testCompensationRefreshKeepsTheRecipeDestinationAndFocus() throws {
+    let app = try AppRuntime.testing()
+    let model = app.libraryModel
+    model.loadIfNeeded()
+    let displayed = try XCTUnwrap(model.recipes.first)
+    XCTAssertTrue(model.selectRecipeForReading(displayed.id))
+    model.navigation.recipeListAnchor = displayed.id
+    let focus = model.navigation.focus
+
+    try model.library.delete(model.library.prepareDeletion(of: displayed.id))
+    model.reloadAfterRecipeCompensation()
+    XCTAssertEqual(model.navigation.destination, .recipe)
+    XCTAssertEqual(model.selectedRecipeID, displayed.id)
+    XCTAssertEqual(model.navigation.recipeListAnchor, displayed.id)
+    XCTAssertEqual(model.navigation.focus, focus)
+    XCTAssertNil(model.selectedRecipe)
+    model.reloadAfterExternalStoreChange()
+    XCTAssertEqual(model.selectedRecipeID, displayed.id)
+
+    let deleted = try XCTUnwrap(model.deletedRecipes.first { $0.id == displayed.id })
+    try model.library.restore(model.library.prepareRestoration(of: deleted))
+    model.reloadAfterRecipeCompensation()
+    XCTAssertEqual(model.navigation.destination, .recipe)
+    XCTAssertEqual(model.selectedRecipe?.id, displayed.id)
+    XCTAssertEqual(model.navigation.focus, focus)
+  }
+
   func testFailedDispositionKeepsRetryIdentityAcrossRefresh() throws {
     let app = try AppRuntime.testing()
     let model = app.libraryModel

@@ -41,6 +41,23 @@ final class OrganizationHistoryPresentationTests: XCTestCase {
     XCTAssertEqual(library.navigation.destination, destination)
   }
 
+  func testRecipeCleanupTransfersOnlyAfterDurableSceneDisposal() async throws {
+    let fixture = try OrganizationHistoryAppFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.directory.deletingLastPathComponent()) }
+    let old = fixture.registry.presentation(for: UUID())
+    let current = fixture.registry.presentation(for: UUID())
+    await old.open()
+    let scope = try XCTUnwrap(old.history.scope)
+    await old.disconnect()
+
+    let merelyClosed = try await current.proveRecipeSceneRetired(scope)
+    XCTAssertFalse(merelyClosed)
+    old.disposeScene()
+    let disposed = try await current.proveRecipeSceneRetired(scope)
+    XCTAssertTrue(disposed)
+    XCTAssertNil(old.history.scope)
+  }
+
   func testBulkDropUsesPluralNativeNameAndOneUndoRestoresBothPriorPlacements() async throws {
     let fixture = try OrganizationHistoryAppFixture()
     defer { try? FileManager.default.removeItem(at: fixture.directory.deletingLastPathComponent()) }

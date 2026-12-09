@@ -82,6 +82,7 @@ final class SwiftDataRecipeRepositoryCorruptionTests: XCTestCase {
   func testMalformedEncodedValuesReportTheOwningField() throws {
     let corruptions: [(field: String, mutate: (RecipeRevisionRecord) -> Void)] = [
       ("revision.source", { $0.sourceData = Data("not-json".utf8) }),
+      ("revision.claims", { $0.claimsData = Data("not-json".utf8) }),
       ("revision.yield", { $0.yieldData = Data("not-json".utf8) }),
       ("revision.cuisines", { $0.cuisinesData = Data("not-json".utf8) }),
       ("revision.categories", { $0.categoriesData = Data("not-json".utf8) }),

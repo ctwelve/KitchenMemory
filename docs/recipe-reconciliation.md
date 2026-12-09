@@ -36,3 +36,35 @@ media identities are unchanged.
 
 The authority and schema rules remain in the [V5 persistence contract](recipe-authority-v5-schema.md).
 No schema migration or synchronized draft storage is introduced.
+
+
+## Ordinary existing-Recipe Save
+
+An ordinary Save of a visible, readable Recipe with an unambiguous Selection
+appends a new Revision, Selection, and one initiating-scene history receipt.
+Undo and Redo append fresh Selections of the two captured Revisions. They do
+not rewrite authored content, choose an arbitrary parent, or extend payload
+retention. A new Save from an undone Revision clears the old Redo path without
+discarding the earlier authored Revision or its media references.
+
+An immediately unchanged draft closes without publishing or replacing Redo.
+Publication preserves untouched authored fields through editor conversions.
+Row identifiers and optional local image bytes are not authored changes, while
+a replacement media identity is. A changed authority frontier is not a no-op,
+even when projected content matches. A deliberately edited draft with an
+already-stale base still publishes its original causal branch without undo
+admission. It does not silently rebase onto a competing Selection. If the base
+changes between preparation and rejection of a tracked Save, the draft becomes
+editable again only once absence of acceptance and pending work is proved. A
+subsequent explicit Save or Discard is required.
+
+The device-local draft freezes the Save envelope and initiating history scope
+before acceptance. A canonical receipt proves acceptance independently of
+whether the draft has been removed. An accepted but retained draft can retry
+cleanup without publishing or registering again. If its initiating scene was
+explicitly disposed, another scene in the same owner/store/Kitchen can remove
+the draft only after proving durable disposal and finding the exact acceptance
+receipt. Unknown publication outcomes remain retained. A retained editing draft or
+unreadable draft storage withholds Selection compensation for that Recipe.
+First Save, reconciliation Save, standalone Selection, and Save of a retained
+draft while deleted remain outside this Save history group.

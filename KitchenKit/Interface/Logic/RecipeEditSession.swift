@@ -47,6 +47,7 @@ public struct RecipeEditSession: Codable, Equatable, Sendable {
   public var authorName: String
   /// Editable yield, retaining authored wording and optional structured quantity.
   public var recipeYield: RecipeYield?
+  public internal(set) var attributedClaims: [RecipeClaim]?
   /// Preparation duration input in whole minutes; blank means unspecified.
   public var prepMinutes: String
   /// Cooking duration input in whole minutes; blank means unspecified.
@@ -71,10 +72,18 @@ public struct RecipeEditSession: Codable, Equatable, Sendable {
   public internal(set) var ingredientSections: [IngredientSection]
   /// Ordered instructions editable on a session copy before submitting recipe details.
   public var instructionSections: [InstructionSection]
+  private var componentLinks: [RecipeComponentLink]?
+  /// The current ordered pins. Use draft history commands to change them.
+  public internal(set) var components: [RecipeComponentLink] {
+    get { componentLinks ?? [] }
+    set { componentLinks = newValue.isEmpty ? nil : newValue }
+  }
   /// Recoverable simple-editor state; absent in drafts created before this editor existed.
   public internal(set) var ingredientText: RecipeIngredientTextDraft?
 
+  private let preservedMergeSources: [RecipeComponentMergeSource]?
   private let preservedSourceCapture: RecipeSourceCapture?
+  private let preservedSessionSource: RecipeSessionSource?
   private let preservedContentLanguage: RecipeContentLanguage?
   private let preservedCuisines: [String]
   private let preservedCategories: [String]
@@ -86,6 +95,7 @@ public struct RecipeEditSession: Codable, Equatable, Sendable {
     summary = draft.summary ?? ""
     authorName = draft.authorName ?? ""
     recipeYield = draft.recipeYield
+    attributedClaims = draft.attributedClaims
     prepMinutes = Self.minutes(draft.prepDuration)
     cookMinutes = Self.minutes(draft.cookDuration)
     totalMinutes = Self.minutes(draft.totalDuration)
@@ -98,11 +108,19 @@ public struct RecipeEditSession: Codable, Equatable, Sendable {
     equipment = draft.equipment
     ingredientSections = draft.ingredientSections
     instructionSections = draft.instructionSections
+    preservedMergeSources = draft.mergedComponentSources
     preservedSourceCapture = draft.sourceCapture
+    preservedSessionSource = draft.sessionSource
     preservedContentLanguage = draft.contentLanguage
     preservedCuisines = draft.cuisines
     preservedCategories = draft.categories
     preservedKeywords = draft.keywords
+    components = draft.components
+  }
+
+  /// Explicit references from the captured source, never links already enrolled in this draft.
+  public var importedComponentProposals: [RecipeComponentImportProposal] {
+    preservedSourceCapture?.componentImportProposals ?? []
   }
 
   /// All current title, duration, and source-link issues, without changing the input.
@@ -128,6 +146,8 @@ public struct RecipeEditSession: Codable, Equatable, Sendable {
   public func validatedDraft() throws -> RecipeDraft {
     let issues = validationIssues
     guard issues.isEmpty else { throw RecipeEditSessionError.invalid(issues) }
+    let ingredients = finishedIngredientSections
+    let retainedYield = cleanedRecipeYield
     return RecipeDraft(
       title: title,
       summary: summary,
@@ -135,7 +155,9 @@ public struct RecipeEditSession: Codable, Equatable, Sendable {
       contentLanguage: preservedContentLanguage,
       source: source,
       sourceCapture: preservedSourceCapture,
-      recipeYield: cleanedRecipeYield,
+      sessionSource: preservedSessionSource,
+      recipeYield: retainedYield,
+      attributedClaims: normalizedClaims(ingredients: ingredients, yield: retainedYield),
       prepDuration: duration(prepMinutes),
       cookDuration: duration(cookMinutes),
       totalDuration: duration(totalMinutes),
@@ -144,9 +166,32 @@ public struct RecipeEditSession: Codable, Equatable, Sendable {
       keywords: preservedKeywords,
       media: media,
       equipment: equipment,
-      ingredientSections: finishedIngredientSections,
-      instructionSections: instructionSections
+      ingredientSections: ingredients,
+      instructionSections: instructionSections, components: components,
+      mergedComponentSources: preservedMergeSources
     )
+  }
+
+  /// A claim can be inspected without calculating nutrient or dietary truth.
+  public func claimNeedsReview(_ claim: RecipeClaim) -> Bool { claim.needsReview(claimApplicability) }
+
+  /// Captures the current scope for a deliberate affirmation or correction.
+  public var claimReviewContext: RecipeClaimReviewContext? {
+    claimApplicability.map(RecipeClaimReviewContext.init(fingerprint:))
+  }
+
+  private var claimApplicability: Data? {
+    RecipeClaimApplicability.fingerprint(
+      ingredients: finishedIngredientSections, yield: recipeYield, components: components)
+  }
+
+  private func normalizedClaims(ingredients: [IngredientSection], yield: RecipeYield?) -> [RecipeClaim]? {
+    guard let attributedClaims, !attributedClaims.isEmpty else { return attributedClaims }
+    let live = RecipeClaimApplicability.fingerprint(
+      ingredients: ingredients, yield: recipeYield, components: components)
+    let retained = RecipeClaimApplicability.fingerprint(
+      ingredients: ingredients, yield: yield, components: components)
+    return attributedClaims.map { $0.preservingApplicability(from: live, to: retained) }
   }
 
   private var completedIngredientText: RecipeIngredientTextDraft? {

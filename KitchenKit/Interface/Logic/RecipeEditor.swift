@@ -18,8 +18,8 @@ public enum RecipeEditorError: Error, Equatable {
 /// Prepares immutable Recipe revisions and accepts explicit Saves through a repository.
 ///
 /// Ordinary saves trim optional text and remove empty content while retaining
-/// structured uncertainty. Each revised section, ingredient, step, and equipment
-/// row receives a revision-local identity; media references retain their identity.
+/// structured uncertainty. Revised sections, steps, and equipment receive new
+/// revision-local identities. Ingredient rows and media references keep authored identity.
 /// Nil media or equipment in legacy drafts preserves the prior collection.
 /// Reconciliation preserves untouched authored values rather than normalizing them.
 ///
@@ -65,21 +65,8 @@ public struct RecipeEditor {
     original: StoredRecipe?,
     observedSelectionIDs: [RecipeSelectionCommand.ID]
   ) throws -> RecipeSaveCommand {
-    let recipeID = original?.id ?? Recipe.ID()
-    let revision = try revision(
-      recipeID: recipeID, number: (original?.revision.revisionNumber ?? 0) + 1,
-      from: draft, preserving: original?.revision
-    )
-    let recipe = Recipe(id: recipeID, kitchenID: kitchenID, currentRevisionID: revision.id)
-    let now = Date()
-    return RecipeSaveCommand(
-      recipe: recipe, revision: revision, savedAt: now,
-      parentRevisionIDs: original.map { [$0.revision.id] } ?? [],
-      selection: RecipeSelectionCommand(
-        kitchenID: kitchenID, recipeID: recipeID, selectedRevisionID: revision.id,
-        selectedAt: now, observedSelectionIDs: observedSelectionIDs
-      )
-    )
+    try prepareSave(in: kitchenID, from: draft, original: original,
+      observedSelectionIDs: observedSelectionIDs, preserveAuthoredValues: false)
   }
 
   /// Reconciliation preserves authored values and names every compared parent.
@@ -129,7 +116,10 @@ public struct RecipeEditor {
       contentLanguage: draft.contentLanguage,
       source: draft.source,
       sourceCapture: preserveAuthoredValues ? draft.sourceCapture : (draft.sourceCapture ?? existing?.sourceCapture),
+      sessionSource: draft.sessionSource ?? existing?.sessionSource,
       recipeYield: draft.recipeYield,
+      attributedClaims: maintainedClaims(from: draft, existing: preserveAuthoredValues ? nil : existing,
+                                         ingredients: ingredientSections),
       prepDuration: draft.prepDuration,
       cookDuration: draft.cookDuration,
       totalDuration: draft.totalDuration,
@@ -139,12 +129,22 @@ public struct RecipeEditor {
       media: draft.media ?? existing?.media ?? [],
       equipment: preserveAuthoredValues ? reidentifiedEquipment(draft.equipment ?? [])
         : cleaned(draft.equipment ?? existing?.equipment ?? [], reidentify: existing != nil),
-      // Section and child identifiers are local to one immutable revision.
-      // Reusing them would make persistence queries for an older section pull
-      // in rows from every later revision with the same section identifier.
+      // Sections remain revision-local so persistence reads each immutable
+      // revision's own rows. Stable ingredient IDs identify edited requirements.
       ingredientSections: existing == nil ? ingredientSections : reidentified(ingredientSections),
-      instructionSections: existing == nil ? instructionSections : reidentified(instructionSections)
+      instructionSections: existing == nil ? instructionSections : reidentified(instructionSections),
+      components: draft.components, mergedComponentSources: draft.mergedComponentSources
     )
+  }
+
+  private func maintainedClaims(from draft: RecipeDraft, existing: RecipeRevision?, ingredients: [IngredientSection])
+    -> [RecipeClaim]? {
+    guard let claims = draft.attributedClaims ?? existing?.attributedClaims, !claims.isEmpty else { return nil }
+    let original = RecipeClaimApplicability.fingerprint(
+      ingredients: draft.ingredientSections, yield: draft.recipeYield, components: draft.components)
+    let retained = RecipeClaimApplicability.fingerprint(
+      ingredients: ingredients, yield: draft.recipeYield, components: draft.components)
+    return claims.map { $0.preservingApplicability(from: original, to: retained) }
   }
 
   private func reidentifiedEquipment(_ equipment: [EquipmentItem]) -> [EquipmentItem] {
@@ -258,8 +258,8 @@ public struct RecipeEditor {
       section.title = optional(section.title)
       section.steps = section.steps.compactMap { step in
         var step = step
-        guard let text = text(step.text) else { return nil }
-        step.text = text
+        step.text = text(step.text) ?? ""
+        guard !step.text.isEmpty || step.temperature != nil else { return nil }
         step.name = optional(step.name)
         return step
       }
@@ -267,12 +267,13 @@ public struct RecipeEditor {
     }
   }
 
-  private func reidentified(_ sections: [IngredientSection]) -> [IngredientSection] {
+  private func reidentified(_ sections: [IngredientSection], copyingRows: Bool = false) -> [IngredientSection] {
     sections.map { section in
       IngredientSection(
         title: section.title,
         ingredients: section.ingredients.map { ingredient in
-          RecipeIngredient(
+          guard copyingRows else { return ingredient }
+          return RecipeIngredient(
             originalText: ingredient.originalText,
             presentationMode: ingredient.presentationMode,
             customDisplayText: ingredient.customDisplayText,
@@ -284,7 +285,7 @@ public struct RecipeEditor {
             note: ingredient.note,
             isOptional: ingredient.isOptional,
             scalingBehavior: ingredient.scalingBehavior,
-            parseState: ingredient.parseState
+            parseState: ingredient.parseState, alternative: ingredient.alternative
           )
         }
       )
@@ -311,9 +312,33 @@ public struct RecipeEditor {
 extension RecipeEditor {
   func copyForRecovery(_ revision: RecipeRevision) -> RecipeDraft {
     var draft = RecipeDraft(revision: revision)
-    draft.ingredientSections = reidentified(revision.ingredientSections)
+    draft.ingredientSections = reidentified(revision.ingredientSections, copyingRows: true)
     draft.instructionSections = reidentified(revision.instructionSections)
     draft.equipment = reidentifiedEquipment(revision.equipment)
     return draft
+  }
+}
+
+extension RecipeEditor {
+  func prepareSave(in kitchenID: Kitchen.ID, from draft: RecipeDraft, original: StoredRecipe?,
+                   observedSelectionIDs: [RecipeSelectionCommand.ID], preserveAuthoredValues: Bool)
+    throws -> RecipeSaveCommand {
+    let recipeID = original?.id ?? Recipe.ID()
+    let previous = original?.revision.revisionNumber ?? 0
+    guard previous < Int.max else { throw RecipeEditorError.missingRecipe }
+    let revision = try revision(
+      recipeID: recipeID, number: previous + 1,
+      from: draft, preserving: original?.revision, preserveAuthoredValues: preserveAuthoredValues
+    )
+    let recipe = Recipe(id: recipeID, kitchenID: kitchenID, currentRevisionID: revision.id)
+    let now = Date()
+    return RecipeSaveCommand(
+      recipe: recipe, revision: revision, savedAt: now,
+      parentRevisionIDs: original.map { [$0.revision.id] } ?? [],
+      selection: RecipeSelectionCommand(
+        kitchenID: kitchenID, recipeID: recipeID, selectedRevisionID: revision.id,
+        selectedAt: now, observedSelectionIDs: observedSelectionIDs
+      )
+    )
   }
 }

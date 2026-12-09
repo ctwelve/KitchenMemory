@@ -9,7 +9,7 @@ extension RecipeLibraryNavigation {
           library.startupState == .ready, library.editor?.confirmsDiscard != true else { return false }
     switch command {
     case .newRecipe, .importRecipe: return library.editingStorageIsAvailable
-    case .saveRevision: return library.editor?.canSaveRevision == true
+    case .saveRevision: return !library.isSavingEditor && library.editor?.canSaveRevision == true
     case .editRecipe, .startCooking, .recipeHistory:
       guard destination == .recipe, library.selectedRecipe != nil else { return false }
       return command != .editRecipe || library.editingStorageIsAvailable

@@ -21,7 +21,7 @@ struct NativeIngredientText: View {
   let actions: IngredientTextActions
 
   var body: some View {
-    NativeIngredientTextView(draft: draft, actions: actions)
+    NativeIngredientTextView(draft: draft, actions: actions, rendering: draft.session.ingredientText)
       .id(draft.ingredientTextEditorID)
       .id(draft.id)
   }
@@ -33,6 +33,7 @@ import AppKit
 private struct NativeIngredientTextView: NSViewRepresentable {
   @Bindable var draft: RecipeEditingDraft
   let actions: IngredientTextActions
+  let rendering: RecipeIngredientTextDraft?
   @Environment(\.locale) private var locale
 
   // SwiftUI creates a coordinator for this representable identity, keeping
@@ -69,13 +70,7 @@ private struct NativeIngredientTextView: NSViewRepresentable {
     context.coordinator.locale = locale
     guard let text = scroll.documentView as? NSTextView else { return }
     text.setAccessibilityLabel(LocalizedStringResource.recipeEditorIngredientsSection.localized(for: locale))
-    let document = context.coordinator.document
-    // Ordinary typing already matches Kit. A mismatched model replacement
-    // invalidates native history rather than applying old undo to new contents.
-    if text.string != document.text {
-      text.undoManager?.removeAllActions()
-      text.string = document.text
-    }
+    context.coordinator.applyDocument(to: text)
     context.coordinator.textDidChange(Notification(name: NSText.didChangeNotification, object: text))
   }
 
@@ -115,10 +110,33 @@ extension IngredientTextCoordinator: NSTextViewDelegate {
   func textDidChange(_ notification: Notification) {
     guard let text = notification.object as? NSTextView, !text.hasMarkedText(),
           let storage = text.textStorage else { return }
-    observeNativeUndo(text.undoManager) { [weak text] in text?.string }
+    observeNativeUndo(text.undoManager, text: { [weak text] in text?.string }, restore: { [weak self, weak text] in
+      if let text { self?.applyDocument(to: text) }
+    })
     decorate(storage, base: [.font: NSFont.preferredFont(forTextStyle: .body),
                             .foregroundColor: NSColor.labelColor,
     ], undoManager: text.undoManager)
+  }
+
+  fileprivate func applyDocument(to text: NSTextView) {
+    guard !text.hasMarkedText(), !applyingAttributes else { return }
+    synchronizeNativeUndo(text.undoManager)
+    let updated = document.text
+    guard text.string != updated, let storage = text.textStorage else { return }
+    let change = IngredientTextReplacement(from: text.string, to: updated)
+    let selection = change.selection(text.selectedRange())
+    let scroll = text.enclosingScrollView
+    let origin = scroll?.contentView.bounds.origin
+    applyingAttributes = true
+    text.undoManager?.disableUndoRegistration()
+    storage.replaceCharacters(in: change.range, with: change.replacement)
+    text.setSelectedRange(selection)
+    text.undoManager?.enableUndoRegistration()
+    if let scroll, let origin {
+      scroll.contentView.scroll(to: origin)
+      scroll.reflectScrolledClipView(scroll.contentView)
+    }
+    applyingAttributes = false
   }
 
   func textViewDidChangeSelection(_ notification: Notification) {
@@ -137,6 +155,7 @@ import UIKit
 private struct NativeIngredientTextView: UIViewRepresentable {
   @Bindable var draft: RecipeEditingDraft
   let actions: IngredientTextActions
+  let rendering: RecipeIngredientTextDraft?
   @Environment(\.locale) private var locale
 
   // As on macOS, the coordinator retains one Kit interface for this control,
@@ -172,13 +191,7 @@ private struct NativeIngredientTextView: UIViewRepresentable {
   func updateUIView(_ text: UITextView, context: Context) {
     context.coordinator.locale = locale
     text.accessibilityLabel = LocalizedStringResource.recipeEditorIngredientsSection.localized(for: locale)
-    let document = context.coordinator.document
-    // Model-driven replacement is not another keystroke: old native undo
-    // actions refer to the previous contents and must be retired first.
-    if text.text != document.text {
-      text.undoManager?.removeAllActions()
-      text.text = document.text
-    }
+    context.coordinator.applyDocument(to: text)
     context.coordinator.textViewDidChange(text)
   }
 
@@ -238,10 +251,31 @@ extension IngredientTextCoordinator: UITextViewDelegate {
   // until the person commits it; selection completion below uses the same guard.
   func textViewDidChange(_ textView: UITextView) {
     guard textView.markedTextRange == nil else { return }
-    observeNativeUndo(textView.undoManager) { [weak textView] in textView?.text }
+    observeNativeUndo(textView.undoManager, text: { [weak textView] in textView?.text },
+                      restore: { [weak self, weak textView] in
+      if let textView { self?.applyDocument(to: textView) }
+    })
     decorate(textView.textStorage, base: [.font: UIFont.preferredFont(forTextStyle: .body),
                                         .foregroundColor: UIColor.label,
     ], undoManager: textView.undoManager)
+  }
+
+  fileprivate func applyDocument(to text: UITextView) {
+    guard text.markedTextRange == nil, !applyingAttributes else { return }
+    synchronizeNativeUndo(text.undoManager)
+    let original = text.text ?? ""
+    let updated = document.text
+    guard original != updated else { return }
+    let change = IngredientTextReplacement(from: original, to: updated)
+    let selection = change.selection(text.selectedRange)
+    let origin = text.contentOffset
+    applyingAttributes = true
+    text.undoManager?.disableUndoRegistration()
+    text.textStorage.replaceCharacters(in: change.range, with: change.replacement)
+    text.selectedRange = selection
+    text.undoManager?.enableUndoRegistration()
+    text.setContentOffset(origin, animated: false)
+    applyingAttributes = false
   }
 
   func textViewDidChangeSelection(_ textView: UITextView) {
@@ -255,3 +289,48 @@ extension IngredientTextCoordinator: UITextViewDelegate {
   func textViewDidEndEditing(_ textView: UITextView) { finish() }
 }
 #endif
+
+/// Replace only the changed span, preserving the native control and its
+/// unaffected undo ranges. Both native platforms address the text in UTF-16.
+private struct IngredientTextReplacement {
+  let range: NSRange
+  let replacement: String
+  private let originalLength: Int
+  private let updatedLength: Int
+
+  init(from original: String, to updated: String) {
+    let before = Array(original.utf16), after = Array(updated.utf16)
+    let shared = min(before.count, after.count)
+    var prefix = 0, suffix = 0
+    while prefix < shared, before[prefix] == after[prefix] { prefix += 1 }
+    if prefix > 0, Self.isLowSurrogate(before, at: prefix) || Self.isLowSurrogate(after, at: prefix) {
+      prefix -= 1
+    }
+    while suffix < shared - prefix, before[before.count - suffix - 1] == after[after.count - suffix - 1] {
+      suffix += 1
+    }
+    if suffix > 0, Self.isLowSurrogate(after, at: after.count - suffix) { suffix -= 1 }
+    range = NSRange(location: prefix, length: before.count - prefix - suffix)
+    replacement = String(decoding: after[prefix..<(after.count - suffix)], as: UTF16.self)
+    originalLength = before.count
+    updatedLength = after.count
+  }
+
+  func selection(_ original: NSRange) -> NSRange {
+    let start = translate(original.location)
+    let end = original.location == NSNotFound ? start : translate(NSMaxRange(original))
+    return NSRange(location: start, length: max(0, end - start))
+  }
+
+  private func translate(_ offset: Int) -> Int {
+    let offset = min(max(0, offset), originalLength)
+    if offset <= range.location { return offset }
+    if offset >= NSMaxRange(range) { return updatedLength - (originalLength - offset) }
+    let suffix = originalLength - NSMaxRange(range)
+    return min(offset, updatedLength - suffix)
+  }
+
+  private static func isLowSurrogate(_ units: [UInt16], at index: Int) -> Bool {
+    units.indices.contains(index) && (0xDC00...0xDFFF).contains(units[index])
+  }
+}

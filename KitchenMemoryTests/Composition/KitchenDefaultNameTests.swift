@@ -12,6 +12,8 @@ final class KitchenDefaultNameTests: XCTestCase {
   private let names = [
     "en-US": "Home Kitchen", "en-GB": "Home Kitchen",
     "es-MX": "Cocina de casa", "fr-CA": "Cuisine de la maison",
+    "es-ES": "Cocina de casa", "fr-FR": "Cuisine de la maison",
+    "ja-JP": "わが家のキッチン", "pt-BR": "Cozinha de casa",
     "de-DE": "Küche zu Hause", "it-IT": "Cucina di casa",
   ]
 

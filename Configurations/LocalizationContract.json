@@ -6,8 +6,37 @@
     "es-MX",
     "fr-CA",
     "de-DE",
+    "fr-FR",
+    "es-ES",
+    "pt-BR",
+    "ja-JP",
     "it-IT"
   ],
+  "productNames": {
+    "en-US": "Kitchen Memory",
+    "en-GB": "Kitchen Memory",
+    "es-MX": "Memoria de cocina",
+    "fr-CA": "Mémoire de cuisine",
+    "de-DE": "Küchengedächtnis",
+    "fr-FR": "Mémoire de cuisine",
+    "es-ES": "Memoria de cocina",
+    "pt-BR": "Memória de Cozinha",
+    "ja-JP": "キッチンメモリー",
+    "it-IT": "Memoria di cucina"
+  },
+  "pluralReference": "Unicode CLDR 48, cardinal nonnegative integer operands",
+  "integerPlurals": {
+    "en-US": {"one": [1], "other": [0, 2, 1000000]},
+    "en-GB": {"one": [1], "other": [0, 2, 1000000]},
+    "es-MX": {"one": [1], "many": [1000000], "other": [0, 2]},
+    "fr-CA": {"one": [0, 1], "many": [1000000], "other": [2]},
+    "de-DE": {"one": [1], "other": [0, 2, 1000000]},
+    "it-IT": {"one": [1], "many": [1000000], "other": [0, 2]},
+    "pt-BR": {"one": [0, 1], "many": [1000000], "other": [2]},
+    "ja-JP": {"other": [0, 1, 2, 1000000]},
+    "es-ES": {"one": [1], "many": [1000000], "other": [0, 2]},
+    "fr-FR": {"one": [0, 1], "many": [1000000], "other": [2]}
+  },
   "retainedKeys": {
     "session.shell.foundation.message": "Historical Session shell explanation retained from the 0.1 interface contract.",
     "session.shell.foundation.title": "Historical Session shell heading retained from the 0.1 interface contract.",

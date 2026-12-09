@@ -7,13 +7,17 @@ import Foundation
 /// Intentionally conservative first-pass interpretation of display strings.
 /// Anything not recognized stays useful through `originalText`.
 public enum IngredientLineParser {
+    private static let packageContainers: Set<String> = [
+        "can", "cans", "package", "packages", "bunch", "bunches",
+        "bag", "bags", "bottle", "bottles", "jar", "jars", "box", "boxes",
+    ]
+
     private static let units: Set<String> = [
         "cup", "cups", "tablespoon", "tablespoons", "tbsp", "teaspoon",
         "teaspoons", "tsp", "ounce", "ounces", "oz", "pound", "pounds",
         "lb", "lbs", "gram", "grams", "g", "kilogram", "kilograms", "kg",
         "milliliter", "milliliters", "ml", "liter", "liters", "l",
         "pinch", "pinches", "clove", "cloves", "slice", "slices", "dl", "deciliter", "deciliters",
-        "can", "cans", "package", "packages", "bunch", "bunches",
         "tasse", "tasses", "cuillère", "cuillères", "gramme", "grammes", "litre", "litres",
         "taza", "tazas", "cucharada", "cucharadas", "cucharadita", "cucharaditas", "gramo", "gramos",
         "tassen", "el", "tl", "gramm", "prise", "zehe", "zehen",
@@ -49,21 +53,9 @@ public enum IngredientLineParser {
         result.ingredient.quantity = amount
         result.ingredient.parseState = .parsed
         result.append(.quantity, range: first.startIndex..<last, in: source)
-        var remainder = source[last...].trimmingCharacters(in: .whitespacesAndNewlines)
-        if let package = packagePrefix(remainder, locale: locale) {
-            result.ingredient.package = package.value
-            result.append(.package, text: package.source, in: source, after: last)
-            remainder = clean(String(remainder.dropFirst(package.source.count)))
-        }
-        if remainder.isEmpty { return result }
-        let unit = String(remainder.prefix(while: { !$0.isWhitespace }))
-        if units.contains(unit.lowercased().trimmingCharacters(in: .punctuationCharacters)) {
-            result.ingredient.unitText = unit
-            result.append(.unit, text: unit, in: source,
-                          afterUTF16: result.segments[result.segments.count - 1].utf16Range.upperBound)
-            remainder = clean(String(remainder.dropFirst(unit.count)))
-        }
-        if remainder.isEmpty, result.ingredient.package == nil {
+        let remainder = consumeQuantitySuffix(String(source[last...]), locale: locale, source: source, result: &result)
+        if remainder.isEmpty {
+            if result.ingredient.unitText == nil { return result }
             return IngredientLineInterpretation(
                 ingredient: RecipeIngredient(originalText: source, presentationMode: .original), segments: [])
         }
@@ -95,18 +87,71 @@ public enum IngredientLineParser {
         return nil
     }
 
+    private static func consumeQuantitySuffix(
+        _ suffix: String, locale: Locale, source: String, result: inout IngredientLineInterpretation
+    ) -> String {
+        var remainder = clean(suffix)
+        if let package = packagePrefix(remainder, locale: locale) {
+            let tail = clean(String(remainder.dropFirst(package.source.count)))
+            let container = tail.prefix { !$0.isWhitespace }
+            if packageContainers.contains(unitKey(String(container))),
+               isPackageIngredient(clean(String(tail.dropFirst(container.count)))) {
+                appendPackage(package, to: &result, source: source)
+                remainder = tail
+            }
+        }
+        let unit = remainder.prefix { !$0.isWhitespace }
+        let key = unitKey(String(unit))
+        guard units.contains(key) || packageContainers.contains(key) else { return remainder }
+        result.ingredient.unitText = String(unit)
+        result.append(.unit, text: String(unit), in: source,
+                      afterUTF16: result.segments[result.segments.count - 1].utf16Range.upperBound)
+        remainder = clean(String(remainder.dropFirst(unit.count)))
+        if result.ingredient.package == nil, packageContainers.contains(key),
+           let package = packagePrefix(remainder, locale: locale) {
+            let tail = clean(String(remainder.dropFirst(package.source.count)))
+            if isPackageIngredient(tail) {
+                appendPackage(package, to: &result, source: source)
+                remainder = tail
+            }
+        }
+        return remainder
+    }
+
+    private static func appendPackage(
+        _ package: (value: PackageDescription, source: String),
+        to result: inout IngredientLineInterpretation,
+        source: String
+    ) {
+        result.ingredient.package = package.value
+        result.append(.package, text: package.source, in: source,
+                      afterUTF16: result.segments[result.segments.count - 1].utf16Range.upperBound)
+    }
+
+    private static func unitKey(_ unit: String) -> String {
+        unit.lowercased().trimmingCharacters(in: .punctuationCharacters)
+    }
+
+    private static func isPackageIngredient(_ text: String) -> Bool {
+        // A second size or alternative is not an unambiguous single-package interpretation.
+        text.first?.isLetter == true
+    }
+
     private static func packagePrefix(_ source: String, locale: Locale)
         -> (value: PackageDescription, source: String)? {
         guard source.first == "(", let close = source.firstIndex(of: ")") else { return nil }
         let authored = clean(String(source[source.index(after: source.startIndex)..<close]))
-        guard authored.first != "-", authored.first != "–" else { return nil }
-        let inside = authored.replacingOccurrences(of: "-", with: " ")
-        let parts = inside.split(whereSeparator: \Character.isWhitespace)
-        guard parts.count >= 2, let unit = parts.last,
-              units.contains(unit.lowercased().trimmingCharacters(in: .punctuationCharacters)),
-              let amount = quantity(parts.dropLast().joined(separator: " "), locale: locale)
-        else { return nil }
-        return (PackageDescription(quantity: amount, unitText: String(unit)), String(source[...close]))
+        guard let unitRange = authored.range(of: #"\p{L}+\.?$"#, options: .regularExpression) else { return nil }
+        let unit = String(authored[unitRange])
+        guard units.contains(unitKey(unit)) else { return nil }
+        var value = clean(String(authored[..<unitRange.lowerBound]))
+        // Remove only a hyphen joining amount and unit. A hyphen within the amount is still a range.
+        if value.last == "-", authored[authored.index(before: unitRange.lowerBound)] == "-" {
+            value.removeLast()
+        }
+        guard let amount = quantity(clean(value), locale: locale),
+              let lower = amount.lowerBound, lower.numerator > 0 else { return nil }
+        return (PackageDescription(quantity: amount, unitText: unit), String(source[...close]))
     }
 
     private static func quantity(_ token: String, locale: Locale) -> QuantityExpression? {

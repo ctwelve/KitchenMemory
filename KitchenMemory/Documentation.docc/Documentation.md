@@ -26,6 +26,12 @@ Its app-owned ``CookingSessionDelivery`` owns pending command storage, ordered
 retry, and acceptance-required Entry draft effects. Presentation consumes
 results and owns navigation and dialogs.
 
+For planning and shopping, start with `PlannedCookSheet` and follow its
+`PlannedCooks` service. `OrganizationHistoryPresentation` connects structured
+draft and saved operations to the initiating window. System requests enter
+through `RecipeAppIntents.swift` and `RecipeIntegrationRuntime`. The
+`RecipeSpotlight` adapter owns the device-local search index.
+
 ```text
 KitchenMemoryApp
 └── AppStartupCoordinator

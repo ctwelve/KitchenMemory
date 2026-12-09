@@ -6,30 +6,61 @@ import KitchenKit
 import SwiftUI
 
 struct RecipeMediaEditorView: View {
-  @Binding var session: RecipeEditSession
+  @Bindable var editor: RecipeEditingModel
+  @Environment(\.organizationHistory) private var history
+  @State private var fallback: RecipeDraftPhotoFallback?
+  @State private var retentionFailed = false
 
   var body: some View {
     Section(.recipeMediaHeroTitle) {
-      if let hero = session.media?.first(where: { $0.role == .hero }) {
+      if let hero = editor.session.media?.first(where: { $0.role == .hero }) {
         RecipeImage(media: hero, contentMode: .fit)
           .frame(maxHeight: 240)
         EditorTextField(.recipeMediaDescription, text: Binding(
           get: { hero.accessibilityLabel ?? "" },
           set: { value in
-            session.setMediaDescription(value, for: hero.id)
+            editor.session.setMediaDescription(value, for: hero.id)
           }
         ), multiline: true)
-        Button(.recipeMediaRemoveHero, role: .destructive) {
-          session.removeHeroImage()
-        }
-        .accessibilityIdentifier("recipe-media-remove-hero")
+        Button(.recipeMediaRemoveHero, role: .destructive) { submit(.removeHero) }
+          .accessibilityIdentifier("recipe-media-remove-hero")
       }
       RecipeImageImportButton(title: .recipeMediaChooseHero, allowsMultipleSelection: false) { images in
         guard let data = images.first else { return }
-        session.replaceHeroImage(with: data)
+        submit(.replaceHero(data))
       }
       .accessibilityIdentifier("recipe-media-choose-hero")
     }
-    RecipeGalleryEditorView(session: $session)
+    .confirmationDialog(.recipeDraftPhotoUndoUnavailable, isPresented: confirmsUnrecordedPhotoChange,
+                        titleVisibility: .visible, presenting: fallback) { pending in
+      Button(pending.isReplacement ? .recipeDraftPhotoReplaceWithoutUndo : .recipeDraftPhotoRemoveWithoutUndo,
+             role: .destructive) {
+        _ = history?.confirmDraftPhoto(pending)
+        fallback = nil
+      }
+      Button(.actionCancel, role: .cancel) { fallback = nil }
+    } message: { _ in Text(.recipeDraftPhotoRetentionMessage) }
+
+    RecipeGalleryEditorView(session: $editor.session, submit: submit)
+      .alert(.recipeDraftPhotoUndoUnavailable, isPresented: $retentionFailed) {
+        Button(.actionCancel, role: .cancel) {}
+      } message: {
+        Text(.recipeDraftPhotoAddFailed)
+      }
+  }
+
+  private var confirmsUnrecordedPhotoChange: Binding<Bool> {
+    Binding(get: { fallback != nil }, set: { if !$0 { fallback = nil } })
+  }
+
+  private func submit(_ command: RecipeDraftPhotoCommand) {
+    guard let history else { return }
+    history.enqueueDraftWork {
+      switch await history.editDraftPhoto(editor.id, command: command) {
+      case .needsConfirmation(let pending): fallback = pending
+      case .retentionFailed: retentionFailed = true
+      case .accepted, .unchanged: break
+      }
+    }
   }
 }

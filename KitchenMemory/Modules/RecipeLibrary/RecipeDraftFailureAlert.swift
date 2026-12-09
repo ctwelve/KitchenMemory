@@ -6,10 +6,17 @@ import SwiftUI
 
 struct RecipeDraftFailureAlert: ViewModifier {
   let model: RecipeLibraryModel?
+  @Environment(\.organizationHistory) private var history
 
   func body(content: Content) -> some View {
     content.alert(.recipeEditorDraftFailureTitle, isPresented: isPresented) {
-      Button(.actionTryAgain) { model?.retryEditingStorage() }
+      Button(.actionTryAgain) {
+        if let model, model.editor?.pendingSave != nil {
+          model.requestEditorSave(history: history)
+        } else {
+          model?.retryEditingStorage()
+        }
+      }
       Button(.actionCancel, role: .cancel) {}
     } message: {
       Text(.recipeEditorDraftFailureMessage)

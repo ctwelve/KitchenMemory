@@ -44,3 +44,33 @@ an unavailable message and retained description for missing images.
 
 Production CloudKit schema promotion and signed cross-device acceptance remain
 release operations, separate from deterministic local and hosted tests.
+
+## Structured photo history
+
+Adding, replacing, or removing the hero, removing or moving a gallery item,
+and adding the accepted gallery images from one picker visit each record an
+ordered local Undo group. Gallery batches are atomic. A move only changes the
+order, so a description correction follows the moved image. Typing a description
+still uses native text Undo.
+
+Photo history keeps exact available processed bytes in a device-local,
+content-addressed directory beside the initiating window's history. UndoKit
+retains references to those copies with the ordinary shared group depth.
+Consolidation and a coherent required-object census determine when a copy can
+be deleted. Shared bytes remain available until the last retained group releases
+them. Cleanup never edits the separate bytes embedded in live drafts or saved
+Revisions. A photo that was already unavailable is restored as its original
+reference, identity, role, and description without requiring an import.
+Durable scene disposal and generation retirement release their own history-only
+copies after the scene disconnects. A later launch retries interrupted cleanup.
+
+If exact available bytes cannot be secured, removal or replacement leaves the
+old photo alone. A confirmed Remove Without Undo or Replace Without Undo makes
+the requested change without creating an inverse. Replacement confirmation is
+available only after a new processed image is ready. That explicit non-history
+change does not clear unrelated window history. Existing photo inverses still
+require their recorded authored identity and placement. Cancel leaves the original
+alone.
+
+The [structured draft history contract](recipe-draft-history.md) governs window
+ownership, failed local draft writes, Close/relaunch, Save freeze, and Discard.

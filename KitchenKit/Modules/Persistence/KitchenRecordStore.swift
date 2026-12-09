@@ -107,6 +107,7 @@ final class KitchenRecordStore {
     try rehomeRecipeRecords(to: kitchen.id.rawValue)
     try rehomeSessionRecords(to: kitchen.id.rawValue)
     try rehomeOrganizationRecords(to: kitchen.id.rawValue)
+    try rehomePlanRecords(to: kitchen.id.rawValue)
     try replaceKitchenRecords(with: kitchen, ownedBy: ownerID, existing: kitchenRecords)
   }
 
@@ -141,6 +142,13 @@ final class KitchenRecordStore {
     for record in try context.fetch(FetchDescriptor<OrganizationActionRecord>())
     where record.kitchenID != destinationID { record.kitchenID = destinationID }
     for record in try context.fetch(FetchDescriptor<OrganizationCheckpointRecord>())
+    where record.kitchenID != destinationID { record.kitchenID = destinationID }
+  }
+
+  private func rehomePlanRecords(to destinationID: UUID) throws {
+    for record in try context.fetch(FetchDescriptor<SmartFolderEvidenceRecord>())
+    where record.kitchenID != destinationID { record.kitchenID = destinationID }
+    for record in try context.fetch(FetchDescriptor<PlannedCookEvidenceRecord>())
     where record.kitchenID != destinationID { record.kitchenID = destinationID }
   }
 

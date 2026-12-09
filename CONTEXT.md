@@ -22,6 +22,10 @@ _Avoid_: Recipe Revision, synchronized draft
 One immutable synchronized representation of maintained Recipe intent, with explicit zero-, one-, or multi-parent ancestry.
 _Avoid_: Autosave, database version
 
+**Recipe Component Link**:
+One authored occurrence of another maintained Recipe, with a pinned Recipe Revision, amount as written, and optional placement in the parent Recipe. A later current Revision never updates a pin implicitly. A nested occurrence is identified by the path of links from its root.
+_Avoid_: Embedded copy, latest Recipe, automatic import
+
 **Recipe Save**:
 An explicit idempotent intention that creates or extends a Recipe by accepting one complete Recipe Revision.
 _Avoid_: SwiftData save, sync event
@@ -127,3 +131,8 @@ _Avoid_: Folder, Recipe keyword, cuisine, category
 **Tag Collision**:
 Separate live Tag identities sharing the same normalized Kitchen-wide name and awaiting a person's Merge or Rename decision.
 _Avoid_: Automatic deduplication, duplicate Recipe
+
+
+**Smart Folder**:
+A Kitchen-owned named live search over Recipes with a stable identity, versioned criteria, and a retained matching locale. Its matches never confer Folder placement or Tag membership.
+_Avoid_: Virtual placement, automatic Tag, cached Recipe list

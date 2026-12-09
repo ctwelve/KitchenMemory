@@ -38,6 +38,28 @@ the source objects are not runtime dependencies.
 A sparse or imperfect Recipe may still produce a sufficient snapshot. Missing
 required envelope material does not produce a partial user-visible Session.
 
+When a Recipe uses pinned components, ordinary Start and Planned Cook handoff
+resolve the same bounded graph before accepting any Session root. Each
+occurrence retains its pinned Recipe and Revision provenance, authored
+requirement, exact root-relative multiplier and separate ingredient and
+instruction groups. Using a component twice never shares its progress or
+alternative-choice targets. User-visible headings and row order follow the
+authored placements. Missing required content leaves the parent Recipe
+readable but does not create a partial Session or a link from a Planned Cook.
+An unchanged Start can retry after the missing content arrives.
+
+The captured multiplier applies to authored numeric quantities, not package
+sizes, units, equipment, instructions, temperatures, timings or free text.
+It combines with each Session working scale without rewriting source amounts.
+Fixed, manually reviewed and text-only quantities remain as written. Where
+authored yields are incomparable, both Start routes use the same explicit
+multiplier chooser for each unresolved occurrence. Choices apply only to this
+cook and do not modify the Recipe. The frozen retry retains exact choices and
+rejects changed identities. Planned Start also freezes the selected Recipe
+Revision, yield and ingredient options, so a Plan change before acceptance
+requires new consent. A subsequent Recipe edit, deletion or pruning does not
+change the captured preparation or its descendants.
+
 ## Lifecycle
 
 A Session has three initial lifecycle states:
@@ -153,8 +175,8 @@ preserves those boundaries; it never treats an uncertain submission as cancelled
 
 ## Active Session Undo
 
-Ingredient and instruction progress, committed working-scale changes, and
-optional Outcome choices join the initiating logical scene's chronological
+Ingredient and instruction progress, committed working-scale changes,
+optional Outcome choices, and ordinary Session Entry edits join the initiating logical scene's chronological
 Folder/Tag Undo timeline. Each deliberate changed state earns one
 group after acceptance. Undo restores the exact previous resulting state,
 including Skipped, by appending a fresh compensating Fact; Redo does likewise.
@@ -167,9 +189,19 @@ assessment, including none; setting or clearing an unchanged value earns no grou
 Conflict resolution remains on its ordinary non-undo path because there is no
 unambiguous prior value. Focused native text retains responder priority.
 
+Undo Submit withdraws the original Entry. Redo Submit and Undo Withdraw restore
+that same Entry with a fresh revision Fact, preserving the Entry ID and exact
+authored text and target. Repeated identical submissions are separate Entries.
+Revision and retargeting restore their exact prior and resulting values. A Save
+changing text and target is one action. A Save that changes neither leaves Redo
+available. Unsaved changes in an inline editor temporarily withhold an inverse
+for that same Entry without skipping the group. Opening Edit alone does not
+block, and Cancel returns eligibility if the evidence still agrees. None of
+these inverses changes the separate new-note composer or its draft.
+
 Undo is a convenience, not data assurance. Any unresolved Session operation
-withholds Session Undo/Redo. Stop, Finish, accepted Entry submission/revision/
-retargeting/withdrawal, or any externally accepted change to that Session retires
+withholds Session Undo/Redo. Stop, Finish, explicit conflict resolution,
+or any externally accepted change to that Session retires
 the affected scene's entire app history, including interleaved Folder/Tag groups.
 Resume begins a fresh editable period. Independent scenes and native text history
 remain separate. Merely typing an unsubmitted Entry or navigating away does not
@@ -179,8 +211,9 @@ position/emphasis; reading state is not durable Undo content.
 Retirement removes actionable history and its unneeded local details. Pending
 acceptance evidence remains available for exact recovery; original Session Facts
 and authored content remain untouched. Working-scale and Outcome compensation
-are delivered by #278 and #279. Start, Stop/Resume compensation, Finish,
-submit-and-Finish, Continuation, and Entry compensation remain excluded. See
+are delivered by #278 and #279, and ordinary Entry compensation by #294 and
+#295. Start, Stop/Resume compensation, Finish, submit-and-Finish, and
+Continuation remain excluded. See
 [the agreed policy](https://github.com/ctwelve/KitchenMemory/issues/242#issuecomment-6353741632)
 and [integration details](undokit-integration.md#active-session-progress-277).
 
@@ -188,6 +221,22 @@ Session Outcome is optional and distinct from lifecycle. Its initial coarse
 values are great, okay, and unsuccessful. Finishing with no Entries or Outcome
 remains useful history and does not manufacture a conclusion that the Recipe
 was followed or was excellent.
+
+### Session Delete and Restore Undo
+
+An accepted single-item Delete or Restore retires the preceding whole-scene
+Undo generation, including Folder and Tag actions. The visibility action becomes
+the first group of a fresh generation. Its own Undo/Redo remains available without
+reinstating the retired cooking history. A Restore must still match every deletion
+the user agreed to restore. Stale consent and a Session that was already restored
+create no compensating evidence or new group.
+
+These actions change visibility only. They preserve Active, Stopped or Finished
+lifecycle, Entry drafts, original Facts, snapshot, Closure and lineage. Ordinary
+actions retain their confirmation and navigation. Undo/Redo does not ask again or
+navigate to Deleted Items. When compensation hides the displayed Session, its
+destination shows a deleted placeholder while its reading preferences stay intact.
+Undo does not extend retention or recover pruned Sessions.
 
 ## Synchronization and recovery
 
@@ -205,6 +254,21 @@ Recovery whose evidence remains retained and retryable.
 Finished absorbs late or concurrent evidence without erasing it. Competing
 Closures require explicit human selection from the observed candidates; timing
 may support a recommendation but never a silent choice.
+
+### Ingredient choices
+
+Sessions capture explicit eligible choices from a Planned Cook, or use the
+authored defaults when starting directly from a Recipe. A group with no default
+can remain undecided. Choices are stored with the committed working amounts,
+and changing a choice does not change the amount of either option. A yield
+change keeps the choices and applies each option's own scaling policy.
+
+Changing a choice is not evidence of using the newly selected ingredient.
+Confirmed progress for an earlier option remains visible as a mismatch and can
+be reopened explicitly, or the cook can choose that earlier option again.
+Choice changes in an Active Session use the existing working-state history and
+exact-retry path. Finished Sessions retain their closed choices and progress,
+and a Continuation copies that context without changing the source.
 
 ## History, deletion, and later use
 
@@ -254,15 +318,48 @@ evidence, and competing Closures. Competing Closure resolution is offered only
 when every observed candidate is complete. Selecting one records another
 immutable piece of evidence; it does not rewrite or discard the alternatives.
 
+### Agreed Recipe editing scope
+
+**Edit** in Finished Session history opens the [Recipe editing workflow](https://github.com/ctwelve/KitchenMemory/issues/307).
+The cook selects Entries or still photos to keep as references. The original
+Recipe resumes its retained draft without replacing its edits, or starts a
+draft from its current Revision. The cooked context, including the Session's
+working yield, stays inspectable. Repeated selection of the same observations
+from one Closure deduplicates without replacing the draft. A deleted original
+must be explicitly restored before editing it, or the cook can choose a new Recipe.
+
+**Create New Recipe** requires the exact fully authored Recipe Revision that
+the Session cooked. If that Revision is missing, pruned, or otherwise
+unavailable, the copy action is disabled. The Execution Snapshot remains
+available for reading but cannot stand in for the original Revision because it
+intentionally omits some Recipe content. A new Recipe retains the original
+Recipe, Revision, Session, and Closure identities as provenance. It does not
+turn the working yield, notes, or attachments into maintained content by default.
+
+References remain in the device-local draft across Close and relaunch. **Add
+Photo to Recipe** deliberately incorporates the validated processed bytes as a
+gallery image, without importing its caption or target. Missing synchronized
+bytes leave the reference visible and retryable. The draft and a later saved
+Recipe own their copies independently of the Session's immutable photo
+evidence. Recipe editing and photo history retain their ordinary ownership
+boundaries. Saving publishes only the explicitly edited Recipe content and does
+not change the Finished Session.
+
+## Device-local timers
+
+The app can start independently named countdowns from the Session or an
+instruction. They remain device-local presentation state, not Session evidence.
+See [Cooking Session timer scope and native limits](cooking-session-timers.md).
+
 ## Deferred work
 
 The following do not belong to the 0.2 flow:
 
-- promoting selected Entries into a Recipe Revision, variant, or new Recipe;
+- automatically promoting Entries or suggesting Recipe variants;
 - repeated-pattern suggestions and AI-assisted interpretation;
-- Session media capture and management;
+- Session video capture and management beyond [still photos](cooking-session-photos.md);
 - search, folders, tags, and durable Session organization;
-- timers, Live Activities, and Siri commands;
+- Live Activities and Siri commands for timers;
 - deliberate Session merging, advisory soft locks, Handoff, or local-network
   discovery;
 - shared-Kitchen membership and multi-person live cooking; and

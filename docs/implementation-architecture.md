@@ -266,9 +266,17 @@ fallback for command Save. Retained V5 backfill and payload decoding are still
 required. Session repository transactions preserve the complete V3 append
 boundaries and delegate product meaning to the evidence projector.
 
-The store's current schema is `KitchenMemorySchemaV7`. Earlier declarations
-remain frozen: V2 adds Recipe disposition, V3 Session evidence, V4 ownership,
-V5 Recipe authority, V6 private image payloads, and V7 organization evidence.
+The store's current schema is `KitchenMemorySchemaV10`. The model families are cumulative.
+V2 adds Recipe disposition, V3 Session evidence, V4 ownership,
+V5 Recipe authority, V6 private image payloads, V7 organization evidence, and
+V8 [Planned Cook evidence](planned-cooks.md), V9 [Smart Folder definitions](recipe-library-organization.md) and V10 [Session photos](cooking-session-photos.md).
+The pre-1.0 Recipe records now retain optional attribution, ingredient
+alternative membership and component metadata. These fields change model
+hashes even in older schema declarations that share those record classes.
+The current-format round trips and additive family tests exercise this tree.
+Earlier development stores may need to be recreated. Preserve valued data
+before opening an older store with this build.
+
 See [V5 authority](recipe-authority-v5-schema.md), [V3 Sessions](cooking-session-v3-schema.md),
 [media](recipe-media.md), [Folders](folders.md), [Tags](tags.md), and
 [maintenance](records-maintenance.md). Schema membership does not prove that an

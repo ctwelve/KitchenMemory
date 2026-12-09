@@ -13,6 +13,11 @@ struct RecipeLibrarySidebar: View {
   let showDeletedItems: () -> Void
   let showRecovery: () -> Void
   let showDrafts: () -> Void
+  let showPlans: () -> Void
+  let showShopping: () -> Void
+  let smartFolders: SmartFolderCatalog
+  let smartFolderWindow: SmartFolderWindow
+  let selectSmartFolder: (SmartFolder) -> Void
   let browse: (@escaping () -> Void) -> Void
 
   @State private var presentation = OrganizationActionPresentation()
@@ -27,6 +32,11 @@ struct RecipeLibrarySidebar: View {
         }
         .accessibilityIdentifier("all-recipes-destination")
       }
+      Section {
+        Button(PlanningString.plans, systemImage: "calendar", action: showPlans)
+        Button(PlanningString.shopping, systemImage: "cart", action: showShopping)
+      }
+      SmartFolderSidebar(catalog: smartFolders, window: smartFolderWindow, select: selectSmartFolder)
       sessionSection
       if let organization = model.organization {
         OrganizationSidebar(model: organization, recipes: model.recipes, browse: browse, presentation: presentation)

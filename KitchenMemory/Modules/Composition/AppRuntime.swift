@@ -250,6 +250,8 @@ struct PreparedCore {
   let libraryModel: RecipeLibraryModel
   let cookingSessionRepository: SwiftDataCookingSessionRepository
   let cookingSessions: CookingSessions
+  let plannedCooks: PlannedCooks
+  let smartFolders: SmartFolderCatalog
   let recipeRepository: SwiftDataRecipeRepository
   let ownerID: KitchenOwner.ID
   let locale: Locale
@@ -301,14 +303,27 @@ struct PreparedCore {
       organization: organization.model
     )
     organizationHistory = organization.history
+    organizationHistory.libraryModel = libraryModel
     libraryModel.installPrepareForResetHandler { [organizationHistory] in try organizationHistory.prepareForReset() }
-    cookingSessionRepository = SwiftDataCookingSessionRepository(
-      modelContainer: modelContainer
-    )
+    cookingSessionRepository = SwiftDataCookingSessionRepository(modelContainer: modelContainer)
+    (plannedCooks, smartFolders) = preparePlanningAndSearch(kitchenID, recipes: recipeRepository, in: modelContainer)
+    organizationHistory.plannedCooks = plannedCooks
+    organizationHistory.smartFolders = smartFolders
     cookingSessions = CookingSessions(
       kitchenID: preparedKitchen.kitchen.id,
       recipeRepository: recipeRepository,
       sessionRepository: cookingSessionRepository
     )
   }
+}
+
+@MainActor
+private func preparePlanningAndSearch(
+  _ kitchenID: Kitchen.ID, recipes: SwiftDataRecipeRepository, in container: ModelContainer
+) -> (PlannedCooks, SmartFolderCatalog) {
+  let plans = PlannedCooks(kitchenID: kitchenID, recipeRepository: recipes,
+    repository: SwiftDataPlannedCookRepository(modelContainer: container))
+  let searches = SmartFolderCatalog(service: SmartFolders(kitchenID: kitchenID,
+    repository: SwiftDataSmartFolderRepository(modelContainer: container)))
+  return (plans, searches)
 }

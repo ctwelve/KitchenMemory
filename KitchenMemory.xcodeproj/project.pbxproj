@@ -410,6 +410,10 @@
 				"it-IT",
 				"fr-CA",
 				"es-MX",
+				"ja-JP",
+				"pt-BR",
+				"es-ES",
+				"fr-FR",
 				Base,
 			);
 			mainGroup = A1C4E795302A63B800E2C0DB;
@@ -469,17 +473,20 @@
 			inputPaths = (
 				"$(SRCROOT)/KitchenMemory/Resources/Localizable.xcstrings",
 				"$(SRCROOT)/KitchenMemory/Resources/InfoPlist.xcstrings",
+				"$(SRCROOT)/Configurations/LocalizationContract.json",
 			);
 			name = "Embed Localization Catalog Contract";
 			outputPaths = (
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/LocalizationCatalog.json",
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/InfoPlistLocalizationCatalog.json",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/LocalizationPolicy.json",
 			);
 			shellPath = /bin/sh;
 			shellScript = (
 				"set -eu",
 				"/bin/cp \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_OUTPUT_FILE_0\"",
 				"/bin/cp \"$SCRIPT_INPUT_FILE_1\" \"$SCRIPT_OUTPUT_FILE_1\"",
+				"/bin/cp \"$SCRIPT_INPUT_FILE_2\" \"$SCRIPT_OUTPUT_FILE_2\"",
 				"",
 			);
 		};

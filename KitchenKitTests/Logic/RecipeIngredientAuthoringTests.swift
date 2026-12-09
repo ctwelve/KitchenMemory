@@ -86,6 +86,9 @@ final class RecipeIngredientAuthoringTests: XCTestCase {
   func testFrozenSaveRejectsStructuredAndInterpretationEditsWithoutChangingItsIntention() throws {
     let fixture = try Fixture(sections: [IngredientSection(ingredients: [IngredientLineParser.parse("salt")])])
     fixture.draft.prepareIngredientText()
+    var edited = fixture.draft.session
+    edited.title = "A deliberate new revision"
+    XCTAssertTrue(fixture.draft.updateRecipeDetails(from: edited))
     fixture.store.refusesRemoval = true
     XCTAssertFalse(try XCTUnwrap(fixture.drafts.save(fixture.draft.id)).removedDraft)
     let command = try XCTUnwrap(fixture.draft.pendingSave)

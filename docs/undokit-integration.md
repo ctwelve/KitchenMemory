@@ -202,6 +202,40 @@ action names are localized; compensation preserves reading state, navigation and
 focus. Finish, Entry compensation and the remaining app-wide #204 gate are outside
 this slice. Validation and candidate-specific acceptance remain distinct.
 
+## Session visibility: #287
+
+The version-7 change carries visibility, observed deletion consent and the
+disposition phase. The ordered Session delivery owner will not overtake an
+earlier ordinary command, unresolved receipt, or in-flight compensation.
+An accepted ordinary disposition receipt retires its previous scene generation
+even when that generation contains only Folder and Tag actions. Before clearing
+the old generation, a local boundary marker retains the authoritative receipt.
+Adoption in the new generation does not append a second deletion or restoration.
+Reopen checks the exact receipt and whether it has already been adopted. Unreadable
+recovery evidence blocks further delivery.
+
+Undo and Redo append evidence under an eligible fresh identity. Undo Delete
+restores only its captured deletion and Undo Restore makes a fresh deletion for
+the reverse direction to observe. Visibility never rewinds cooking evidence,
+lifecycle or lineage, and retained history cannot recover pruned identity.
+
+## Ordinary Active Session Entries: #294 and #295
+
+The version-8 change includes the stable Entry ID and exact before/after value.
+A frozen regular or compensating publication retains its Fact identity, causal
+heads and exact encoded payload. Withdrawal restoration additionally checks the
+accepted withdrawal in the same generation. Normal Revise still cannot edit a
+withdrawn Entry. Conflict resolution is not ordinary reversible revision. The
+existing Session V3 revision Fact expresses restoration without changing the
+Session store schema. Scope, pending delivery and receipt-first rules are the same
+as for other Active Session Facts.
+
+The ordinary submission's local presentation marker identifies which draft may
+be cleared after proof of the exact accepted Fact. It is not another delivery
+queue. Inverses never consume, retarget or clear a newer draft. A dirty inline
+editor withholds the next app inverse for its Entry only. The app does not skip
+to older actions, and focused native text keeps its Undo priority.
+
 ## Supply route and ownership
 
 The maintainer approves either the Swift package or the available XCFramework.

@@ -12,6 +12,7 @@ struct LibraryCommandActions {
 
   let library: RecipeLibraryModel
   let sessions: CookingSessionPresentationModel
+  var history: OrganizationHistoryPresentation?
   var openImport: () -> Void = {}
   var focusDestination: (RecipeLibraryNavigation.Focus) -> Void = { _ in }
 
@@ -22,9 +23,13 @@ struct LibraryCommandActions {
   /// Applies window focus only after the shared navigation owner accepts the intention.
   @discardableResult
   func perform(_ command: Command) -> Bool {
+    if command == .saveRevision {
+      guard canPerform(command) else { return false }
+      return library.requestEditorSave(history: history)
+    }
     guard library.navigation.perform(command, library: library, sessions: sessions, openImport: openImport)
     else { return false }
-    if command != .saveRevision { focusDestination(library.navigation.focus) }
+    focusDestination(library.navigation.focus)
     return true
   }
 }

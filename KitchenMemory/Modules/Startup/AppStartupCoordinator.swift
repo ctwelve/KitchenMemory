@@ -133,6 +133,16 @@ final class AppStartupCoordinator: ObservableObject {
     prepareIfNeeded()
   }
 
+  /// Resolves the existing graph for an authenticated integration, including a cold
+  /// background launch. It does not retry an already failed initialization silently.
+  func prepareForIntegration() async -> PreparedApp? {
+    if case .preparing = state { prepareIfNeeded() }
+    while let preparationTask, !Task.isCancelled {
+      await preparationTask.value
+    }
+    return Task.isCancelled ? nil : state.preparedApp
+  }
+
   /// A system-granted background launch need not present a window to prepare the same graph.
   func performBackgroundMaintenance() async {
     guard !Task.isCancelled else { return }

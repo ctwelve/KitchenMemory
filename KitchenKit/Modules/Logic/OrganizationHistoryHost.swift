@@ -19,16 +19,24 @@ final class OrganizationHistoryHost: MainActorHistoryOperationHandler, HistoryHo
 
   let scope: RecipeOrganizationHistoryScope
   private let repository: any RecipeOrganizationHistoryRepository
-  private let pendingURL: URL
+  let pendingURL: URL
   private let sessionAdmission: (CookingSession.ID) -> Bool
+  private let drafts: RecipeDrafts?
+  private let photoStaging: SessionPhotoStagingStore?
   private(set) var pending: Pending?
+  private(set) var latestAuthorityReceiptID: UUID?
+  var activeSave: RecipeSaveCommand?
+  var otherFamilyOwnsOutcome: (HistoryToken) -> Bool = { _ in false }
 
   init(repository: any RecipeOrganizationHistoryRepository, scope: RecipeOrganizationHistoryScope, pendingURL: URL,
-       sessionAdmission: @escaping (CookingSession.ID) -> Bool) {
+       sessionAdmission: @escaping (CookingSession.ID) -> Bool, drafts: RecipeDrafts? = nil,
+       photoStaging: SessionPhotoStagingStore? = nil) {
     self.repository = repository
     self.scope = scope
     self.pendingURL = pendingURL
     self.sessionAdmission = sessionAdmission
+    self.drafts = drafts
+    self.photoStaging = photoStaging
   }
 
   func open(_ mode: HistoryOpenMode) async throws {
@@ -36,8 +44,10 @@ final class OrganizationHistoryHost: MainActorHistoryOperationHandler, HistoryHo
   }
 
   static func readPending(at url: URL, scope: RecipeOrganizationHistoryScope) throws -> Pending? {
-    guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-    let retained = try JSONDecoder().decode(Pending.self, from: Data(contentsOf: url))
+    let data: Data
+    do { data = try Data(contentsOf: url) } catch let error as CocoaError
+      where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile { return nil }
+    let retained = try JSONDecoder().decode(Pending.self, from: data)
     guard retained.version == 1, retained.delivery.scope == scope,
           retained.delivery.token.scope == scope.identity else { throw RecipeOrganizationHistoryError.invalidScope }
     return retained
@@ -60,11 +70,18 @@ final class OrganizationHistoryHost: MainActorHistoryOperationHandler, HistoryHo
   func outcome(for token: HistoryToken) async -> HistoryTypedOutcome<Effect> {
     do {
       guard let receipt = try repository.historyReceipt(for: token, in: scope) else {
-        return pending?.terminalRejected == true && pending?.delivery.token == OrganizationHistoryToken(token)
-          ? .rejected : .unresolved
+        // UndoKit asks every registered family about this token. Only its sidecar
+        // owner may prove acceptance or rejection when there is no organization receipt.
+        if otherFamilyOwnsOutcome(token) { return .unresolved }
+        if let pending {
+          return pending.terminalRejected && pending.delivery.token == OrganizationHistoryToken(token)
+            ? .rejected : .unresolved
+        }
+        // Authority is never called before the sidecar is durable. With neither
+        // a receipt nor a sidecar, the prepared token was not delivered.
+        return try Self.readPending(at: pendingURL, scope: scope) == nil ? .rejected : .unresolved
       }
-      if pending?.delivery.token == OrganizationHistoryToken(token) { try clearPending() }
-      return receipt.outcome
+      return try finishAcceptance(receipt)
     } catch { return .unresolved }
   }
 
@@ -84,7 +101,12 @@ final class OrganizationHistoryHost: MainActorHistoryOperationHandler, HistoryHo
                       inverse: Bool) throws -> Pending {
     // New submissions are withheld while pending; retryPending supplies the
     // retained delivery itself, including its member, token and exact payload.
-    if let pending { return pending }
+    if let pending {
+      guard pending.delivery.token == OrganizationHistoryToken(context.token),
+            pending.delivery.change == change, pending.delivery.memberID == memberID,
+            pending.inverse == inverse else { throw RecipeOrganizationHistoryError.invalidEvidence }
+      return pending
+    }
     let delivery = try repository.prepareHistoryDelivery(change, memberID: memberID, token: context.token, in: scope)
     let retained = Pending(version: 1, delivery: delivery, inverse: inverse, terminalRejected: false)
     try FileManager.default.createDirectory(
@@ -100,6 +122,29 @@ final class OrganizationHistoryHost: MainActorHistoryOperationHandler, HistoryHo
     return affected.allSatisfy(sessionAdmission)
   }
 
+  func admitsRecipeCompensation(_ change: Effect) -> Bool {
+    if let merge = change.componentMerge {
+      return merge.plan.affected.allSatisfy { drafts?.permitsHistorySaveCompensation(for: $0) ?? true }
+    }
+    guard let authority = change.recipeAuthority, authority.isSelection else { return true }
+    return drafts?.permitsHistorySaveCompensation(for: authority.recipeID) ?? true
+  }
+
+  private func frozenSave(recipeID: Recipe.ID, commandID: RecipeSaveCommand.ID) -> RecipeSaveCommand? {
+    if let activeSave, activeSave.recipe.id == recipeID, activeSave.id == commandID { return activeSave }
+    return drafts?.historySaveCommand(recipeID: recipeID, commandID: commandID)
+  }
+
+  private func finishAcceptance(_ receipt: RecipeOrganizationHistoryReceipt) throws -> HistoryTypedOutcome<Effect> {
+    if receipt.delivery.change.recipeAuthority != nil || receipt.delivery.change.componentMerge != nil {
+      latestAuthorityReceiptID = receipt.delivery.token.receiptID
+    }
+    try retainSessionDispositionBoundary(receipt)
+    if let batch = receipt.delivery.change.sessionPhoto?.batchID { try photoStaging?.remove(batch) }
+    if pending?.delivery.token == receipt.delivery.token { try clearPending() }
+    return receipt.outcome
+  }
+
   private func recordRejection(inverse: Bool) -> HistoryTypedOutcome<Effect> {
     do {
       if inverse, var retained = pending {
@@ -111,21 +156,39 @@ final class OrganizationHistoryHost: MainActorHistoryOperationHandler, HistoryHo
     } catch { return .unresolved }
   }
 
+  private func accept(_ delivery: RecipeOrganizationHistoryDelivery) throws -> HistoryTypedOutcome<Effect> {
+    if let photo = delivery.change.sessionPhoto, let batchID = photo.batchID {
+      guard let repository = repository as? any SessionPhotoHistoryRepository,
+            let photoStaging, let batch = try photoStaging.load().first(where: { $0.id == batchID }),
+            batch.sessionID == photo.sessionID, batch.authoredAt == photo.batchDate,
+            batch.photos == photo.after.compactMap(\.photo) else { return .unresolved }
+      return try finishAcceptance(repository.acceptPhotoHistory(delivery, inputs: photoStaging.inputs(for: batch)))
+    }
+    if let authority = delivery.change.recipeAuthority, let commandID = authority.saveCommandID {
+      guard let command = frozenSave(recipeID: authority.recipeID, commandID: commandID) else { return .unresolved }
+      return try finishAcceptance(repository.acceptHistory(delivery, save: command))
+    }
+    return try finishAcceptance(repository.acceptHistory(delivery))
+  }
+
   private func execute(_ changes: [(UUID, Effect)], context: HistoryOperationContext,
                        inverse: Bool, retainRejection: Bool = false) -> HistoryTypedOutcome<Effect> {
     guard changes.count == 1, let (memberID, change) = changes.first else { return .rejected }
     do {
       if let receipt = try repository.historyReceipt(for: context.token, in: scope) {
-        if pending?.delivery.token == OrganizationHistoryToken(context.token) { try clearPending() }
-        return receipt.outcome
+        return try finishAcceptance(receipt)
       }
+      if pending == nil, let boundary = try sessionDispositionBoundary(),
+         change.sessionDisposition?.stage != .adoption(boundary.delivery.token) { return .rejected }
       if pending == nil, try !admitsSessionDelivery(change, token: context.token) { return .rejected }
       let retained = try freeze(changes: change, memberID: memberID, context: context, inverse: inverse)
       if retained.terminalRejected { return .rejected }
       guard try admitsSessionDelivery(change, token: context.token) else { return .unresolved }
-      let receipt = try repository.acceptHistory(retained.delivery)
-      try clearPending()
-      return receipt.outcome
+      let touchesRecipeCompensation = inverse || change.componentMerge != nil
+      if touchesRecipeCompensation, !admitsRecipeCompensation(change) {
+        return recordRejection(inverse: inverse)
+      }
+      return try accept(retained.delivery)
     } catch RecipeOrganizationHistoryError.ineligible {
       return recordRejection(inverse: inverse || retainRejection)
     } catch RecipeOrganizationHistoryError.invalidScope {

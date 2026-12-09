@@ -10,14 +10,18 @@ struct RecipeLibraryList: View {
   @Bindable var model: RecipeLibraryModel
   @Bindable var sessionModel: CookingSessionPresentationModel
   let locale: Locale
+  let smartFolders: SmartFolderCatalog
+  let smartFolderWindow: SmartFolderWindow
   let applyNavigationFocus: () -> Void
   let selectSession: (CookingSession.ID) -> Void
 
   var body: some View {
-    let recipes = model.organization?.recipes(model.recipes, locale: locale) ?? model.recipes
+    let recipes = visibleRecipes
     VStack(spacing: 0) {
       if let organization = model.organization {
-        RecipeLibraryFilters(model: organization, locale: locale)
+        if smartFolderWindow.id == nil { RecipeLibraryFilters(model: organization, locale: locale) }
+        SmartFolderControls(catalog: smartFolders, window: smartFolderWindow,
+                            organization: organization, locale: locale)
         if showsReturnToRecipe(recipes) {
           Button(.libraryReturnToDetail) {
             if model.navigation.reopenDetail() { applyNavigationFocus() }
@@ -53,6 +57,16 @@ struct RecipeLibraryList: View {
     }
   }
 
+  private var visibleRecipes: [StoredRecipe] {
+    guard smartFolderWindow.id != nil else {
+      return model.organization?.recipes(model.recipes, locale: locale) ?? model.recipes
+    }
+    guard let folder = smartFolderWindow.selected(in: smartFolders),
+          let definition = folder.definition, let snapshot = model.organization?.snapshot,
+          definition.query.resolution(in: snapshot) == .resolved else { return [] }
+    return (smartFolderWindow.working ?? definition.query).matches(model.recipes, organization: snapshot) ?? []
+  }
+
   private func showsReturnToRecipe(_ recipes: [StoredRecipe]) -> Bool {
     switch model.navigation.destination {
     case .editor: return true
@@ -69,7 +83,7 @@ struct RecipeLibraryList: View {
       } else if model.hasLoaded, model.recipes.isEmpty, model.visibleReconciliations.isEmpty {
         emptyLibrary
       } else {
-        ForEach(model.visibleReconciliations, id: \.recipeID) { comparison in
+        ForEach(smartFolderWindow.id == nil ? model.visibleReconciliations : [], id: \.recipeID) { comparison in
           Button {
             if model.beginReconciliation(comparison) { applyNavigationFocus() }
           } label: {

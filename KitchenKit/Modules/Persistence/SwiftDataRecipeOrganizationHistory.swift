@@ -55,6 +55,12 @@ extension SwiftDataRecipeOrganizationRepository: RecipeOrganizationHistoryReposi
     _ change: RecipeOrganizationHistoryChange, memberID: UUID, token: UndoKit.HistoryToken,
     in scope: RecipeOrganizationHistoryScope
   ) throws -> RecipeOrganizationHistoryDelivery {
+    if change.componentMerge != nil {
+      return try prepareComponentMergeDelivery(change, memberID: memberID, token: token, scope: scope)
+    }
+    if change.recipeAuthority != nil {
+      return try prepareAuthorityHistoryDelivery(change, memberID: memberID, token: token, scope: scope)
+    }
     if change.sessionID != nil {
       return try prepareSessionHistoryDelivery(change, memberID: memberID, token: token, scope: scope)
     }
@@ -81,21 +87,32 @@ extension SwiftDataRecipeOrganizationRepository: RecipeOrganizationHistoryReposi
   }
 
   public func acceptHistory(_ delivery: RecipeOrganizationHistoryDelivery) throws -> RecipeOrganizationHistoryReceipt {
-    try commitHistory(delivery, recovery: false)
+    try acceptHistory(delivery, save: nil)
+  }
+
+  public func acceptHistory(_ delivery: RecipeOrganizationHistoryDelivery, save: RecipeSaveCommand?)
+    throws -> RecipeOrganizationHistoryReceipt {
+    try commitHistory(delivery, recovery: false, save: save)
   }
 
   public func recoverHistory(_ delivery: RecipeOrganizationHistoryDelivery) throws -> RecipeOrganizationHistoryReceipt {
-    try commitHistory(delivery, recovery: true)
+    try commitHistory(delivery, recovery: true, save: nil)
   }
 
-  private func commitHistory(_ delivery: RecipeOrganizationHistoryDelivery, recovery: Bool)
+  public func acceptPhotoHistory(_ delivery: RecipeOrganizationHistoryDelivery, inputs: [SessionPhotoInput])
+    throws -> RecipeOrganizationHistoryReceipt {
+    guard delivery.change.sessionPhoto?.batchID != nil else { throw RecipeOrganizationHistoryError.invalidEvidence }
+    return try commitHistory(delivery, recovery: false, save: nil, photos: inputs)
+  }
+
+  private func commitHistory(_ delivery: RecipeOrganizationHistoryDelivery, recovery: Bool, save: RecipeSaveCommand?,
+                             photos: [SessionPhotoInput] = [])
     throws -> RecipeOrganizationHistoryReceipt {
     let context = ModelContext(container)
     var accepted: RecipeOrganizationHistoryReceipt?
     try context.transaction {
       let receipts = try historyReceipts(in: delivery.scope.kitchenID, context: context)
-      // The exact durable token wins before eligibility, including after later interference.
-      let prior = recovery
+        let prior = recovery
         ? try historyReceipts(in: delivery.scope.kitchenID, context: context, recovery: true) : receipts
       if let receipt = prior.first(where: { $0.delivery.token == delivery.token }) {
         guard receipt.delivery == delivery else { throw RecipeOrganizationHistoryError.invalidEvidence }
@@ -103,8 +120,15 @@ extension SwiftDataRecipeOrganizationRepository: RecipeOrganizationHistoryReposi
         return
       }
       try validateSessionHistoryGeneration(delivery, receipts: receipts, context: context)
+      if delivery.change.componentMerge != nil || delivery.change.recipeAuthority != nil {
+        let receipt = try commitRecipeHistory(delivery, save: save, receipts: receipts, context: context)
+        try appendHistoryReceipt(receipt, recovery: recovery, context: context)
+        accepted = receipt
+        return
+      }
       if delivery.change.sessionID != nil {
-        accepted = try commitSessionHistory(delivery, recovery: recovery, receipts: receipts, context: context)
+        accepted = try commitSessionHistory(delivery, recovery: recovery, receipts: receipts,
+                                            context: context, photos: photos)
         return
       }
       if delivery.change.tagChange != nil {
@@ -125,24 +149,28 @@ extension SwiftDataRecipeOrganizationRepository: RecipeOrganizationHistoryReposi
         in: delivery.scope.kitchenID, context: context)
       let receipt = RecipeOrganizationHistoryReceipt(delivery: delivery,
             afterWitness: try historyWitness(delivery.change, folders: after, context: context))
-      let receiptID = recovery ? delivery.token.recoveryReceiptID : delivery.token.receiptID
-      let action = OrganizationAction(id: receiptID, authoredAt: delivery.command.authoredAt,
-        observed: [], payload: OrganizationHistoryReceiptPayload(version: 1, receipt: receipt))
-      try historyReceiptStore(recovery: recovery).append(
-        action, in: delivery.scope.kitchenID, context: context
-      ) { snapshot in
-        guard snapshot.checkpoints.isEmpty else { throw RecipeOrganizationHistoryError.invalidEvidence }
-        _ = try OrganizationEvidence(snapshot.actions)
-      }
+      try appendHistoryReceipt(receipt, recovery: recovery, context: context)
       accepted = receipt
     }
     guard let accepted else { throw RecipeOrganizationHistoryError.invalidEvidence }
     return accepted
   }
 
+  private func commitRecipeHistory(
+    _ delivery: RecipeOrganizationHistoryDelivery, save: RecipeSaveCommand?,
+    receipts: [RecipeOrganizationHistoryReceipt], context: ModelContext
+  ) throws -> RecipeOrganizationHistoryReceipt {
+    if delivery.change.componentMerge != nil {
+      return try commitComponentMerge(delivery, receipts: receipts, context: context)
+    }
+    return try commitAuthorityHistory(delivery, save: save, receipts: receipts, context: context)
+  }
+
   private func validateSessionHistoryGeneration(
     _ delivery: RecipeOrganizationHistoryDelivery, receipts: [RecipeOrganizationHistoryReceipt], context: ModelContext
   ) throws {
+    guard !sessionDispositionRetiredGeneration(delivery.scope, generation: delivery.token.generation,
+      receipts: receipts) else { throw RecipeOrganizationHistoryError.ineligible }
     // A Session boundary retires the entire interleaved scene generation, even
     // when its next native callback happens to compensate a Folder or Tag.
     for receipt in receipts where receipt.delivery.scope == delivery.scope
@@ -204,11 +232,19 @@ extension SwiftDataRecipeOrganizationRepository: RecipeOrganizationHistoryReposi
     let folders = try SwiftDataFolderRepository(modelContainer: container).library(
       in: scope.kitchenID, context: context)
     let receipts = try historyReceipts(in: scope.kitchenID, context: context)
+    guard !sessionDispositionRetiredGeneration(scope, generation: generation, receipts: receipts) else {
+      return false
+    }
     let owned = receipts.filter { $0.delivery.scope == scope && $0.delivery.token.generation == generation }
       .sorted { $0.delivery.token.sequence < $1.delivery.token.sequence }
     var seen: Set<UUID> = []
     for receipt in owned {
       let change = receipt.delivery.change
+      if let eligible = try validRecipeHistoryAnchor(change, seen: &seen, receipt: receipt,
+                                                     receipts: receipts, context: context) {
+        guard eligible else { return false }
+        continue
+      }
       if change.sessionID != nil {
         guard try sessionHistoryIsEligible(change, scope: scope, token: receipt.delivery.token,
           receipts: receipts, context: context) else { return false }
@@ -216,63 +252,58 @@ extension SwiftDataRecipeOrganizationRepository: RecipeOrganizationHistoryReposi
       }
       if let tagChange = change.tagChange {
         guard try tagHistoryIsEligible(tagChange, scope: scope, token: receipt.delivery.token,
-          receipts: receipts, context: context) else { return false }
+          receipts: receipts, context: context, allowHidden: true) else { return false }
         continue
       }
       for member in change.changedMembers where seen.insert(member.anchorID).inserted {
-        guard (try? requireHistoryRecipe(member.recipeID, scope: scope, context: context)) != nil,
-              (try? requireHistoryFolder(member.before, folders: folders)) != nil,
-              (try? requireHistoryFolder(member.after, folders: folders)) != nil,
-              try historyFolderWitness(before: member.before, after: member.after, folders: folders)
-                == member.folderBaseline,
-              try historyWitness(member.recipeID, folders: folders, context: context)
-                == foldedHistoryWitness(member, token: receipt.delivery.token, receipts: receipts) else { return false }
+        guard try validHistoryMember(member, folders: folders,
+          receipt: receipt, receipts: receipts, context: context) else { return false }
       }
     }
     return true
   }
 
-  func historyReceiptStore(recovery: Bool = false) -> OrganizationStore<OrganizationHistoryReceiptPayload> {
-    OrganizationStore(modelContainer: container,
-      namespace: recovery ? "organization-history-recoveries-v1" : "organization-history-receipts-v1",
-      recipeID: { _ in nil })
-  }
-
-  func historyReceipts(in kitchenID: Kitchen.ID, context: ModelContext, recovery: Bool = false)
-    throws -> [RecipeOrganizationHistoryReceipt] {
-    let snapshot = try historyReceiptStore(recovery: recovery).load(in: kitchenID, context: context)
-    guard snapshot.checkpoints.isEmpty else { throw RecipeOrganizationHistoryError.invalidEvidence }
-    let evidence = try OrganizationEvidence(snapshot.actions)
-    return try evidence.actions.map { action in
-      let token = action.payload.receipt.delivery.token
-      guard action.payload.version == 1, action.id == (recovery ? token.recoveryReceiptID : token.receiptID),
-            action.payload.receipt.delivery.scope.kitchenID == kitchenID else {
-        throw RecipeOrganizationHistoryError.invalidEvidence
-      }
-      return action.payload.receipt
-    }
+  private func validHistoryMember(
+    _ member: RecipeOrganizationHistoryMember, folders: FolderLibrary, receipt: RecipeOrganizationHistoryReceipt,
+    receipts: [RecipeOrganizationHistoryReceipt], context: ModelContext
+  ) throws -> Bool {
+    let recipe = try? requireHistoryRecipe(member.recipeID, scope: receipt.delivery.scope,
+      context: context, allowHidden: true)
+    guard recipe != nil, (try? requireHistoryFolder(member.before, folders: folders)) != nil,
+        (try? requireHistoryFolder(member.after, folders: folders)) != nil else { return false }
+    return try historyFolderWitness(before: member.before, after: member.after, folders: folders)
+      == member.folderBaseline && historyWitness(member.recipeID, folders: folders, context: context)
+      == foldedHistoryWitness(member, token: receipt.delivery.token, receipts: receipts)
   }
 
   private func foldedHistoryWitness(_ change: RecipeOrganizationHistoryChange, token: OrganizationHistoryToken,
                                     receipts: [RecipeOrganizationHistoryReceipt]) throws -> Data {
     guard change.members != nil else {
-      return foldedHistoryWitness(change.changedMembers[0], token: token, receipts: receipts)
+      return try foldedHistoryWitness(change.changedMembers[0], token: token, receipts: receipts)
     }
-    let entries = change.changedMembers.map { member in
-      OrganizationBatchWitnessEntry(recipeID: member.recipeID,
+    let entries = try change.changedMembers.map { member in
+      try OrganizationBatchWitnessEntry(recipeID: member.recipeID,
         witness: foldedHistoryWitness(member, token: token, receipts: receipts))
     }
     return try OrganizationCoding.encode(OrganizationBatchWitness(entries: entries))
   }
 
   private func foldedHistoryWitness(_ member: RecipeOrganizationHistoryMember, token: OrganizationHistoryToken,
-                                    receipts: [RecipeOrganizationHistoryReceipt]) -> Data {
+                                    receipts: [RecipeOrganizationHistoryReceipt]) throws -> Data {
     var witness = member.baseline
     let owned = receipts.filter {
       $0.delivery.token.scope == token.scope && $0.delivery.token.generation == token.generation
     }
       .sorted { $0.delivery.token.sequence < $1.delivery.token.sequence }
     for receipt in owned {
+      if let advance = receipt.recipeDispositionWitness, advance.recipeID == member.recipeID {
+        var value = try JSONDecoder().decode(OrganizationHistoryWitness.self, from: witness)
+        if value.deletions == advance.before.deletions, value.restorations == advance.before.restorations {
+          value.deletions = advance.after.deletions
+          value.restorations = advance.after.restorations
+          witness = try OrganizationCoding.encode(value)
+        }
+      }
       guard receipt.delivery.change.tagChange == nil,
         receipt.delivery.change.changedMembers.contains(where: { $0.recipeID == member.recipeID }),
         let before = batchMemberWitness(receipt.delivery.beforeWitness, recipeID: member.recipeID,
@@ -315,8 +346,8 @@ extension SwiftDataRecipeOrganizationRepository: RecipeOrganizationHistoryReposi
     }))
     return try OrganizationCoding.encode(OrganizationHistoryWitness(
       organization: assignments,
-      deletions: deletions.map(\.id).sorted { $0.uuidString < $1.uuidString },
-      restorations: restorations.map(\.id).sorted { $0.uuidString < $1.uuidString }))
+      deletions: RecipeHistoryAuthoritySnapshot.sorted(Set(deletions.map(\.id))),
+      restorations: RecipeHistoryAuthoritySnapshot.sorted(Set(restorations.map(\.id)))))
   }
 
   private func historyFolderWitness(before: Folder.ID?, after: Folder.ID?, folders: FolderLibrary) throws -> Data {
@@ -337,38 +368,17 @@ extension SwiftDataRecipeOrganizationRepository: RecipeOrganizationHistoryReposi
     })
   }
 
-  func requireHistoryRecipe(
-    _ recipeID: Recipe.ID, scope: RecipeOrganizationHistoryScope, context: ModelContext
-  ) throws {
-    guard let recipe = try SwiftDataRecipeRepository(context: context).recipe(id: recipeID),
-          recipe.recipe.kitchenID == scope.kitchenID else { throw RecipeOrganizationHistoryError.ineligible }
-  }
-
   private func requireHistoryFolder(_ folderID: Folder.ID?, folders: FolderLibrary) throws {
     if let folderID, folders.canonicalFolderID(for: folderID) != folderID {
       throw RecipeOrganizationHistoryError.ineligible
     }
   }
-
-  func validateHistoryScope(_ scope: RecipeOrganizationHistoryScope, context: ModelContext) throws {
-    guard !scope.storeID.isEmpty, !scope.ownerID.rawValue.isEmpty,
-          let kitchen = try KitchenRecordStore(context: context).kitchen(id: scope.kitchenID),
-          kitchen.ownerID == nil || kitchen.ownerID == scope.ownerID else {
-      throw RecipeOrganizationHistoryError.invalidScope
-    }
-  }
-}
-
-struct OrganizationHistoryReceiptPayload: OrganizationPayload {
-  let version: Int
-  let receipt: RecipeOrganizationHistoryReceipt
-  var compactableRegister: String? { nil }
 }
 
 private struct OrganizationHistoryWitness: Codable {
   let organization: [OrganizationReceipt]
-  let deletions: [UUID]
-  let restorations: [UUID]
+  var deletions: [UUID]
+  var restorations: [UUID]
 }
 
 private struct OrganizationBatchWitness: Codable {

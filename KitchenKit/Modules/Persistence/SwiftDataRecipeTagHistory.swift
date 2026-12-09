@@ -89,7 +89,7 @@ extension SwiftDataRecipeOrganizationRepository {
 
   func tagHistoryIsEligible(_ intent: RecipeOrganizationTagHistoryChange, scope: RecipeOrganizationHistoryScope,
                             token: OrganizationHistoryToken, receipts: [RecipeOrganizationHistoryReceipt],
-                            context: ModelContext) throws -> Bool {
+                            context: ModelContext, allowHidden: Bool = false) throws -> Bool {
     let tags = try SwiftDataTagRepository(modelContainer: container).library(in: scope.kitchenID, context: context)
     guard tags.canonicalTagID(for: intent.tagID) == intent.tagID,
           !intent.members.isEmpty,
@@ -99,9 +99,18 @@ extension SwiftDataRecipeOrganizationRepository {
           }) else { return false }
     for member in intent.members {
       guard !member.logicalDots.isEmpty, Set(member.logicalDots).count == member.logicalDots.count,
-            (try? requireHistoryRecipe(member.recipeID, scope: scope, context: context)) != nil else { return false }
+            (try? requireHistoryRecipe(member.recipeID, scope: scope, context: context,
+              allowHidden: allowHidden)) != nil else { return false }
       var witness = member.baseline
       for receipt in tagOwnedReceipts(token, receipts: receipts) {
+        if let advance = receipt.recipeDispositionWitness, advance.recipeID == member.recipeID {
+          var value = try JSONDecoder().decode(TagHistoryWitness.self, from: witness)
+          if value.deletions == advance.before.deletions, value.restorations == advance.before.restorations {
+            value.deletions = advance.after.deletions
+            value.restorations = advance.after.restorations
+            witness = try OrganizationCoding.encode(value)
+          }
+        }
         guard let prior = receipt.delivery.change.tagChange, prior.tagID == intent.tagID,
               prior.members.contains(where: { $0.recipeID == member.recipeID }),
               let before = try? JSONDecoder().decode(TagHistoryBatchWitness.self, from: receipt.delivery.beforeWitness),
@@ -183,8 +192,8 @@ extension SwiftDataRecipeOrganizationRepository {
       predicate: #Predicate { $0.recipeID == recipe }))
     return try OrganizationCoding.encode(TagHistoryWitness(organization: evidence.receipts.filter {
       relevant.contains($0.id) || $0.register == "name:\(tagID.rawValue.uuidString)"
-    }, deletions: deletions.map(\.id).sorted { $0.uuidString < $1.uuidString },
-      restorations: restorations.map(\.id).sorted { $0.uuidString < $1.uuidString }))
+    }, deletions: RecipeHistoryAuthoritySnapshot.sorted(Set(deletions.map(\.id))),
+      restorations: RecipeHistoryAuthoritySnapshot.sorted(Set(restorations.map(\.id)))))
   }
 
   private func requireHistoryTag(_ tagID: Tag.ID, tags: TagLibrary) throws {
@@ -194,8 +203,8 @@ extension SwiftDataRecipeOrganizationRepository {
 
 private struct TagHistoryWitness: Codable {
   let organization: [OrganizationReceipt]
-  let deletions: [UUID]
-  let restorations: [UUID]
+  var deletions: [UUID]
+  var restorations: [UUID]
 }
 
 private struct TagHistoryBatchWitness: Codable { let entries: [TagHistoryWitnessEntry] }

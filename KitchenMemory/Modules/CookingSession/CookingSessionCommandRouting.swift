@@ -12,12 +12,13 @@ extension PendingCookingSessionCommand {
   // swiftlint:disable:next cyclomatic_complexity function_body_length
   func perform(using service: any CookingSessionServing) throws -> CookingSessionCommandResult {
     switch self {
-    case let .start(sessionID, recipeID, revisionID, startedAt):
+    case let .start(sessionID, recipeID, revisionID, startedAt, workingRatios):
       try service.start(StartCookingSessionIntention(
         sessionID: sessionID,
         recipeID: recipeID,
         recipeRevisionID: revisionID,
-        startedAt: startedAt
+        startedAt: startedAt,
+        componentWorkingRatios: workingRatios
       ))
     case let .stop(factID, sessionID, authoredAt):
       try service.perform(.stop(fact(factID, sessionID, authoredAt)))
@@ -25,8 +26,9 @@ extension PendingCookingSessionCommand {
       try service.perform(.resume(fact(factID, sessionID, authoredAt)))
     case let .progress(factID, sessionID, authoredAt, progress):
       try service.perform(.progress(fact(factID, sessionID, authoredAt), progress))
-    case let .replaceWorkingScale(factID, sessionID, authoredAt, scale):
-      try service.perform(.replaceWorkingScale(fact(factID, sessionID, authoredAt), scale))
+    case let .replaceWorkingScale(factID, sessionID, authoredAt, scale, observedConflict):
+      try service.perform(.replaceWorkingScale(.init(id: factID, sessionID: sessionID, authoredAt: authoredAt,
+        observedWorkingScaleConflict: observedConflict), scale))
     case let .submitEntry(factID, sessionID, authoredAt, text, target):
       try service.perform(.submitEntry(fact(factID, sessionID, authoredAt), text: text, target: target))
     case let .reviseEntry(factID, sessionID, authoredAt, entryID, text, target):
@@ -44,6 +46,11 @@ extension PendingCookingSessionCommand {
       ))
     case let .withdrawEntry(factID, sessionID, authoredAt, entryID):
       try service.perform(.withdrawEntry(fact(factID, sessionID, authoredAt), entryID: entryID))
+    case let .revisePhoto(factID, sessionID, authoredAt, photoID, caption, target):
+      try service.revisePhoto(photoID, caption: caption, target: target,
+        intention: fact(factID, sessionID, authoredAt))
+    case let .withdrawPhoto(factID, sessionID, authoredAt, photoID):
+      try service.withdrawPhoto(photoID, intention: fact(factID, sessionID, authoredAt))
     case let .setOutcome(factID, sessionID, authoredAt, outcome):
       try service.perform(.setOutcome(fact(factID, sessionID, authoredAt), outcome))
     case let .clearOutcome(factID, sessionID, authoredAt):

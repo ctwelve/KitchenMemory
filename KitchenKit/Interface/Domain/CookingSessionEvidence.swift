@@ -25,6 +25,7 @@ public enum SessionFact {
         case workingScale
         /// A submission, revision, or withdrawal of exact authored Entry text.
         case sessionEntry
+        case sessionPhoto
         /// An explicit assessment set or clear intention.
         case sessionOutcome
         /// An explicit choice among observed competing Closures, without rewriting them.
@@ -42,6 +43,7 @@ public enum SessionFactPayload: Codable, Equatable, Sendable {
     case workingScale(SessionWorkingScale)
     /// An Entry operation whose identity and causal history must validate.
     case sessionEntry(SessionEntryOperation)
+    case sessionPhoto(SessionPhotoOperation)
     /// An explicit assessment replacement or clearing intention.
     case sessionOutcome(SessionOutcomeChange)
     /// A choice naming all observed competing Closures and one selected candidate.

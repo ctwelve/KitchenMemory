@@ -9,6 +9,7 @@ import SwiftUI
 struct RecipeDeletedItemsSection: View {
   @Bindable var model: RecipeLibraryModel
   var selectedID: Recipe.ID?
+  @Environment(\.organizationHistory) private var history
   @State private var pendingRestore: RecipeRestoreCommand?
 
   var body: some View {
@@ -47,7 +48,7 @@ struct RecipeDeletedItemsSection: View {
       titleVisibility: .visible
     ) {
       Button(.recipeActionRestore) {
-        if let pendingRestore { model.restoreRecipe(pendingRestore) }
+        if let pendingRestore { model.restoreRecipe(pendingRestore, history: history) }
         pendingRestore = nil
       }
       Button(.actionCancel, role: .cancel) { pendingRestore = nil }
@@ -63,20 +64,18 @@ struct RecipeDeletedItemsSection: View {
 struct RecipeDeletionPresentation: ViewModifier {
   @Bindable var model: RecipeLibraryModel
   let recipe: StoredRecipe
+  @Environment(\.organizationHistory) private var history
   @State private var pendingDelete: RecipeDeleteCommand?
+  @State private var dependentNames: [String]?
+  @State private var cannotVerifyDependents = false
+  @State private var mergePreview: RecipeComponentMergePreview?
+  @State private var mergeError: LocalizedStringResource?
+  @State private var merging = false
 
   func body(content: Content) -> some View {
     content
       .toolbar {
-        ToolbarItem(placement: .primaryAction) {
-          Button(role: .destructive) {
-            pendingDelete = model.library.prepareDeletion(of: recipe.id)
-          } label: {
-            Label(.recipeActionDelete, systemImage: "trash")
-          }
-          .disabled(model.pendingDisposition != nil)
-          .accessibilityIdentifier("delete-recipe")
-        }
+        deletionControl
       }
       .confirmationDialog(
         .recipeDeleteConfirmation,
@@ -84,12 +83,100 @@ struct RecipeDeletionPresentation: ViewModifier {
         titleVisibility: .visible
       ) {
         Button(.recipeActionDelete, role: .destructive) {
-          if let pendingDelete { model.deleteRecipe(pendingDelete) }
+          if let pendingDelete { model.deleteRecipe(pendingDelete, history: history) }
           pendingDelete = nil
         }
         Button(.actionCancel, role: .cancel) { pendingDelete = nil }
       } message: {
         Text(.recipeDeleteMessage)
       }
+      .alert(.recipeComponentDeletionBlocked, isPresented: Binding(
+        get: { dependentNames != nil || cannotVerifyDependents },
+        set: { if !$0 { dependentNames = nil; cannotVerifyDependents = false } }
+      )) {
+        if dependentNames != nil, history != nil {
+          Button(.recipeComponentMergeReview) { reviewMerge() }
+        }
+        Button(.actionCancel, role: .cancel) {}
+      } message: {
+        if let dependentNames, !dependentNames.isEmpty {
+          Text(.recipeComponentDeletionParents)
+          Text(dependentNames.joined(separator: ", "))
+        } else {
+          Text(.recipeComponentDeletionUnavailable)
+        }
+      }
+      .sheet(item: $mergePreview) { preview in
+        RecipeComponentMergeSheet(preview: preview) {
+          mergePreview = nil
+          confirmMerge(preview)
+        }
+      }
+      .alert(.recipeComponentMergeUnavailable,
+        isPresented: Binding(get: { mergeError != nil }, set: { if !$0 { mergeError = nil } })) {
+        Button(.actionCancel, role: .cancel) { mergeError = nil }
+      } message: {
+        if let mergeError { Text(mergeError) }
+      }
+  }
+
+  @ToolbarContentBuilder
+  private var deletionControl: some ToolbarContent {
+    ToolbarItem(placement: .primaryAction) {
+      Button(role: .destructive) {
+        prepareDeletion()
+      } label: {
+        Label(.recipeActionDelete, systemImage: "trash")
+      }
+      .disabled(model.pendingDisposition != nil || merging)
+      .accessibilityIdentifier("delete-recipe")
+    }
+  }
+
+  private func prepareDeletion() {
+    do {
+      let dependents = try model.library.componentDependents(of: recipe.id)
+      if dependents.isEmpty {
+        pendingDelete = model.library.prepareDeletion(of: recipe.id)
+      } else {
+        dependentNames = dependents.map(\.revision.title)
+      }
+    } catch {
+      cannotVerifyDependents = true
+    }
+  }
+
+  private func reviewMerge() {
+    pendingDelete = nil
+    guard let history, !merging else { return }
+    merging = true
+    Task {
+      defer { merging = false }
+      await history.waitForDraftCommands()
+      await history.open()
+      do {
+        mergePreview = try history.history.previewComponentMerge(recipe.id)
+      } catch RecipeComponentMergeError.retainedDraft {
+        mergeError = .recipeComponentMergeDraft
+      } catch RecipeComponentMergeError.unresolvedScale {
+        mergeError = .recipeComponentMergeScale
+      } catch {
+        mergeError = .recipeComponentMergeChanged
+      }
+    }
+  }
+
+  private func confirmMerge(_ preview: RecipeComponentMergePreview) {
+    guard let history, !merging else { return }
+    merging = true
+    Task {
+      defer { merging = false }
+      await history.waitForDraftCommands()
+      if await history.confirmComponentMerge(preview) {
+        model.reload()
+      } else if !history.failed {
+        mergeError = .recipeComponentMergeChanged
+      }
+    }
   }
 }

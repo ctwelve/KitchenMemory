@@ -88,6 +88,21 @@ extension SwiftDataRecipeRepository {
 
   private func hasRetainedDependencies(_ authority: AvailableRecipeAuthority) throws -> Bool {
     let recipeID = authority.recipe.id.rawValue
+    let kitchenID = authority.recipe.kitchenID.rawValue
+    if (try? hasHistoricalComponentDependents(of: authority.recipe.id, in: authority.recipe.kitchenID)) != false {
+      return true
+    }
+    // Retained plans, including deletions eligible for restoration, can still open
+    // their pinned Recipe Revision. Keep the whole source until plan retention exists.
+    let retainedPlans = try context.fetchCount(FetchDescriptor<PlannedCookEvidenceRecord>(
+      predicate: #Predicate { $0.recipeID == recipeID && $0.kitchenID == kitchenID }
+    ))
+    if retainedPlans > 0 { return true }
+    return try hasSharedPayloads(authority)
+  }
+
+  private func hasSharedPayloads(_ authority: AvailableRecipeAuthority) throws -> Bool {
+    let recipeID = authority.recipe.id.rawValue
     let revisions = Set(authority.revisions.map { $0.revision.id.rawValue })
     let media = Set(authority.revisions.flatMap { $0.revision.media.map { $0.id.rawValue } })
     let requiredPayload = Set(authority.revisions.flatMap {

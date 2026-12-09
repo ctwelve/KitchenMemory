@@ -24,6 +24,122 @@ class LocalizationContractTest < Minitest::Test
     {"sourceLanguage" => "en-US", "locales" => %w[en-US es-MX fr-CA]}
   end
 
+  def plural_policy
+    locales = %w[en-US es-MX ja-JP]
+    policy.merge("locales" => locales, "productNames" => locales.to_h { |locale| [locale, "Product"] },
+      "pluralReference" => "CLDR 48", "integerPlurals" => {
+      "en-US" => {"one" => [1], "other" => [0, 2, 1_000_000]},
+      "es-MX" => {"one" => [1], "many" => [1_000_000], "other" => [0, 2]},
+      "ja-JP" => {"other" => [0, 1, 2, 1_000_000]}
+    })
+  end
+
+  def test_intent_metadata_only_accepts_catalogued_semantic_keys_in_its_adapter
+    file = "KitchenMemory/Modules/Integrations/RecipeAppIntents.swift"
+    source = 'static let title = LocalizedStringResource("integration.find.title")'
+    entries = {"integration.find.title" => {}}
+    assert_empty Contract.source_errors({file => source}, entries, {})
+    refute_empty Contract.source_errors({"View.swift" => source}, entries, {})
+    refute_empty Contract.source_errors({file => source}, {}, {})
+    refute_empty Contract.source_errors({file => "// " + source}, entries, {})
+    refute_empty Contract.source_errors({file => source.sub("integration.find.title", "screen.title")},
+                                        {"screen.title" => {}}, {})
+    refute_empty Contract.source_errors({file => source.sub("static let title", "let arbitrary")}, entries, {})
+  end
+
+  def test_policy_requires_reviewed_count_examples_for_each_enabled_locale
+    assert_empty Contract.policy_errors(plural_policy)
+    rules = plural_policy
+    rules["integerPlurals"]["ja-JP"]["other"].delete(1_000_000)
+    refute_empty Contract.policy_errors(rules)
+    rules = plural_policy
+    rules["integerPlurals"]["es-MX"]["other"] << 1
+    refute_empty Contract.policy_errors(rules)
+    rules = plural_policy
+    rules["locales"] << "pt-BR"
+    refute_empty Contract.policy_errors(rules)
+  end
+
+  def test_catalog_rejects_plural_branches_with_no_integer_operand
+    catalog = plural_fixture
+    catalog["strings"]["screen.title"]["localizations"].each_value do |localization|
+      localization["variations"]["plural"].each_value do |category|
+        category["stringUnit"]["value"] = "%1$(count)@"
+      end
+    end
+    refute_empty Contract.catalog_errors(catalog, plural_policy)
+  end
+
+  def test_metadata_requires_known_keys_and_exact_localized_product_names
+    contract = plural_policy
+    metadata = {"sourceLanguage" => "en-US", "strings" =>
+      %w[CFBundleDisplayName CFBundleName NSHumanReadableCopyright NSCameraUsageDescription].to_h do |key|
+        [key, {"extractionState" => "manual", "comment" => "System metadata",
+          "localizations" => contract.fetch("productNames").transform_values do |name|
+            {"stringUnit" => {"state" => "translated", "value" => name}}
+          end}]
+      end}
+    assert_empty Contract.catalog_errors(metadata, contract, metadata: true)
+    metadata["strings"]["CFBundleName"]["localizations"]["ja-JP"]["stringUnit"]["value"] = "Wrong"
+    refute_empty Contract.catalog_errors(metadata, contract, metadata: true)
+    metadata["strings"].delete("CFBundleDisplayName")
+    assert_includes Contract.catalog_errors(metadata, contract, metadata: true), "metadata keys mismatch"
+  end
+
+  def plural_fixture
+    values = {
+      "en-US" => {"one" => "%1$(count)lld note", "other" => "%1$(count)lld notes"},
+      "es-MX" => {"one" => "%1$(count)lld nota", "many" => "%1$(count)lld de notas",
+                  "other" => "%1$(count)lld notas"},
+      "ja-JP" => {"other" => "メモ%1$(count)lld件"}
+    }
+    catalog = fixture
+    catalog["strings"]["screen.title"]["localizations"] = values.transform_values do |categories|
+      {"variations" => {"plural" => categories.transform_values do |value|
+        {"stringUnit" => {"state" => "translated", "value" => value}}
+      end}}
+    end
+    catalog
+  end
+
+  def test_locale_categories_follow_integer_policy_instead_of_english_shape
+    assert_empty Contract.catalog_errors(plural_fixture, plural_policy)
+
+    [
+      ["ja-JP", ->(x) { x["one"] = x["other"] }],
+      ["ja-JP", ->(x) { x.delete("other") }],
+      ["es-MX", ->(x) { x.delete("many") }],
+      ["es-MX", ->(x) { x["many"]["stringUnit"]["value"] = "%1$(count)d de notas" }],
+      ["es-MX", ->(x) { x["many"]["stringUnit"]["value"] = "%1$(count)lld de %1$(count)lld notas" }],
+      ["es-MX", ->(x) { x["many"]["stringUnit"]["value"] = "%%1$(count)lld de notas" }],
+      ["es-MX", ->(x) { x["many"]["stringUnit"]["value"] = "%2$(count)lld de notas" }],
+      ["es-MX", ->(x) { x["many"]["stringUnit"]["value"] = "%1$(total)lld de notas" }],
+      ["en-US", ->(x) { x["one"]["stringUnit"]["value"] = "A note" }]
+    ].each do |locale, mutate|
+      catalog = plural_fixture
+      mutate.call(catalog["strings"]["screen.title"]["localizations"][locale]["variations"]["plural"])
+      refute_empty Contract.catalog_errors(catalog, plural_policy), locale
+    end
+  end
+
+  def test_nested_named_substitutions_validate_plural_leaves_and_structural_metadata
+    catalog = plural_fixture
+    localizations = catalog["strings"]["screen.title"]["localizations"]
+    localizations.transform_values! do |plural|
+      unit = {"stringUnit" => {"state" => "translated", "value" => '%#@count@'}}
+      iphone = {"stringUnit" => {"state" => "translated", "value" => '%#@count@!'}}
+      {"variations" => {"device" => {"other" => unit, "iphone" => iphone}},
+       "substitutions" => {"count" => plural.merge("argNum" => 1, "formatSpecifier" => "lld")}}
+    end
+    assert_empty Contract.catalog_errors(catalog, plural_policy)
+
+    localizations["ja-JP"]["substitutions"]["count"]["formatSpecifier"] = "d"
+    refute_empty Contract.catalog_errors(catalog, plural_policy)
+    localizations["ja-JP"]["substitutions"]["count"]["formatSpecifier"] = "lld"
+    localizations["ja-JP"]["variations"]["device"].delete("iphone")
+    refute_empty Contract.catalog_errors(catalog, plural_policy)
+  end
+
   def test_complete_catalog_and_generated_usage_pass
     assert_empty Contract.catalog_errors(fixture, policy)
     assert_empty Contract.source_errors({"View.swift" => "Text(.screenTitle)"}, fixture["strings"], {})
@@ -34,6 +150,7 @@ class LocalizationContractTest < Minitest::Test
       ->(x) { x["sourceLanguage"] = "en" },
       ->(x) { x["strings"]["screen.title"]["localizations"].delete("fr-CA") },
       ->(x) { x["strings"]["screen.title"]["extractionState"] = "stale" },
+      ->(x) { x["strings"]["screen.title"]["shouldTranslate"] = false },
       ->(x) { x["strings"]["screen.title"]["comment"] = " " },
       ->(x) { x["strings"]["English sentence"] = x["strings"].delete("screen.title") },
       ->(x) { x["strings"]["screen-title"] = x["strings"]["screen.title"] },

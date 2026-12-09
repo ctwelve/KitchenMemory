@@ -726,7 +726,7 @@ private final class TemporarySessionStore {
   }
 
   func readOnlyContainer() throws -> ModelContainer {
-    let schema = Schema(versionedSchema: KitchenMemorySchemaV7.self)
+    let schema = Schema(versionedSchema: CurrentKitchenMemorySchema.self)
     let configuration = ModelConfiguration(
       "KitchenMemoryReadOnly",
       schema: schema,

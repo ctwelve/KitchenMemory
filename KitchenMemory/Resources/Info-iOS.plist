@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo to attach to your cooking session.</string>
 	<key>KitchenMemoryCloudKitContainerIdentifier</key>
 	<string>$(KITCHEN_MEMORY_CLOUDKIT_CONTAINER)</string>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>

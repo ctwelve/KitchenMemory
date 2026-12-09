@@ -29,6 +29,8 @@ enum PendingCookingSessionResolution {
     case let (.attention(.competingDeletions(deletionIDs)), .restore):
       // Restore consent covers exactly one observed deletion frontier.
       self = .retiredStaleConsent(.competingDeletions(deletionIDs))
+    case (.attention(.workingScaleConsentChanged), .replaceWorkingScale):
+      self = .retiredStaleConsent(.workingScaleConsentChanged)
     case (.attention(.restoreNotNeeded), .restore):
       self = .retiredCompletedRestore
     case let (.attention(.recovery(recovery)), .resolveClosure):

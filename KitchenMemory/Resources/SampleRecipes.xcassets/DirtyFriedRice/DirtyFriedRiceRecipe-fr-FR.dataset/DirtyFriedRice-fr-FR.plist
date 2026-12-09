@@ -1,0 +1,739 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>formatVersion</key>
+	<integer>1</integer>
+	<key>recipeID</key>
+	<string>DC57A367-C640-59E9-9411-0647977B9EDE</string>
+	<key>revision</key>
+	<dict>
+		<key>id</key>
+		<string>6621E709-66DF-5A70-B444-FC105CDBD724</string>
+		<key>recipeID</key>
+		<string>DC57A367-C640-59E9-9411-0647977B9EDE</string>
+		<key>revisionNumber</key>
+		<integer>1</integer>
+		<key>title</key>
+		<string>Riz sauté « Dirty Fried Rice »</string>
+		<key>summary</key>
+		<string>Ce n’est pas du dirty rice. Ce n’est pas tout à fait du riz sauté non plus. De quoi vider le placard : du bœuf, beaucoup de poivre, un peu de piquant, des piments Hatch, des œufs, des légumes et un passeport de Bismarck, dans le Dakota du Nord. Prévoir environ 20 à 30 minutes.</string>
+		<key>authorName</key>
+		<string>cTwelve</string>
+		<key>contentLanguage</key>
+		<string>fr-FR</string>
+		<key>source</key>
+		<dict>
+			<key>kind</key>
+			<string>webpage</string>
+			<key>title</key>
+			<string>Dirty Fried Rice sur X</string>
+			<key>authorName</key>
+			<string>cTwelve</string>
+			<key>publisherName</key>
+			<string>X</string>
+			<key>canonicalURL</key>
+			<dict>
+				<key>relative</key>
+				<string>https://x.com/theCTwelve/status/2089465462723682809</string>
+			</dict>
+		</dict>
+		<key>recipeYield</key>
+		<dict>
+			<key>originalText</key>
+			<string>Remplit une énorme poêle</string>
+		</dict>
+		<key>cuisines</key>
+		<array>
+			<string>Du Dakota du Nord</string>
+		</array>
+		<key>categories</key>
+		<array>
+			<string>Dîner</string>
+			<string>Riz sauté</string>
+			<string>Cuisine économique</string>
+		</array>
+		<key>keywords</key>
+		<array>
+			<string>bœuf haché</string>
+			<string>riz</string>
+			<string>piments Hatch</string>
+			<string>vide-garde-manger</string>
+			<string>grande quantité</string>
+		</array>
+		<key>media</key>
+		<array>
+			<dict>
+				<key>id</key>
+				<string>BB53E1A0-0FD8-51FE-A85A-EF6AAF1CAFED</string>
+				<key>role</key>
+				<string>hero</string>
+				<key>assetName</key>
+				<string>DirtyFriedRiceHero</string>
+				<key>accessibilityLabel</key>
+				<string>Un bol rempli de riz sauté au bœuf, aux œufs, au maïs, aux carottes, aux petits pois et aux haricots verts, tenu devant l’énorme poêle dont il provient</string>
+			</dict>
+		</array>
+		<key>equipment</key>
+		<array>
+			<dict>
+				<key>id</key>
+				<string>5290AE88-44AF-5AF6-A83E-48A794360214</string>
+				<key>originalText</key>
+				<string>Une très grande poêle supportant une chaleur intense</string>
+				<key>quantity</key>
+				<dict>
+					<key>kind</key>
+					<string>exact</string>
+					<key>lowerBound</key>
+					<dict>
+						<key>numerator</key>
+						<integer>1</integer>
+						<key>denominator</key>
+						<integer>1</integer>
+					</dict>
+				</dict>
+				<key>name</key>
+				<string>très grande poêle pour chaleur intense</string>
+				<key>isOptional</key>
+				<false/>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>E1989506-45F0-5482-80CF-2AFE9E7044CA</string>
+				<key>originalText</key>
+				<string>Une spatulator™ assez puissante et robuste pour cuisiner en TRÈS GRANDE QUANTITÉ</string>
+				<key>quantity</key>
+				<dict>
+					<key>kind</key>
+					<string>exact</string>
+					<key>lowerBound</key>
+					<dict>
+						<key>numerator</key>
+						<integer>1</integer>
+						<key>denominator</key>
+						<integer>1</integer>
+					</dict>
+				</dict>
+				<key>name</key>
+				<string>spatule robuste</string>
+				<key>isOptional</key>
+				<false/>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>A1A48AF7-BC4B-562B-8968-80D68E36C032</string>
+				<key>originalText</key>
+				<string>Bol et fourchette pour battre les œufs</string>
+				<key>name</key>
+				<string>bol et fourchette</string>
+				<key>isOptional</key>
+				<false/>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>6144FE47-5295-56F8-8377-A322DA2059EF</string>
+				<key>originalText</key>
+				<string>Couteau et planche à découper pour s’occuper de l’oignon</string>
+				<key>name</key>
+				<string>couteau et planche à découper</string>
+				<key>isOptional</key>
+				<false/>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>E0D7D363-B136-59CD-996B-151980C661AB</string>
+				<key>originalText</key>
+				<string>Ouvre-boîte pour libérer le Ro-Tel de sa prison métallique</string>
+				<key>name</key>
+				<string>ouvre-boîte</string>
+				<key>isOptional</key>
+				<false/>
+			</dict>
+		</array>
+		<key>ingredientSections</key>
+		<array>
+			<dict>
+				<key>id</key>
+				<string>5F61D2CC-B0F2-5D6E-A669-2E0403DEAAD3</string>
+				<key>title</key>
+				<string>Poêle principale</string>
+				<key>ingredients</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>848ADD06-2053-592B-BDFC-D0186C802993</string>
+						<key>originalText</key>
+						<string>1,3 lb de bœuf haché</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>numerator</key>
+								<integer>13</integer>
+								<key>denominator</key>
+								<integer>10</integer>
+							</dict>
+						</dict>
+						<key>unitText</key>
+						<string>livres</string>
+						<key>ingredientText</key>
+						<string>bœuf haché</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>AE56168B-E7EA-5E24-955D-896C34BA6697</string>
+						<key>originalText</key>
+						<string>1 cuillère à soupe d’huile végétale, seulement si le bœuf en a besoin</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>numerator</key>
+								<integer>1</integer>
+								<key>denominator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>unitText</key>
+						<string>cuillère à soupe</string>
+						<key>ingredientText</key>
+						<string>huile végétale</string>
+						<key>note</key>
+						<string>Utiliser une autre huile supportant une chaleur intense au besoin ; ne pas utiliser d’huile d’olive.</string>
+						<key>isOptional</key>
+						<true/>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>7AA4EC8C-8AFB-5DE5-BAEC-11EF88A49223</string>
+						<key>originalText</key>
+						<string>1 oignon jaune plutôt petit, haché grossièrement</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>numerator</key>
+								<integer>1</integer>
+								<key>denominator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>unitText</key>
+						<string>plutôt petit</string>
+						<key>ingredientText</key>
+						<string>oignon jaune</string>
+						<key>preparation</key>
+						<string>haché grossièrement</string>
+						<key>note</key>
+						<string>En mettre davantage ne ferait pas de mal.</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>89A077D4-E1CE-5618-B65A-1F6D9B54EACB</string>
+						<key>originalText</key>
+						<string>Beaucoup de poivre noir fraîchement moulu</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>beaucoup</string>
+						</dict>
+						<key>ingredientText</key>
+						<string>poivre noir</string>
+						<key>preparation</key>
+						<string>fraîchement moulu</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>6509D464-F601-5B5B-B2D0-3215B06FC11D</string>
+						<key>originalText</key>
+						<string>Épices pour steak façon Montréal, au goût</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>au goût</string>
+						</dict>
+						<key>ingredientText</key>
+						<string>épices pour steak façon Montréal</string>
+						<key>note</key>
+						<string>À défaut, assaisonner au goût avec du gros sel, du poivre noir, du piment de Cayenne, de l’ail, du paprika, de l’oignon, de la coriandre, de l’aneth ou des épices semblables.</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>CE1CF52A-313F-5B4A-83D4-C5BC45E55E0F</string>
+						<key>originalText</key>
+						<string>1 boîte de 10 oz de tomates en dés et de piments Hatch grillés à la flamme, Ro-Tel Hatch</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>numerator</key>
+								<integer>1</integer>
+								<key>denominator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>unitText</key>
+						<string>boîte</string>
+						<key>package</key>
+						<dict>
+							<key>quantity</key>
+							<dict>
+								<key>kind</key>
+								<string>exact</string>
+								<key>lowerBound</key>
+								<dict>
+									<key>numerator</key>
+									<integer>10</integer>
+									<key>denominator</key>
+									<integer>1</integer>
+								</dict>
+							</dict>
+							<key>unitText</key>
+							<string>onces</string>
+						</dict>
+						<key>ingredientText</key>
+						<string>tomates en dés et piments Hatch grillés à la flamme, Ro-Tel Hatch</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>917FF006-DF0A-5916-B119-C1EA9E606619</string>
+						<key>originalText</key>
+						<string>3 mesures de riz japonais (mesure du cuiseur à riz), à cuire au préalable</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>numerator</key>
+								<integer>3</integer>
+								<key>denominator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>unitText</key>
+						<string>mesures de cuiseur à riz</string>
+						<key>ingredientText</key>
+						<string>riz japonais</string>
+						<key>preparation</key>
+						<string>cuit</string>
+						<key>note</key>
+						<string>Une petite fournée au cuiseur Zojirushi, ou une fournée dans une casserole petite à moyenne.</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>9BABF7A5-62AA-5E72-A8E4-5D79A02BBFFB</string>
+						<key>originalText</key>
+						<string>3 gros œufs battus</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>numerator</key>
+								<integer>3</integer>
+								<key>denominator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>unitText</key>
+						<string>gros</string>
+						<key>ingredientText</key>
+						<string>œufs</string>
+						<key>preparation</key>
+						<string>battus</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>14B15F94-3C34-5491-A7DF-4FF3C3B3A2A8</string>
+				<key>title</key>
+				<string>Assaisonnement et finition</string>
+				<key>ingredients</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>F88B2340-EA9A-5489-9F4A-1EE6872EB3C9</string>
+						<key>originalText</key>
+						<string>1 sachet de 0,74 oz / 21 g d’assaisonnement pour riz sauté Sun-Bird</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>numerator</key>
+								<integer>1</integer>
+								<key>denominator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>unitText</key>
+						<string>sachet</string>
+						<key>package</key>
+						<dict>
+							<key>quantity</key>
+							<dict>
+								<key>kind</key>
+								<string>exact</string>
+								<key>lowerBound</key>
+								<dict>
+									<key>numerator</key>
+									<integer>21</integer>
+									<key>denominator</key>
+									<integer>1</integer>
+								</dict>
+							</dict>
+							<key>unitText</key>
+							<string>grammes</string>
+						</dict>
+						<key>ingredientText</key>
+						<string>assaisonnement pour riz sauté Sun-Bird</string>
+						<key>note</key>
+						<string>0,74 once</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>42C3D8D5-B5C3-51E5-863E-9A7B19C5855F</string>
+						<key>originalText</key>
+						<string>Un trait de sauce Worcestershire</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>un trait</string>
+						</dict>
+						<key>ingredientText</key>
+						<string>sauce Worcestershire</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>3A258180-B0C8-5DC0-BCDA-C9E3772137C5</string>
+						<key>originalText</key>
+						<string>Une bonne dose de piment de Cayenne</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>une bonne dose</string>
+						</dict>
+						<key>ingredientText</key>
+						<string>piment de Cayenne</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>2F9E768A-7909-58F0-8764-D7A1896A3071</string>
+						<key>originalText</key>
+						<string>1 sachet de 10 oz de légumes en mélange surgelés</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>numerator</key>
+								<integer>1</integer>
+								<key>denominator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>unitText</key>
+						<string>sachet</string>
+						<key>package</key>
+						<dict>
+							<key>quantity</key>
+							<dict>
+								<key>kind</key>
+								<string>exact</string>
+								<key>lowerBound</key>
+								<dict>
+									<key>numerator</key>
+									<integer>10</integer>
+									<key>denominator</key>
+									<integer>1</integer>
+								</dict>
+							</dict>
+							<key>unitText</key>
+							<string>onces</string>
+						</dict>
+						<key>ingredientText</key>
+						<string>légumes en mélange surgelés</string>
+						<key>note</key>
+						<string>Maïs, petits pois, carottes et haricots verts — ou ce que vous voulez ; je ne suis pas votre mère.</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>7CFA6AA5-BF3E-51E5-A8D1-17EEFBE223A5</string>
+						<key>originalText</key>
+						<string>Sauce soja, au goût et probablement plus qu’on ne le croit au départ</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>au goût</string>
+						</dict>
+						<key>ingredientText</key>
+						<string>sauce soja</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>63DCDAF3-5095-5567-98E4-32A667BD2675</string>
+						<key>originalText</key>
+						<string>Huile de sésame grillé, pour finir</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>ingredientText</key>
+						<string>huile de sésame grillé</string>
+						<key>preparation</key>
+						<string>pour finir</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+				</array>
+			</dict>
+		</array>
+		<key>instructionSections</key>
+		<array>
+			<dict>
+				<key>id</key>
+				<string>C128BA27-E06A-50B8-9A53-9783E51818D2</string>
+				<key>title</key>
+				<string>Faire dorer le bœuf</string>
+				<key>steps</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>B635CDA0-7941-5A26-AC1C-B6026106EF94</string>
+						<key>name</key>
+						<string>Faire dorer franchement</string>
+						<key>text</key>
+						<string>Faire chauffer la très grande poêle à feu très vif. Ajouter le bœuf haché et ne verser l’huile végétale que si nécessaire. Assaisonner d’épices pour steak façon Montréal et de beaucoup de poivre noir fraîchement moulu. Faire bien dorer en remuant constamment : les sucs au fond de la poêle comptent.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>9B0BC77C-406B-5D86-942B-E784A3193218</string>
+						<key>name</key>
+						<string>Déglacer avec l’oignon</string>
+						<key>text</key>
+						<string>Quand le bœuf est bien doré, ajouter l’oignon. Poursuivre la cuisson jusqu’à ce que l’oignon soit un peu tendre, en profitant de l’eau qu’il rend pour décoller les sucs.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>B2F8AEA6-6554-59F6-8F0E-D2991EDB6301</string>
+						<key>name</key>
+						<string>Faire évaporer le jus des tomates</string>
+						<key>text</key>
+						<string>Verser toute la boîte de Ro-Tel Hatch, jus compris. Poursuivre jusqu’à ce que le bœuf soit bien doré, l’oignon tendre à votre goût et la majeure partie du jus de tomate évaporée. Le feu vif compte : on veut du bœuf doré, pas bouilli. Quand le résultat vous plaît, réduire un peu le feu.</string>
+					</dict>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>C1E70B02-3A1C-5CE0-970C-7855077A6124</string>
+				<key>title</key>
+				<string>Faire sauter le riz</string>
+				<key>steps</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>DA169369-51F6-52F9-9E13-49CCA169AF93</string>
+						<key>name</key>
+						<string>Incorporer le riz</string>
+						<key>text</key>
+						<string>Ajouter le riz japonais cuit et l’incorporer en soulevant délicatement le mélange, tout en défaisant les amas. Le riz qui vient de cuire convient très bien : pas besoin du rituel de la découverte du reste de riz au réfrigérateur. Laisser une minute ou deux, le temps que la chaleur accumulée fasse vraiment revenir le riz.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>C912AB56-97CE-5BC3-A482-71BEBCF75232</string>
+						<key>name</key>
+						<string>Assaisonner</string>
+						<key>text</key>
+						<string>Ajouter l’assaisonnement pour riz sauté Sun-Bird, un trait de sauce Worcestershire et une bonne dose de piment de Cayenne. Bien mélanger, puis réduire encore le feu.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>E8C7FE5B-855A-535B-944A-F53577E06CC3</string>
+						<key>name</key>
+						<string>Incorporer les œufs</string>
+						<key>text</key>
+						<string>Ajouter les 3 œufs battus. Les incorporer au riz et au bœuf chauds, en retournant et en remuant jusqu’à ce qu’ils soient cuits et répartis en petits morceaux dans le riz.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>525A4F2B-76A0-5217-9ED1-7CC4922AD391</string>
+						<key>name</key>
+						<string>Faire vraiment revenir le tout</string>
+						<key>text</key>
+						<string>Continuer à remuer à feu réduit, assez longtemps pour bien mêler le tout et laisser dorer une partie du riz, du bœuf, de l’oignon et des œufs.</string>
+					</dict>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>C7CF5E85-5D54-52AF-95D3-F3A2B5532C84</string>
+				<key>title</key>
+				<string>Finition et repos</string>
+				<key>steps</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>81C54BE0-E430-500B-BA69-C3873C7F6DD2</string>
+						<key>name</key>
+						<string>COUPER LE FEU</string>
+						<key>text</key>
+						<string>Verser tout le sachet de légumes surgelés directement dans la poêle : ne pas les décongeler ni les passer au micro-ondes avant. Bien remuer, puis laisser l’énorme masse de bœuf et de riz brûlants et la chaleur emmagasinée dans la poêle cuire les légumes.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>98C56107-7D0C-519C-8011-5056BA9C7120</string>
+						<key>name</key>
+						<string>Goûter et ajouter la sauce soja</string>
+						<key>text</key>
+						<string>Goûter. Ajouter de la sauce soja jusqu’à ce que les saveurs se mettent soudain en place. Si la sauce se répartit mal, remettre la poêle à feu vif environ 15 secondes seulement en remuant vigoureusement, juste assez pour bien répartir le soja et faire évaporer un peu d’eau.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>3954EA23-BCDB-55B3-ACCA-EDD2EDAC7BEA</string>
+						<key>name</key>
+						<string>Couper de nouveau le feu</string>
+						<key>text</key>
+						<string>Couper de nouveau le feu. Terminer avec un filet d’huile de sésame grillé et bien mélanger. La quantité exacte de sauce soja est volontairement laissée à votre appréciation : les autres assaisonnements et les sauces soja n’apportent pas tous la même quantité de sel. Quant au Cayenne, c’est entre vous et le bon Dieu.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>066DC38A-7DB7-58D6-B5D2-282C5C738927</string>
+						<key>name</key>
+						<string>La manœuvre de la poêle géante</string>
+						<key>text</key>
+						<string>Si le riz paraît sec, ne pas verser de liquide tout de suite. Déplacer la poêle entière sur un foyer complètement froid et couvrir. L’inertie thermique de la poêle et de ses quelques livres de nourriture permet de finir de cuire les légumes, tandis que la vapeur retenue sous le couvercle répartit l’humidité dans le riz. Déplacer réellement la poêle est important sur une plaque vitrocéramique à foyer radiant : « éteint » et « froid » ne veulent pas dire la même chose.</string>
+					</dict>
+				</array>
+			</dict>
+		</array>
+	</dict>
+</dict>
+</plist>

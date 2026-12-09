@@ -18,9 +18,10 @@ struct RecipeImageImportButton: View {
       .fileImporter(isPresented: $selectsImage, allowedContentTypes: [.image],
                     allowsMultipleSelection: allowsMultipleSelection) { result in
         do {
-          let images = try result.get().map(RecipePrivateImage.importedData)
-          accept(images)
-          importFailed = false
+          let selection = try result.get()
+          let images = selection.compactMap { try? RecipePrivateImage.importedData(from: $0) }
+          if !images.isEmpty { accept(images) }
+          importFailed = images.count != selection.count
         } catch {
           importFailed = true
         }

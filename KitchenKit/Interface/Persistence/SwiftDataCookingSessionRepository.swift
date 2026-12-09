@@ -7,7 +7,7 @@ import SwiftData
 
 /// SwiftData-backed immutable V3 Cooking Session evidence repository.
 @MainActor
-public final class SwiftDataCookingSessionRepository: CookingSessionRepository {
+public final class SwiftDataCookingSessionRepository: SessionPhotoPayloadRepository {
   private let modelContainer: ModelContainer
   private var context: ModelContext
 
@@ -56,6 +56,17 @@ public final class SwiftDataCookingSessionRepository: CookingSessionRepository {
   public func evidence(id: CookingSession.ID) throws -> SessionEvidence? {
     let stored = try storedEvidence(sessionID: id)
     return stored.evidence.isEmpty ? nil : stored.evidence
+  }
+
+  public func photoBytes(kitchenID: Kitchen.ID, sessionID: CookingSession.ID, photo: SessionPhoto) throws -> Data? {
+    let kitchen = kitchenID.rawValue
+    let session = sessionID.rawValue
+    let identifier = photo.id.rawValue
+    return try context.fetch(FetchDescriptor<SessionPhotoPayloadRecord>(predicate: #Predicate {
+      $0.kitchenID == kitchen && $0.sessionID == session && $0.photoID == identifier
+    })).lazy.filter { $0.digest == photo.digest }.compactMap(\.jpeg).first {
+      SessionDigest.sha256($0) == photo.digest && PrivatePhotoProcessing.isUsableJPEG($0)
+    }
   }
 
   /// Reads every known Session classification routed to this Kitchen.
@@ -220,6 +231,7 @@ public final class SwiftDataCookingSessionRepository: CookingSessionRepository {
   }
 
   func insert(_ records: CookingSessionTransactionRecords) {
+    records.photos.forEach { context.insert(SessionPhotoPayloadRecord($0)) }
     records.roots.forEach { context.insert(CookingSessionRecord($0)) }
     records.facts.forEach { context.insert(SessionFactRecord($0)) }
     records.closures.forEach { context.insert(SessionClosureRecord($0)) }

@@ -25,6 +25,7 @@ extension ProjectionBuilder {
             targets: targets,
             parents: parents
         )
+        let photoState = photoState(facts: facts, parents: parents)
         let outcome = outcome(facts: facts, parents: parents)
         return CookingSessionProjection(
             id: evidence.sessionID,
@@ -36,12 +37,64 @@ extension ProjectionBuilder {
             progress: progress.values,
             workingScale: workingScale.value,
             entries: entries.values,
+            photos: photoState.values,
             outcome: outcome.value,
             conflicts: progress.conflicts
                 + workingScale.conflicts
                 + entries.conflicts
                 + outcome.conflicts
+                + photoState.conflicts
         )
+    }
+
+    func validPhotoHistories(facts: [DecodedFact], parents: [UUID: [UUID]]) -> Bool {
+        var attached: [SessionPhoto.ID: (SessionPhoto, UUID)] = [:]
+        for fact in facts {
+            guard case let .sessionPhoto(.attach(values)) = fact.payload else { continue }
+            for photo in values {
+                guard attached.updateValue((photo, fact.evidence.id.rawValue), forKey: photo.id) == nil else {
+                    return false
+                }
+            }
+        }
+        return facts.allSatisfy { fact in
+            guard case let .sessionPhoto(.change(changes)) = fact.payload else { return true }
+            return changes.allSatisfy { change in
+                guard let (original, initialFact) = attached[change.id],
+                      isAncestor(initialFact, of: fact.evidence.id.rawValue, parents: parents) else { return false }
+                return change.photo.map {
+                    $0.digest == original.digest && $0.sourceSessionID == original.sourceSessionID
+                } ?? true
+            }
+        }
+    }
+
+    private func photoState(facts: [DecodedFact], parents: [UUID: [UUID]])
+        -> (values: [SessionPhoto], conflicts: [SessionConflict]) {
+        let photoFacts = facts.filter { $0.kind == .sessionPhoto }
+        let rows = photoFacts.flatMap { fact in photoChanges(in: fact).map { ($0.id, fact) } }
+        let groups = Dictionary(grouping: rows, by: \.0)
+        var values: [SessionPhoto] = []
+        var conflicts: [SessionConflict] = []
+        for id in groups.keys.sorted(by: { uuidOrder($0.rawValue, $1.rawValue) }) {
+            guard let group = groups[id] else { continue }
+            let maximal = maximalFacts(group.map(\.1), parents: parents).sorted(by: decodedFactOrder)
+            let candidates = maximal.map { fact in photoChanges(in: fact).first { $0.id == id }?.photo }
+            if allEqual(candidates) {
+                if let first = candidates.first, let photo = first { values.append(photo) }
+            } else {
+                conflicts.append(.photo(id: id, factIDs: maximal.map(\.evidence.id), values: candidates))
+            }
+        }
+        return (values, conflicts)
+    }
+
+    private func photoChanges(in fact: DecodedFact) -> [SessionPhotoReplacement] {
+        switch fact.payload {
+        case let .sessionPhoto(.attach(values)): values.map { .init(id: $0.id, photo: $0) }
+        case let .sessionPhoto(.change(values)): values
+        default: []
+        }
     }
 
     func lifecycle(facts: [DecodedFact], parents: [UUID: [UUID]]) -> SessionLifecycle {

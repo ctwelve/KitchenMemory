@@ -22,6 +22,17 @@ struct SessionProgressHistoryFact: Codable, Equatable, Sendable {
   let id: SessionFact.ID
   let authoredAt: Date
   let heads: Data
+  var payload: SessionHistoryFactPayload?
+}
+
+struct SessionHistoryFactPayload: Codable, Equatable, Sendable {
+  let version: Int
+  let data: Data
+  let digest: Data
+
+  init(_ encoded: EncodedSessionValue) {
+    version = encoded.formatVersion; data = encoded.data; digest = encoded.digest
+  }
 }
 
 extension RecipeOrganizationHistoryChange {

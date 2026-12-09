@@ -75,6 +75,46 @@
 					<key>heroImageAssetName</key>
 					<string>TunaNoodleHotdishHero</string>
 				</dict>
+				<dict>
+					<key>localeIdentifier</key>
+					<string>fr-FR</string>
+					<key>recipeID</key>
+					<string>56CC8C7A-A0AF-5349-998A-0DADB760F4BE</string>
+					<key>dataAssetName</key>
+					<string>TunaNoodleHotdishRecipe-fr-FR</string>
+					<key>heroImageAssetName</key>
+					<string>TunaNoodleHotdishHero</string>
+				</dict>
+				<dict>
+					<key>localeIdentifier</key>
+					<string>es-ES</string>
+					<key>recipeID</key>
+					<string>5D5A13F2-632D-5996-AAC7-C37D63886AE8</string>
+					<key>dataAssetName</key>
+					<string>TunaNoodleHotdishRecipe-es-ES</string>
+					<key>heroImageAssetName</key>
+					<string>TunaNoodleHotdishHero</string>
+				</dict>
+				<dict>
+					<key>localeIdentifier</key>
+					<string>ja-JP</string>
+					<key>recipeID</key>
+					<string>41BBEF94-6C36-5B2B-8671-F0F396319E3B</string>
+					<key>dataAssetName</key>
+					<string>TunaNoodleHotdishRecipe-ja-JP</string>
+					<key>heroImageAssetName</key>
+					<string>TunaNoodleHotdishHero</string>
+				</dict>
+				<dict>
+					<key>localeIdentifier</key>
+					<string>pt-BR</string>
+					<key>recipeID</key>
+					<string>1D486DBA-23A8-54F9-B3F4-9A1FD6448802</string>
+					<key>dataAssetName</key>
+					<string>TunaNoodleHotdishRecipe-pt-BR</string>
+					<key>heroImageAssetName</key>
+					<string>TunaNoodleHotdishHero</string>
+				</dict>
 			</array>
 		</dict>
 		<dict>
@@ -142,6 +182,46 @@
 					<key>heroImageAssetName</key>
 					<string>DirtyFriedRiceHero</string>
 				</dict>
+				<dict>
+					<key>localeIdentifier</key>
+					<string>fr-FR</string>
+					<key>recipeID</key>
+					<string>DC57A367-C640-59E9-9411-0647977B9EDE</string>
+					<key>dataAssetName</key>
+					<string>DirtyFriedRiceRecipe-fr-FR</string>
+					<key>heroImageAssetName</key>
+					<string>DirtyFriedRiceHero</string>
+				</dict>
+				<dict>
+					<key>localeIdentifier</key>
+					<string>es-ES</string>
+					<key>recipeID</key>
+					<string>BA392CF5-F82E-5847-9CF6-EEF705B4D4D7</string>
+					<key>dataAssetName</key>
+					<string>DirtyFriedRiceRecipe-es-ES</string>
+					<key>heroImageAssetName</key>
+					<string>DirtyFriedRiceHero</string>
+				</dict>
+				<dict>
+					<key>localeIdentifier</key>
+					<string>ja-JP</string>
+					<key>recipeID</key>
+					<string>9975654B-6C18-527B-A9C9-C4343E036C11</string>
+					<key>dataAssetName</key>
+					<string>DirtyFriedRiceRecipe-ja-JP</string>
+					<key>heroImageAssetName</key>
+					<string>DirtyFriedRiceHero</string>
+				</dict>
+				<dict>
+					<key>localeIdentifier</key>
+					<string>pt-BR</string>
+					<key>recipeID</key>
+					<string>F2936DFB-2E43-5C76-A0D7-8F91AFE6DE8A</string>
+					<key>dataAssetName</key>
+					<string>DirtyFriedRiceRecipe-pt-BR</string>
+					<key>heroImageAssetName</key>
+					<string>DirtyFriedRiceHero</string>
+				</dict>
 			</array>
 		</dict>
 		<dict>
@@ -196,6 +276,38 @@
 					<string>73A370B1-8B9B-5AB8-A095-86A6D9FF0121</string>
 					<key>dataAssetName</key>
 					<string>RedEngineRecipe-it-IT</string>
+				</dict>
+				<dict>
+					<key>localeIdentifier</key>
+					<string>fr-FR</string>
+					<key>recipeID</key>
+					<string>C61CD4DE-F0AB-5B74-A498-D3CEDAE3922F</string>
+					<key>dataAssetName</key>
+					<string>RedEngineRecipe-fr-FR</string>
+				</dict>
+				<dict>
+					<key>localeIdentifier</key>
+					<string>es-ES</string>
+					<key>recipeID</key>
+					<string>0F05B11C-D22E-5348-947F-CB77272E4D74</string>
+					<key>dataAssetName</key>
+					<string>RedEngineRecipe-es-ES</string>
+				</dict>
+				<dict>
+					<key>localeIdentifier</key>
+					<string>ja-JP</string>
+					<key>recipeID</key>
+					<string>7E0D2E9F-E1F6-564C-AD65-A54F28A94BC7</string>
+					<key>dataAssetName</key>
+					<string>RedEngineRecipe-ja-JP</string>
+				</dict>
+				<dict>
+					<key>localeIdentifier</key>
+					<string>pt-BR</string>
+					<key>recipeID</key>
+					<string>73FDD97B-E04C-5B29-8138-C21E38D82111</string>
+					<key>dataAssetName</key>
+					<string>RedEngineRecipe-pt-BR</string>
 				</dict>
 			</array>
 		</dict>

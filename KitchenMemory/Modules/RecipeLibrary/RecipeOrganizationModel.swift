@@ -52,6 +52,10 @@ final class RecipeOrganizationModel {
   var collisionCount: Int { (snapshot?.folders.collisions.count ?? 0) + (snapshot?.tags.collisions.count ?? 0) }
   var requiresRecovery: Bool { snapshot == nil || storageInvalid || pending != nil || collisionCount > 0 }
 
+  func readForIntegration() throws -> RecipeOrganization {
+    try repository.load(in: kitchenID)
+  }
+
   func refresh() {
     do {
       let value = try repository.load(in: kitchenID)

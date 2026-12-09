@@ -7,6 +7,8 @@ import SwiftUI
 struct LibraryContentRouter: View {
   @Bindable var libraryModel: RecipeLibraryModel
   @Bindable var sessionModel: CookingSessionPresentationModel
+  let smartFolders: SmartFolderCatalog
+  let smartFolderWindow: SmartFolderWindow
   let applyNavigationFocus: () -> Void
   @Environment(\.locale) private var locale
 
@@ -15,6 +17,7 @@ struct LibraryContentRouter: View {
       switch libraryModel.navigation.contentDestination {
       case .recipes:
         RecipeLibraryList(model: libraryModel, sessionModel: sessionModel, locale: locale,
+                          smartFolders: smartFolders, smartFolderWindow: smartFolderWindow,
                           applyNavigationFocus: applyNavigationFocus, selectSession: { id in
           if sessionModel.selectSession(id) { applyNavigationFocus() }
         })

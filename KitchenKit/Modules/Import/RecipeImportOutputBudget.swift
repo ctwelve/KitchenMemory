@@ -41,11 +41,18 @@ struct NormalizedOutputBudget {
             try consume(recipeYield.originalText)
         }
 
+        try consume(draft.attributedClaims ?? [])
         try consume(draft.cuisines)
         try consume(draft.categories)
         try consume(draft.keywords)
         for imageURL in draft.imageURLs {
             try consume(imageURL)
+        }
+
+        for tool in draft.equipment {
+            try consume(tool.originalText)
+            try consume(tool.name)
+            try consume(tool.quantity?.text)
         }
 
         for section in draft.ingredientSections {
@@ -68,6 +75,20 @@ struct NormalizedOutputBudget {
             for step in section.steps {
                 try consume(step.name)
                 try consume(step.text)
+            }
+        }
+    }
+
+    private mutating func consume(_ claims: [RecipeClaim]) throws(NormalizedOutputLimitExceeded) {
+        for claim in claims {
+            try consume(claim.sourceField)
+            try consume(claim.wording)
+            try consume(claim.basis)
+            if case let .supplied(source) = claim.attribution {
+                try consume(source.title)
+                try consume(source.authorName)
+                try consume(source.publisherName)
+                try consume(source.canonicalURL)
             }
         }
     }

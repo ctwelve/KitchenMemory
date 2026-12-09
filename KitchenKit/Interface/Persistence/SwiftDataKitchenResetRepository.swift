@@ -10,12 +10,12 @@ import SwiftData
 public final class SwiftDataKitchenResetRepository: KitchenResetRepository {
   private let modelContainer: ModelContainer
 
-  /// Binds the container whose Recipe, Session, and organization records the reset owns.
+  /// Binds the container whose Recipe, Session, organization, and planning records the reset owns.
   public init(modelContainer: ModelContainer) {
     self.modelContainer = modelContainer
   }
 
-  /// Replaces Recipe authority and payload, and erases Session and organization evidence in one local transaction.
+  /// Replaces Recipe authority and payload and erases Session, organization, and planning evidence atomically.
   /// Validates supplied Recipes before replacement; failure rolls back the transaction.
   /// Kitchen identity remains retained, and local editing/delivery documents are caller-owned.
   public func reset(kitchenID: Kitchen.ID, to recipes: [StoredRecipe]) throws {
@@ -25,11 +25,22 @@ public final class SwiftDataKitchenResetRepository: KitchenResetRepository {
       try recipeRepository.resetRecipesInCurrentTransaction(in: kitchenID, with: recipes)
       try deleteSessions(in: kitchenID, context: context)
       try deleteOrganization(in: kitchenID, context: context)
+      try deletePlans(in: kitchenID, context: context)
     }
+  }
+
+  private func deletePlans(in kitchenID: Kitchen.ID, context: ModelContext) throws {
+    let identifier = kitchenID.rawValue
+    for record in try context.fetch(FetchDescriptor<PlannedCookEvidenceRecord>(
+      predicate: #Predicate { $0.kitchenID == identifier }
+    )) { context.delete(record) }
   }
 
   private func deleteOrganization(in kitchenID: Kitchen.ID, context: ModelContext) throws {
     let identifier = kitchenID.rawValue
+    for record in try context.fetch(FetchDescriptor<SmartFolderEvidenceRecord>(
+      predicate: #Predicate { $0.kitchenID == identifier }
+    )) { context.delete(record) }
     for record in try context.fetch(FetchDescriptor<OrganizationActionRecord>(
       predicate: #Predicate { $0.kitchenID == identifier }
     )) { context.delete(record) }
@@ -40,6 +51,9 @@ public final class SwiftDataKitchenResetRepository: KitchenResetRepository {
 
   private func deleteSessions(in kitchenID: Kitchen.ID, context: ModelContext) throws {
     let identifier = kitchenID.rawValue
+    for record in try context.fetch(
+      FetchDescriptor<SessionPhotoPayloadRecord>(predicate: #Predicate { $0.kitchenID == identifier })
+    ) { context.delete(record) }
     for record in try context.fetch(
       FetchDescriptor<CookingSessionRecord>(predicate: #Predicate { $0.kitchenID == identifier })
     ) { context.delete(record) }

@@ -103,6 +103,8 @@ module KitchenMemory
     APPLICATION_SWIFT_SOURCE_HOMES = %w[
       KitchenMemory/Interface/Composition/
       KitchenMemory/Interface/CookingSession/
+      KitchenMemory/Interface/Integrations/
+      KitchenMemory/Interface/Planning/
       KitchenMemory/Interface/RecipeLibrary/
       KitchenMemory/Interface/Settings/
       KitchenMemory/Interface/Startup/
@@ -111,6 +113,9 @@ module KitchenMemory
       KitchenMemory/Interface/Samples/
       KitchenMemory/Modules/Composition/
       KitchenMemory/Modules/CookingSession/
+      KitchenMemory/Modules/Integrations/
+      KitchenMemory/Modules/Planning/
+      KitchenMemory/Modules/SmartFolders/
       KitchenMemory/Modules/RecipeLibrary/
       KitchenMemory/Modules/Settings/
       KitchenMemory/Modules/Startup/
@@ -151,6 +156,7 @@ module KitchenMemory
       KitchenMemoryCloudKitContainerIdentifier
     ].freeze
     IOS_INFO_PLIST_KEYS = %w[
+      NSCameraUsageDescription
       UIBackgroundModes
       BGTaskSchedulerPermittedIdentifiers
       UIApplicationSceneManifest
@@ -403,6 +409,10 @@ module KitchenMemory
         ios_values.keys,
         SHARED_SOURCE_INFO_PLIST_KEYS + IOS_INFO_PLIST_KEYS
       )
+      camera = ios_values.fetch("NSCameraUsageDescription")
+      unless camera.name == "string" && !camera.text.to_s.strip.empty?
+        raise ContractError, "source iOS Info.plist must explain the camera purpose"
+      end
       background_modes = ios_values.fetch("UIBackgroundModes").elements.to_a.map(&:text)
       identifiers = ios_values.fetch("BGTaskSchedulerPermittedIdentifiers").elements.to_a.map(&:text)
       unless identifiers == ["net.ctwelve.KitchenMemory.maintenance"]

@@ -33,10 +33,11 @@ extension CookingSessionPresentationModel {
   }
 
   @discardableResult
-  func deleteSession(_ sessionID: CookingSession.ID) -> Bool {
+  func deleteSession(_ sessionID: CookingSession.ID, history: OrganizationHistoryPresentation? = nil) -> Bool {
     let complete = sessions + finishedSessions
     guard complete.contains(where: { $0.id == sessionID && $0.disposition == .ordinary })
     else { return false }
+    if let history { return submitHistoryDisposition(sessionID, deleting: true, observed: [], history: history) }
     return submitCommand { .delete(
       deletionID: SessionDeletion.ID(),
       sessionID: sessionID,
@@ -45,12 +46,17 @@ extension CookingSessionPresentationModel {
   }
 
   @discardableResult
-  func restoreSession(_ sessionID: CookingSession.ID) -> Bool {
+  func restoreSession(_ sessionID: CookingSession.ID, history: OrganizationHistoryPresentation? = nil,
+                      observed: [SessionDeletion.ID]? = nil) -> Bool {
     guard deletedSessions.contains(where: { $0.id == sessionID })
     else { return false }
+    if let history {
+      guard let observed, !observed.isEmpty else { reload(preservingNavigation: true); return false }
+      return submitHistoryDisposition(sessionID, deleting: false, observed: observed, history: history)
+    }
     var alreadyRestored = false
     let accepted = submitCommand {
-      let deletionIDs = try service.unresolvedDeletionIDs(for: sessionID)
+      let deletionIDs = try observed ?? service.unresolvedDeletionIDs(for: sessionID)
       guard !deletionIDs.isEmpty else {
         alreadyRestored = true
         return nil
@@ -64,6 +70,17 @@ extension CookingSessionPresentationModel {
     }
     if alreadyRestored { reload() }
     return accepted
+  }
+
+  func deletionConsent(for sessionID: CookingSession.ID) -> [SessionDeletion.ID]? {
+    do {
+      let observed = try service.unresolvedDeletionIDs(for: sessionID)
+      guard !observed.isEmpty else { reload(preservingNavigation: true); return nil }
+      return observed
+    } catch {
+      present(.read)
+      return nil
+    }
   }
 
   @discardableResult

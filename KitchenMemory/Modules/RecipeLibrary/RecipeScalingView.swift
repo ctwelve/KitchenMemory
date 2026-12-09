@@ -51,11 +51,12 @@ extension RecipeScalingState {
 struct RecipeScalingControls: View {
   enum Context {
     case recipe
+    case plannedCook
     case cookingSession(isEnabled: Bool)
 
     var isEnabled: Bool {
       switch self {
-      case .recipe: true
+      case .recipe, .plannedCook: true
       case let .cookingSession(isEnabled): isEnabled
       }
     }
@@ -63,6 +64,7 @@ struct RecipeScalingControls: View {
     var identifierPrefix: String {
       switch self {
       case .recipe: "recipe"
+      case .plannedCook: "planning"
       case .cookingSession: "session"
       }
     }
@@ -70,6 +72,7 @@ struct RecipeScalingControls: View {
     var title: LocalizedStringResource {
       switch self {
       case .recipe: .recipeScalingSection
+      case .plannedCook: PlanningString.yield
       case .cookingSession: .sessionScaleSection
       }
     }
@@ -77,6 +80,7 @@ struct RecipeScalingControls: View {
     var note: LocalizedStringResource {
       switch self {
       case .recipe: .recipeScalingReadingOnlyNote
+      case .plannedCook: PlanningString.scaleNote
       case .cookingSession: .sessionScaleNote
       }
     }

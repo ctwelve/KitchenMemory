@@ -7,40 +7,32 @@ import KitchenKit
 import SwiftUI
 
 struct RecipeEquipmentEditorView: View {
-  @Binding var session: RecipeEditSession
-  @Environment(\.locale) private var locale
+  let editor: RecipeEditingModel
+  @Environment(\.organizationHistory) private var history
 
   var body: some View {
     Section(.recipeDetailEquipmentSection) {
-      ForEach(items.indices, id: \.self) { index in
+      ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
         EquipmentItemEditor(
-          item: Binding(get: { items }, set: { items = $0 })[index],
-          moveUp: { session.moveEquipment(at: index, by: -1) },
-          moveDown: { session.moveEquipment(at: index, by: 1) },
-          delete: { items.remove(at: index) },
+          item: editor.equipmentBinding(item),
+          edit: { editor.perform($0, history: history) },
           isFirst: index == 0, isLast: index == items.count - 1
         )
-        .id(items[index].id)
         .modifier(EditorGroupSurface(index: index))
       }
       Button(.recipeEditorEquipmentAdd, systemImage: "plus") {
-        items.append(EquipmentItem(originalText: "", name: ""))
+        editor.perform(.addEquipment, history: history)
       }
       .accessibilityIdentifier("add-equipment")
     }
   }
 
-  private var items: [EquipmentItem] {
-    get { session.equipment ?? [] }
-    nonmutating set { session.equipment = newValue }
-  }
+  private var items: [EquipmentItem] { editor.session.equipment ?? [] }
 }
 
 private struct EquipmentItemEditor: View {
   @Binding var item: EquipmentItem
-  let moveUp: () -> Void
-  let moveDown: () -> Void
-  let delete: () -> Void
+  let edit: (RecipeDraftHistoryCommand) -> Void
   let isFirst: Bool
   let isLast: Bool
   @Environment(\.locale) private var locale
@@ -57,9 +49,12 @@ private struct EquipmentItemEditor: View {
       QuantityExpressionEditor(
         quantity: $item.quantity,
         availableKinds: [.none, .exact, .range, .approximate, .text],
-        accessibilityIdentifier: "equipment-quantity-\(item.id.rawValue.uuidString)"
+        accessibilityIdentifier: "equipment-quantity-\(item.id.rawValue.uuidString)",
+        edit: { edit(.changeEquipmentQuantity(item.id, $0)) }
       )
-      Toggle(isOn: $item.isOptional) { EditorFieldLabel(.fieldOptionalPrompt) }
+      Toggle(isOn: Binding(get: { item.isOptional }, set: { edit(.setEquipmentOptional(item.id, $0)) })) {
+        EditorFieldLabel(.fieldOptionalPrompt)
+      }
       ViewThatFits(in: .horizontal) {
         HStack { actions }
         VStack(alignment: .leading) { actions }
@@ -69,8 +64,8 @@ private struct EquipmentItemEditor: View {
   }
 
   @ViewBuilder private var actions: some View {
-    Button(.actionMoveUp, action: moveUp).disabled(isFirst)
-    Button(.actionMoveDown, action: moveDown).disabled(isLast)
-    Button(.actionDelete, role: .destructive, action: delete)
+    Button(.actionMoveUp) { edit(.moveEquipment(item.id, by: -1)) }.disabled(isFirst)
+    Button(.actionMoveDown) { edit(.moveEquipment(item.id, by: 1)) }.disabled(isLast)
+    Button(.actionDelete, role: .destructive) { edit(.removeEquipment(item.id)) }
   }
 }

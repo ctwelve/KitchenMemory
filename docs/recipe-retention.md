@@ -21,8 +21,14 @@ requires both the stored promise and that minimum horizon to have passed, and
 no late evidence may remain. Multiple tombstones must all be eligible.
 
 References from surviving revisions (including partially delivered manifests),
-shared section identities, and media keep
-payloads retained. A Cooking Session's self-contained Execution Snapshot does
+shared section identities, Recipe Component Links, and media keep payloads
+retained. Ordinary deletion is rejected at authority acceptance while a current
+maintained Recipe depends on the source. Locally visible competing selections are
+checked conservatively. An older or deleted parent does not forbid ordinary
+deletion, but its surviving Revision still pins the source payload and private
+media. Physical retention works at Recipe-aggregate granularity and keeps
+unreadable dependency evidence rather than guessing. Local acceptance does not
+claim to know concurrent operations that have not arrived. A Cooking Session's self-contained Execution Snapshot does
 not pin its source Recipe or Revision solely for provenance. Its media references
 remain hard dependencies. Unreadable dependency evidence blocks pruning rather
 than guessing. Unowned orphan rows with no recoverable ownership or age are not

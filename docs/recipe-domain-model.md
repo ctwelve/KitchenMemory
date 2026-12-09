@@ -75,6 +75,7 @@ pointer remains compatibility data and does not decide the current Revision.
 | `sourceCapture` | Bounded immutable evidence retained from import |
 | `contentLanguage` | Optional BCP 47 authored-language tag; existing content may be unknown |
 | `recipeYield` | What the base recipe produces |
+| `attributedClaims` | Optional supplied nutrition and dietary wording, stated basis, and claim-level attribution |
 | `prepDuration` | Active preparation time, when known |
 | `cookDuration` | Cooking time, when known |
 | `totalDuration` | Published total, which need not equal prep + cook |
@@ -85,9 +86,74 @@ pointer remains compatibility data and does not decide the current Revision.
 | `equipment` | Ordered tools named by the authored recipe |
 | `ingredientSections` | Ordered ingredient groups |
 | `instructionSections` | Ordered instruction groups |
+| `components` | Ordered Recipe Component Links, each pinning one exact Revision |
 
 Durations should be stored as semantic durations rather than formatted strings.
 The imported spelling may additionally remain in the source snapshot.
+
+### Attributed Recipe claims
+
+A nutrition or dietary statement is retained as attributed wording, with any
+stated serving basis and the source that supplied it. Missing claims never
+imply an assessment, and a missing basis does not mean “per serving.” A
+correction is a cook-authored statement with its own optional name. The
+author's original wording and provenance remain in earlier Revisions and the
+unchanged source capture.
+
+Ingredient, authored yield, and component pin changes retain the claim but
+expose a review state. Review includes the ordered pinned Recipe and Revision
+identities, required amounts, and chosen multipliers. An edit to a component's
+current Revision does not affect a parent until the parent selects that new
+pin. A cook can explicitly reaffirm the same wording, correct it, or remove
+it through ordinary draft history. Undo and Redo preserve the exact prior
+statement and applicability context. An affirmation does not verify the
+statement medically or infer anyone's dietary suitability. Kitchen Memory
+does not calculate nutrient totals or propagate claims into scaled results.
+
+The authority codec commits optional claims, and SwiftData stores them in a
+dedicated optional Revision field. A no-claims Revision keeps its canonical
+encoded shape. The physical development-store schema changed, and older clients
+are not guaranteed to open that store or understand a claim-bearing Revision.
+
+### Recipe Component Links
+
+A component is a local, explicit attachment of an independently maintained
+Recipe. Each occurrence has its own identity and pins a Kitchen-owned Recipe ID
+and exact Revision ID. Links carry the amount as written, optional structured
+quantity, optional intentionally chosen multiplier, and optional placement among
+the parent ingredient and instruction groups. A version update changes only the
+chosen pin and is an undoable Draft gesture. Ordinary editing and reading never
+substitute the component's current Revision for the pinned one.
+
+Local Save validates all required pins and rejects cycles by stable Recipe
+identity, even when an older Revision would close the loop. Nested and repeated
+uses have separate occurrence paths. Traversal reads only locally retained
+authority and caps depth, expanded occurrences, authored rows, and encoded
+payload. Same-unit explicit positive amounts and yields compose as exact ratios.
+Mixed or unspecified units, ranges, and free-form wording alone do not imply a
+ratio. Ambiguous scale can be retained as authored content, but Start requires
+an explicit usable amount or multiplier for each occurrence before capture.
+Unavailable component content does not make the ordinary parent Recipe unreadable.
+
+A capture must be self-contained before ordinary or planned Start can accept a
+linked Recipe. A missing payload leaves the parent readable and blocks Start.
+Each occurrence owns its snapshot targets, choice groups and multiplier.
+The same pinned Recipe used twice can have different choices and quantities.
+A retry retains its original selection and explicitly approved multipliers.
+
+Import review can propose explicitly
+typed Recipe references under `hasPart` in the selected captured JSON-LD object.
+Only structurally allowed HTTPS destinations are offered, without fetching.
+Choosing a proposal prefills the ordinary URL import. Fetch, candidate review,
+and Save are separate actions. No pin is made automatically. The cook can
+return to the retained parent Draft and attach the exact local Revision.
+Generic hyperlinks, untyped references, same-document IDs, and prose are not
+component proposals. Unknown captured source remains intact.
+
+The development schema stores links in an optional binary
+`RecipeRevisionRecord.componentsData` scalar. Empty link lists are omitted from
+canonical Revision encoding so unrelated payload identities are unchanged. This
+is a pre-1.0 scalar schema adjustment, not a deployed store migration.
 
 ### RecipeSource
 
@@ -140,6 +206,7 @@ This is the ingredient **as used by this recipe**, not the canonical food.
 | `preparation` | “finely chopped,” “divided,” “at room temperature” |
 | `note` | Other authored guidance retained with the row |
 | `isOptional` | Whether the line describes an optional ingredient |
+| `alternative` | Optional choose-one group identity and an explicit default flag |
 | `scalingBehavior` | linear, fixed, or manual-review |
 | `parseState` | unparsed, parsed, reviewed, or edited |
 
@@ -161,6 +228,21 @@ is not persisted separately where it could drift out of sync.
 The package size is meaningful but does not fit cleanly into a single quantity
 and unit. `PackageDescription` represents it without blocking
 the first implementation.
+
+### Ingredient alternatives
+
+An author may group two or more ingredient rows. Each option retains its
+own stable row identity, wording, package, quantity and scaling behavior.
+A group with no unambiguous default needs an explicit choice. A lone remaining
+row behaves as an ordinary ingredient. The draft operation compares the
+members and preferred identity before Undo, leaving unrelated edits intact.
+
+Import recognizes only the explicit `IngredientAlternatives` extension in
+`recipeIngredient`, with a `oneOf` list of nonblank strings and an optional
+zero-based `defaultIndex`. A sentence containing “or” stays one authored line.
+The original document remains available as captured evidence. Membership is
+an optional scalar on the pre-1.0 ingredient record. A Plan and a Session
+each own their [working choices](planned-cooks.md) separately.
 
 ### Ingredient text reconciliation
 

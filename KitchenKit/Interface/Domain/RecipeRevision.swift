@@ -49,11 +49,11 @@ public struct RecipeRevision: Codable, Equatable, Identifiable, Sendable {
     public typealias ID = StableIdentifier<RecipeRevision>
 
     /// This immutable content identity; a new accepted Revision receives a distinct identity.
-    public let id: ID
+    public private(set) var id: ID
     /// The stable maintained Recipe identity, independent of a particular Revision.
     public let recipeID: Recipe.ID
     /// A person-visible sequence value, never the authority for currentness or causal ancestry.
-    public let revisionNumber: Int
+    public private(set) var revisionNumber: Int
     /// The authored Recipe title retained independently of the interface locale.
     public var title: String
     /// Optional authored descriptive text, without inferred cooking results.
@@ -66,8 +66,12 @@ public struct RecipeRevision: Codable, Equatable, Identifiable, Sendable {
     public var source: RecipeSource?
     /// Bounded immutable import evidence, independent of editable attribution.
     public var sourceCapture: RecipeSourceCapture?
+    /// Provenance of a Recipe deliberately copied from a Finished Session.
+    public var sessionSource: RecipeSessionSource?
     /// The authored base output with original wording and optional numeric interpretation.
     public var recipeYield: RecipeYield?
+    /// Optional attributed statements. No claims are inferred when absent.
+    public var attributedClaims: [RecipeClaim]?
     /// Optional active preparation duration as authored, without inferring missing timing.
     public var prepDuration: RecipeDuration?
     /// Optional authored cooking duration, independent of running Session timers.
@@ -88,6 +92,14 @@ public struct RecipeRevision: Codable, Equatable, Identifiable, Sendable {
     public var ingredientSections: [IngredientSection]
     /// Instruction groups and steps in authored order, independent of cooking progress.
     public var instructionSections: [InstructionSection]
+    /// Retained authorship of content explicitly copied from pinned Components.
+    public var mergedComponentSources: [RecipeComponentMergeSource]?
+    private var componentLinks: [RecipeComponentLink]?
+    /// Ordered component usages, retaining stable identities across authored edits.
+    public var components: [RecipeComponentLink] {
+        get { componentLinks ?? [] }
+        set { componentLinks = newValue.isEmpty ? nil : newValue }
+    }
 
     /// Assembles authored content without accepting a Save or validating authority.
     ///
@@ -103,7 +115,9 @@ public struct RecipeRevision: Codable, Equatable, Identifiable, Sendable {
         contentLanguage: RecipeContentLanguage? = nil,
         source: RecipeSource? = nil,
         sourceCapture: RecipeSourceCapture? = nil,
+        sessionSource: RecipeSessionSource? = nil,
         recipeYield: RecipeYield? = nil,
+        attributedClaims: [RecipeClaim]? = nil,
         prepDuration: RecipeDuration? = nil,
         cookDuration: RecipeDuration? = nil,
         totalDuration: RecipeDuration? = nil,
@@ -113,7 +127,9 @@ public struct RecipeRevision: Codable, Equatable, Identifiable, Sendable {
         media: [RecipeMedia] = [],
         equipment: [EquipmentItem] = [],
         ingredientSections: [IngredientSection] = [],
-        instructionSections: [InstructionSection] = []
+        instructionSections: [InstructionSection] = [],
+        components: [RecipeComponentLink] = [],
+        mergedComponentSources: [RecipeComponentMergeSource]? = nil
     ) {
         self.id = id
         self.recipeID = recipeID
@@ -124,7 +140,9 @@ public struct RecipeRevision: Codable, Equatable, Identifiable, Sendable {
         self.contentLanguage = contentLanguage
         self.source = source
         self.sourceCapture = sourceCapture
+        self.sessionSource = sessionSource
         self.recipeYield = recipeYield
+        self.attributedClaims = attributedClaims
         self.prepDuration = prepDuration
         self.cookDuration = cookDuration
         self.totalDuration = totalDuration
@@ -135,5 +153,17 @@ public struct RecipeRevision: Codable, Equatable, Identifiable, Sendable {
         self.equipment = equipment
         self.ingredientSections = ingredientSections
         self.instructionSections = instructionSections
+        self.components = components
+        self.mergedComponentSources = mergedComponentSources
+    }
+
+    // Only the authored copy changes identity. Repository acceptance still makes
+    // a new Revision durable and retains the old content and Selection evidence.
+    func copyForComponentMerge(id: ID) throws -> Self {
+        guard revisionNumber < Int.max else { throw RecipeComponentMergeError.unavailable }
+        var copy = self
+        copy.id = id
+        copy.revisionNumber += 1
+        return copy
     }
 }

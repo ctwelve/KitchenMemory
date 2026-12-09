@@ -21,6 +21,20 @@ struct CookingSessionEntryDraft: Codable, Equatable {
   }
 }
 
+/// Presentation effects of ordinary history-backed delivery only. The durable
+/// history owner, not this marker, retains the exact domain command and retries it.
+enum CookingSessionHistoryPublication: Codable, Equatable {
+  case submission(SessionEntry.ID, CookingSessionEntryDraft)
+  case disposition(UUID, CookingSession.ID, deleting: Bool, observed: [SessionDeletion.ID])
+
+  var sessionID: CookingSession.ID {
+    switch self {
+    case let .submission(_, draft): draft.sessionID
+    case let .disposition(_, sessionID, _, _): sessionID
+    }
+  }
+}
+
 /// Device-local timing used only to offer a stale-Session presentation nudge.
 /// It is never synchronized and never contributes Cooking Session evidence.
 struct CookingSessionVisit: Codable, Equatable {
@@ -36,7 +50,8 @@ enum PendingCookingSessionCommand: Codable, Equatable {
     sessionID: CookingSession.ID,
     recipeID: Recipe.ID,
     revisionID: RecipeRevision.ID,
-    startedAt: Date
+    startedAt: Date,
+    workingRatios: [RecipeComponentWorkingRatio]? = nil
   )
   case stop(factID: SessionFact.ID, sessionID: CookingSession.ID, authoredAt: Date)
   case resume(factID: SessionFact.ID, sessionID: CookingSession.ID, authoredAt: Date)
@@ -50,7 +65,8 @@ enum PendingCookingSessionCommand: Codable, Equatable {
     factID: SessionFact.ID,
     sessionID: CookingSession.ID,
     authoredAt: Date,
-    scale: SessionWorkingScale
+    scale: SessionWorkingScale,
+    observedConflict: [SessionFact.ID]? = nil
   )
   case submitEntry(
     factID: SessionFact.ID,
@@ -80,6 +96,10 @@ enum PendingCookingSessionCommand: Codable, Equatable {
     authoredAt: Date,
     entryID: SessionEntry.ID
   )
+  case revisePhoto(factID: SessionFact.ID, sessionID: CookingSession.ID, authoredAt: Date,
+                   photoID: SessionPhoto.ID, caption: String?, target: SessionProgressTarget?)
+  case withdrawPhoto(factID: SessionFact.ID, sessionID: CookingSession.ID, authoredAt: Date,
+                     photoID: SessionPhoto.ID)
   case setOutcome(
     factID: SessionFact.ID,
     sessionID: CookingSession.ID,
@@ -114,15 +134,17 @@ enum PendingCookingSessionCommand: Codable, Equatable {
 
   var sessionID: CookingSession.ID {
     switch self {
-    case let .start(sessionID, _, _, _),
+    case let .start(sessionID, _, _, _, _),
          let .stop(_, sessionID, _),
          let .resume(_, sessionID, _),
          let .progress(_, sessionID, _, _),
-         let .replaceWorkingScale(_, sessionID, _, _),
+         let .replaceWorkingScale(_, sessionID, _, _, _),
          let .submitEntry(_, sessionID, _, _, _),
          let .reviseEntry(_, sessionID, _, _, _, _),
          let .retargetEntry(_, sessionID, _, _, _),
          let .withdrawEntry(_, sessionID, _, _),
+         let .revisePhoto(_, sessionID, _, _, _, _),
+         let .withdrawPhoto(_, sessionID, _, _),
          let .setOutcome(_, sessionID, _, _),
          let .clearOutcome(_, sessionID, _),
          let .finish(_, sessionID, _),
@@ -140,7 +162,7 @@ enum PendingCookingSessionCommand: Codable, Equatable {
     case .progress, .replaceWorkingScale:
       return true
     case .start, .stop, .resume, .submitEntry, .reviseEntry, .retargetEntry,
-         .withdrawEntry, .setOutcome, .clearOutcome, .finish, .delete, .restore,
+         .withdrawEntry, .revisePhoto, .withdrawPhoto, .setOutcome, .clearOutcome, .finish, .delete, .restore,
          .resolveClosure, .continueSession:
       return false
     }
@@ -153,6 +175,7 @@ enum PendingCookingSessionCommand: Codable, Equatable {
 final class DefaultsCookingSessionPresentationStore: CookingSessionPresentationStoring {
   static let currentSessionIDKey = "cookingSessions.currentSessionID"
   static let pendingCommandKey = "cookingSessions.pendingCommand"
+  static let pendingHistoryPublicationKey = "cookingSessions.pendingHistoryPublication"
   static let entryDraftsKey = "cookingSessions.entryDrafts"
   static let sessionVisitsKey = "cookingSessions.sessionVisits"
 
@@ -216,6 +239,21 @@ final class DefaultsCookingSessionPresentationStore: CookingSessionPresentationS
     }
   }
 
+  var pendingHistoryPublication: CookingSessionHistoryPublication? {
+    get {
+      defaults.data(forKey: Self.pendingHistoryPublicationKey).flatMap {
+        try? decoder.decode(CookingSessionHistoryPublication.self, from: $0)
+      }
+    }
+    set {
+      guard let newValue else { defaults.removeObject(forKey: Self.pendingHistoryPublicationKey); return }
+      guard let data = try? encoder.encode(newValue) else {
+        preconditionFailure("Cooking Session history publication must remain encodable")
+      }
+      defaults.set(data, forKey: Self.pendingHistoryPublicationKey)
+    }
+  }
+
   var sessionVisits: [CookingSessionVisit] {
     get {
       guard let data = defaults.data(forKey: Self.sessionVisitsKey) else { return [] }
@@ -238,6 +276,7 @@ final class DefaultsCookingSessionPresentationStore: CookingSessionPresentationS
 final class VolatileCookingSessionPresentationStore: CookingSessionPresentationStoring {
   var currentSessionID: CookingSession.ID?
   var pendingCommands: [PendingCookingSessionCommand] = []
+  var pendingHistoryPublication: CookingSessionHistoryPublication?
   var entryDrafts: [CookingSessionEntryDraft] = []
   var sessionVisits: [CookingSessionVisit] = []
   var readingPreferences: [CookingSessionReadingPreference] = []

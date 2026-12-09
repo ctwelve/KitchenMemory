@@ -7,9 +7,10 @@ import KitchenKit
 import SwiftUI
 
 struct InstructionSectionEditor: View {
+  let editor: RecipeEditingModel
   @Binding var section: InstructionSection
-  let moveUp: () -> Void; let moveDown: () -> Void; let delete: () -> Void
   @Environment(\.locale) private var locale
+  @Environment(\.organizationHistory) private var history
   var body: some View {
     EditorDisclosureGroup(
       title: section.title
@@ -17,24 +18,25 @@ struct InstructionSectionEditor: View {
       accessibilityIdentifier: "instruction-editor-section-\(section.id.rawValue.uuidString)"
     ) {
       EditorTextField(.recipeEditorSectionNameField, text: titleBinding, prompt: .fieldOptionalPrompt)
-      ForEach(section.steps.indices, id: \.self) { index in
+      ForEach(Array(section.steps.enumerated()), id: \.element.id) { index, step in
         InstructionEditor(
-            step: $section.steps[index],
-            moveUp: { move(index, by: -1) },
-            moveDown: { move(index, by: 1) },
-            delete: { section.steps.remove(at: index) }
+          step: editor.instructionStepBinding(step, in: section.id),
+          edit: { editor.perform($0, history: history) }
         )
         .modifier(EditorGroupSurface(index: index, level: .item))
       }
       Button(.recipeEditorInstructionsActionAddStep, systemImage: "plus") {
-        section.steps.append(InstructionStep(text: ""))
+        editor.perform(.addInstructionStep(section.id), history: history)
       }
       HStack {
-        Button(.actionMoveUp, action: moveUp)
-        Button(.actionMoveDown, action: moveDown)
+        Button(.actionMoveUp) { editor.perform(.moveInstructionSection(section.id, by: -1), history: history) }
+        Button(.actionMoveDown) { editor.perform(.moveInstructionSection(section.id, by: 1), history: history) }
         Spacer()
-        Button(.actionDeleteSection, role: .destructive, action: delete)
+        Button(.actionDeleteSection, role: .destructive) {
+          editor.perform(.removeInstructionSection(section.id), history: history)
+        }
       }
+      .buttonStyle(.borderless)
     }
   }
   private var titleBinding: Binding<String> {
@@ -43,15 +45,10 @@ struct InstructionSectionEditor: View {
       set: { section.title = $0 }
     )
   }
-  private func move(_ index: Int, by offset: Int) {
-    let destination = index + offset
-    guard section.steps.indices.contains(destination) else { return }
-    section.steps.swapAt(index, destination)
-  }
 }
 private struct InstructionEditor: View {
   @Binding var step: InstructionStep
-  let moveUp: () -> Void; let moveDown: () -> Void; let delete: () -> Void
+  let edit: (RecipeDraftHistoryCommand) -> Void
   @Environment(\.locale) private var locale
   var body: some View {
     EditorDisclosureGroup(
@@ -62,12 +59,14 @@ private struct InstructionEditor: View {
     ) {
       EditorTextField(.recipeEditorInstructionTitleField, text: nameBinding, prompt: .fieldOptionalPrompt)
       EditorTextField(.recipeEditorInstructionTextField, text: $step.text, multiline: true)
+      InstructionTemperatureEditor(step: step, edit: edit)
       HStack {
-        Button(.actionMoveUp, action: moveUp)
-        Button(.actionMoveDown, action: moveDown)
+        Button(.actionMoveUp) { edit(.moveInstructionStep(step.id, by: -1)) }
+        Button(.actionMoveDown) { edit(.moveInstructionStep(step.id, by: 1)) }
         Spacer()
-        Button(.actionDelete, role: .destructive, action: delete)
+        Button(.actionDelete, role: .destructive) { edit(.removeInstructionStep(step.id)) }
       }
+      .buttonStyle(.borderless)
     }
   }
   private var nameBinding: Binding<String> {

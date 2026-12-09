@@ -14,6 +14,7 @@ import UndoKit
 final class OrganizationHistoryRegistry {
   private static var pendingDisposals: [String: Set<String>] = [:]
   @ObservationIgnored private var reconciliationTask: Task<Void, Never>?
+  @ObservationIgnored private var draftMediaCleanupTask: Task<Void, Never>?
   private var reconciliationRequested = false
   private static var active: [String: WeakOrganizationHistoryRegistry] = [:]
   private var sceneSessions: [String: UUID] = [:]
@@ -26,8 +27,12 @@ final class OrganizationHistoryRegistry {
   private(set) var generation: UUID
   private var presentations: [UUID: OrganizationHistoryPresentation] = [:]
   private var unavailable = false
+  weak var plannedCooks: PlannedCooks?
+  weak var smartFolders: SmartFolderCatalog?
+  weak var libraryModel: RecipeLibraryModel?
   private weak var sessionModel: CookingSessionPresentationModel?
   private var sessionRepository: SwiftDataCookingSessionRepository?
+  private var recoveringSessionHistory = false
   private var rejectedSessionScenes: Set<UUID> = []
 
   init(repository: any RecipeOrganizationHistoryRepository, organization: RecipeOrganizationModel,
@@ -63,6 +68,9 @@ final class OrganizationHistoryRegistry {
       try Data("disposed".utf8).write(to: marker, options: .atomic)
     }
     let ownershipKey = disposalRoot.path
+    if Self.active[ownershipKey]?.value == nil {
+      RetiredDraftMedia.cleanup(in: directory, activeGeneration: generation)
+    }
     if let previous = Self.active[ownershipKey]?.value, previous.directory != directory {
       previous.presentations.values.forEach { $0.block() }
       previous.unavailable = true
@@ -74,12 +82,7 @@ final class OrganizationHistoryRegistry {
     if let existing = presentations[sceneID] { return existing }
     let disposed = directory.appendingPathComponent(sceneID.uuidString + ".disposed")
     let value = OrganizationHistoryPresentation(
-      history: RecipeOrganizationHistory(repository: repository, sessionAdmission: { [weak self] id in
-        guard let self else { return false }
-        guard let pending = try? self.pendingSessionHistory() else { return false }
-        return self.sessionModel?.pendingCommands.contains(where: { $0.sessionID == id }) != true
-          && !pending.contains { $0.key != sceneID && $0.value == id }
-      }), organization: organization,
+      history: makeSceneHistory(sceneID), organization: organization,
       scope: RecipeOrganizationHistoryScope(ownerID: ownerID, storeID: storeID,
         kitchenID: kitchenID, logicalSceneID: sceneID),
       historyURL: directory.appendingPathComponent(generation.uuidString, isDirectory: true)
@@ -88,19 +91,47 @@ final class OrganizationHistoryRegistry {
       dispose: { [weak self] in self?.dispose(sceneID) },
       recordSession: { [weak self] sessionID in self?.recordSession(sessionID, for: sceneID) },
       refreshSessions: { [weak self] in self?.refreshSessions() })
+    value.refreshSmartFolders = { [weak self] in self?.smartFolders?.refresh() }
+    value.refreshRecipes = { [weak self] in self?.libraryModel?.reloadAfterRecipeCompensation() }
+    value.proveRecipeSceneRetired = { [weak self] scope in
+      try await self?.recipePublicationSceneIsRetired(scope) ?? false
+    }
+    value.deliveryInFlight = { [weak self] in self?.sessionModel?.delivery.historyInFlight == true }
     presentations[sceneID] = value
     return value
   }
 
+  /// A normal disconnect does not retire a scene. Only its durable disposal
+  /// marker plus a quiesced originating presentation authorizes cleanup transfer.
+  private func recipePublicationSceneIsRetired(_ scope: RecipeOrganizationHistoryScope) async throws -> Bool {
+    guard !unavailable, scope.ownerID == ownerID, scope.storeID == storeID, scope.kitchenID == kitchenID else {
+      return false
+    }
+    let marker = directory.appendingPathComponent(scope.logicalSceneID.uuidString + ".disposed")
+    let bytes: Data
+    do { bytes = try Data(contentsOf: marker) } catch let error as CocoaError
+      where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile { return false }
+    guard bytes == Data("disposed".utf8) else { throw RecipeOrganizationHistoryError.invalidEvidence }
+    if let original = presentations[scope.logicalSceneID] {
+      guard !original.available else { return false }
+      await original.disconnect()
+      guard !original.available, original.history.scope == nil else { return false }
+    }
+    return !unavailable
+  }
+
   /// Invalidation intent survives a failed generation write. Reset cannot touch domain data until this succeeds.
   func prepareForReset() throws {
-    presentations.values.forEach { $0.block() }
+    let previous = Array(presentations.values)
+    let retired = directory.appendingPathComponent(generation.uuidString, isDirectory: true)
+    previous.forEach { $0.block() }
     unavailable = true
     let intent = directory.appendingPathComponent("Invalidating")
     try Data("reset".utf8).write(to: intent, options: .atomic)
     let next = UUID()
     try JSONEncoder().encode(next).write(to: directory.appendingPathComponent("Generation.json"), options: .atomic)
     generation = next
+    scheduleDraftMediaCleanup(RetiredDraftMedia.sceneDirectories(in: retired), after: previous)
     try FileManager.default.removeItem(at: intent)
     presentations = [:]
     unavailable = false
@@ -146,6 +177,7 @@ final class OrganizationHistoryRegistry {
   }
 
   func waitForReconciliation() async { await reconciliationTask?.value }
+  func waitForRetiredDraftMediaCleanup() async { await draftMediaCleanupTask?.value }
 
   private func recordSession(_ identifier: String, for sceneID: UUID) {
     if OrganizationHistorySceneDisposals(root: directory.deletingLastPathComponent()).contains(identifier) {
@@ -161,10 +193,14 @@ final class OrganizationHistoryRegistry {
   }
 
   private func dispose(_ sceneID: UUID) {
-    presentations[sceneID]?.block()
+    let existing = presentations[sceneID]
+    existing?.block()
     do {
       let marker = directory.appendingPathComponent(sceneID.uuidString + ".disposed")
       try Data("disposed".utf8).write(to: marker, options: .atomic)
+      let scene = directory.appendingPathComponent(generation.uuidString, isDirectory: true)
+        .appendingPathComponent(sceneID.uuidString, isDirectory: true)
+      scheduleDraftMediaCleanup([scene], after: existing.map { [$0] } ?? [])
     } catch {
       // A failed disposal marker also retires the whole scope before a later restoration can expose it.
       try? prepareForReset()
@@ -182,9 +218,18 @@ final class OrganizationHistoryRegistry {
       }
       if previous != current {
         let retired = root.appendingPathComponent(previous, isDirectory: true)
+        let retiredScenes = RetiredDraftMedia.sceneDirectories(in: retired).flatMap {
+          RetiredDraftMedia.sceneDirectories(in: $0)
+        }
         let intent = retired.appendingPathComponent("Invalidating")
         try Data("scope-change".utf8).write(to: intent, options: .atomic)
         try JSONEncoder().encode(UUID()).write(to: retired.appendingPathComponent("Generation.json"), options: .atomic)
+        let active = Self.active[root.path]?.value
+        if let active, active.directory == retired {
+          active.scheduleDraftMediaCleanup(retiredScenes, after: Array(active.presentations.values))
+        } else {
+          RetiredDraftMedia.reclaim(in: retiredScenes)
+        }
         try FileManager.default.removeItem(at: intent)
       }
     }
@@ -201,12 +246,40 @@ final class OrganizationHistoryRegistry {
     return base.appendingPathComponent("RecipeOrganizationHistory", isDirectory: true)
       .appendingPathComponent(digest, isDirectory: true)
   }
+
+  private func scheduleDraftMediaCleanup(
+    _ retiredScenes: [URL], after presentations: [OrganizationHistoryPresentation]
+  ) {
+    let previous = draftMediaCleanupTask
+    draftMediaCleanupTask = Task {
+      await previous?.value
+      for presentation in presentations { await presentation.disconnect() }
+      RetiredDraftMedia.reclaim(in: retiredScenes)
+    }
+  }
 }
 
 extension OrganizationHistoryRegistry {
+  private func makeSceneHistory(_ sceneID: UUID) -> RecipeOrganizationHistory {
+    RecipeOrganizationHistory(repository: repository, drafts: libraryModel?.drafts,
+      plannedCooks: plannedCooks, smartFolders: smartFolders?.service,
+      photoStaging: sessionModel?.delivery.photoStore, sessionAdmission: { [weak self] id in
+        guard let self, let pending = try? pendingSessionHistory() else { return false }
+        return sessionModel?.pendingCommands.contains(where: { $0.sessionID == id }) != true
+          && self.sessionModel?.delivery.photoBatches.contains { $0.sessionID == id && $0.phase == .approved } != true
+          && !pending.contains { $0.key != sceneID && $0.value == id }
+      })
+  }
+
   func installSessions(_ model: CookingSessionPresentationModel, repository: SwiftDataCookingSessionRepository) {
     sessionModel = model
     sessionRepository = repository
+    model.delivery.otherHistoryDeliveryInFlight = { [weak self] in
+      guard let self else { return true }
+      return self.recoveringSessionHistory || self.presentations.values.contains {
+        $0.busy || $0.history.session?.status.phase == .busy
+      }
+    }
     model.delivery.pendingHistorySessions = { [weak self] in
       guard let self, let pending = try? self.pendingSessionHistory() else { return [] }
       return Set(pending.values)
@@ -229,10 +302,14 @@ extension OrganizationHistoryRegistry {
 
   /// Recovery is independent of presentation availability; disposal never revives Undo.
   func recoverRetainedSessionHistory(discardRejected: Bool = false) async {
+    guard !recoveringSessionHistory else { return }
+    recoveringSessionHistory = true
+    defer { recoveringSessionHistory = false }
     do {
       let sceneIDs = discardRejected ? rejectedSessionScenes : Set(try pendingSessionHistory().keys)
       for sceneID in sceneIDs { try await recoverScene(sceneID, discardRejected: discardRejected) }
       refreshSessions()
+      recoveringSessionHistory = false
       if try pendingSessionHistory().isEmpty { sessionModel?.retryPendingCommands() }
     } catch { sessionModel?.present(.read) }
     sessionModel?.delivery.canDiscardRetainedHistory = !rejectedSessionScenes.isEmpty
@@ -240,7 +317,9 @@ extension OrganizationHistoryRegistry {
 
   private func recoverScene(_ sceneID: UUID, discardRejected: Bool) async throws {
     await presentations[sceneID]?.disconnect()
-    let history = RecipeOrganizationHistory(repository: repository)
+    let history = RecipeOrganizationHistory(repository: repository, drafts: libraryModel?.drafts,
+      plannedCooks: plannedCooks, smartFolders: smartFolders?.service,
+      photoStaging: sessionModel?.delivery.photoStore)
     let scope = RecipeOrganizationHistoryScope(ownerID: ownerID, storeID: storeID,
       kitchenID: kitchenID, logicalSceneID: sceneID)
     let url = directory.appendingPathComponent(generation.uuidString).appendingPathComponent(sceneID.uuidString)
@@ -291,7 +370,6 @@ extension OrganizationHistoryRegistry {
     sessionModel.reload(preservingNavigation: true)
     if previous != sessionModel.sessions { requestReconciliation() }
   }
-
 }
 
 @MainActor

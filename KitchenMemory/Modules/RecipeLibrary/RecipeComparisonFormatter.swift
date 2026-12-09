@@ -24,6 +24,8 @@ extension RecipeComparisonField {
     case .instructions: .recipeComparisonFieldInstructions
     case .equipment: .recipeComparisonFieldEquipment
     case .media: .recipeComparisonFieldMedia
+    case .attributedClaims: .recipeClaimsTitle
+    case .components: .recipeComponentsTitle
     }
   }
 }
@@ -56,15 +58,28 @@ struct RecipeComparisonFormatter {
     })
     case .instructions: lines(revision.instructionSections.map {
       lines([$0.title] + $0.steps.map {
-        lines([$0.name, $0.text, $0.duration.map(duration), $0.temperature.map(temperature)])
+        lines([$0.name, $0.text, $0.duration.map(duration), $0.temperature.flatMap(formatter.temperature)])
       })
     })
     case .equipment: lines(revision.equipment.map {
       lines([$0.originalText, $0.name, quantity($0.quantity), $0.isOptional ? optional : nil])
     })
+    case .attributedClaims: lines((revision.attributedClaims ?? []).map {
+      lines([$0.sourceField, $0.wording, $0.basis, author(of: $0)])
+    })
+    case .components: lines(revision.components.map { $0.quantity.originalText })
     case .media: lines(revision.media.map {
       lines([$0.accessibilityLabel, $0.assetName, role($0.role).localized(for: locale)])
     })
+    }
+  }
+
+  private func author(of claim: RecipeClaim) -> String {
+    switch claim.attribution {
+    case .supplied(let source):
+      lines([source.title, source.authorName, source.publisherName, source.canonicalURL?.absoluteString])
+    case .cook(let author):
+      author ?? LocalizedStringResource.recipeClaimsCookAuthored.localized(for: locale)
     }
   }
 
@@ -99,10 +114,6 @@ struct RecipeComparisonFormatter {
   }
 
   private var optional: String { LocalizedStringResource.fieldOptionalPrompt.localized(for: locale) }
-
-  private func temperature(_ value: RecipeTemperature) -> String {
-    formatter.rational(value.value) + (value.unit == .celsius ? " °C" : " °F")
-  }
 
   private func source(_ revision: RecipeRevision) -> String {
     lines([revision.source.map { $0.kind.label.localized(for: locale) },

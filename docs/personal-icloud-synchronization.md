@@ -309,7 +309,8 @@ default store to
 `NSPersistentCloudKitContainer`, asks it to initialize the development schema,
 unloads that store, and then lets the ordinary SwiftData container open it.
 The initializer shares the ordinary store factory’s current schema selection
-(currently V7), including private image payloads and organization evidence. It
+(currently V10), including private image payloads, organization evidence and
+Planned Cook operations. It
 remains an explicit one-shot operation and does not imply Production promotion.
 The initializer lives with the rest of the store implementation in
 `Persistence/Cloud`. iOS, Debug, Testing, ProductionTesting, and
@@ -335,11 +336,17 @@ product binaries; uses a disposable store; and cannot deploy Production. The
 project checker rejects either schema harness if its name enters the project.
 CloudKit Console remains the deliberate Production deployment surface.
 
+The production administrator still pins V7. It cannot prepare the new V10
+Planned Cook records. Before promoting a candidate with planning, review the
+additive record and indexes, qualify the administrator against the candidate
+and verify two-device convergence in Development. Local store tests cannot
+establish that a CloudKit environment has accepted the new schema.
+
 ## Historical V4 deployment
 
 The completed 0.2.2 V4 procedure remains in
 [Git history](https://github.com/ctwelve/KitchenMemory/blob/4a930de84c1180ad2736598c89dec38f200af2c7/docs/personal-icloud-synchronization.md#v4-production-deployment-runbook).
-Its type allowlist must not administer the current V7 schema. Current release
+Its type allowlist must not administer the current V10 schema. Current release
 work requires the reviewed candidate-specific comparison described above.
 
 ## 1.0 validation boundary

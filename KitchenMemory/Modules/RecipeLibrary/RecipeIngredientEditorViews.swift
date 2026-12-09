@@ -9,10 +9,8 @@ import SwiftUI
 struct IngredientSectionEditor: View {
   @Bindable var editor: RecipeEditingModel
   let section: IngredientSection
-  let moveUp: () -> Void
-  let moveDown: () -> Void
-  let delete: () -> Void
   @Environment(\.locale) private var locale
+  @Environment(\.organizationHistory) private var history
 
   var body: some View {
     EditorDisclosureGroup(
@@ -22,24 +20,22 @@ struct IngredientSectionEditor: View {
     ) {
       EditorTextField(.recipeEditorSectionNameField, text: titleBinding, prompt: .fieldOptionalPrompt)
       ForEach(Array(section.ingredients.enumerated()), id: \.element.id) { index, ingredient in
-        IngredientEditor(
-            ingredient: editor.ingredientBinding(ingredient),
-            moveUp: { editor.draft.moveIngredient(ingredient.id, by: -1) },
-            moveDown: { editor.draft.moveIngredient(ingredient.id, by: 1) },
-            delete: { editor.draft.removeIngredient(ingredient.id) }
-        )
+        IngredientEditor(editor: editor, ingredient: editor.ingredientBinding(ingredient))
         .modifier(EditorGroupSurface(index: index, level: .item))
       }
       Button(.recipeEditorIngredientsActionAdd, systemImage: "plus") {
-        editor.draft.addIngredient(to: section.id)
+        editor.perform(.addIngredient(section.id), history: history)
       }
         .accessibilityIdentifier("add-ingredient-\(section.id.rawValue.uuidString)")
       HStack {
-        Button(.actionMoveUp, action: moveUp)
-        Button(.actionMoveDown, action: moveDown)
+        Button(.actionMoveUp) { editor.perform(.moveIngredientSection(section.id, by: -1), history: history) }
+        Button(.actionMoveDown) { editor.perform(.moveIngredientSection(section.id, by: 1), history: history) }
         Spacer()
-        Button(.actionDeleteSection, role: .destructive, action: delete)
+        Button(.actionDeleteSection, role: .destructive) {
+          editor.perform(.removeIngredientSection(section.id), history: history)
+        }
       }
+      .buttonStyle(.borderless)
     }
   }
   private var titleBinding: Binding<String> {
@@ -51,11 +47,10 @@ struct IngredientSectionEditor: View {
 }
 
 struct IngredientEditor: View {
+  let editor: RecipeEditingModel
   @Binding var ingredient: RecipeIngredient
   @Environment(\.locale) private var locale
-  let moveUp: () -> Void
-  let moveDown: () -> Void
-  let delete: () -> Void
+  @Environment(\.organizationHistory) private var history
   var body: some View {
     EditorDisclosureGroup(
       title: !ingredient.hasMeaningfulDisplayContent
@@ -74,7 +69,7 @@ struct IngredientEditor: View {
       } label: {
         EditorFieldLabel(.recipeEditorIngredientOriginalWordingField)
       }
-      Picker(selection: $ingredient.presentationMode) {
+      Picker(selection: control(\.presentationMode, choice: RecipeDraftIngredientChoice.presentation)) {
         ForEach(RecipeIngredient.PresentationMode.allCases, id: \.self) {
           Text($0.label).tag($0)
         }
@@ -89,7 +84,7 @@ struct IngredientEditor: View {
         )
       }
       EditorTextField(.recipeEditorIngredientNameField, text: optionalBinding(\.ingredientText))
-      IngredientQuantityEditor(quantity: $ingredient.quantity, package: $ingredient.package)
+      IngredientQuantityEditor(quantity: $ingredient.quantity, package: $ingredient.package, edit: precision)
       EditorTextField(.recipeEditorIngredientUnitField, text: optionalBinding(\.unitText))
       EditorTextField(
         .recipeEditorIngredientPreparationField,
@@ -97,21 +92,34 @@ struct IngredientEditor: View {
         multiline: true
       )
       EditorTextField(.recipeEditorIngredientNoteField, text: optionalBinding(\.note), multiline: true)
-      Toggle(isOn: $ingredient.isOptional) {
+      IngredientAlternativeMenu(row: ingredient, rows: editor.session.ingredientSections.flatMap(\.ingredients)) {
+        editor.perform($0, history: history)
+      }
+      Toggle(isOn: control(\.isOptional, choice: RecipeDraftIngredientChoice.optional)) {
         EditorFieldLabel(.fieldOptionalPrompt)
       }
-      Picker(selection: $ingredient.scalingBehavior) {
+      Picker(selection: control(\.scalingBehavior, choice: RecipeDraftIngredientChoice.scaling)) {
         ForEach(RecipeIngredient.ScalingBehavior.allCases, id: \.self) { Text($0.label).tag($0) }
       } label: {
         EditorFieldLabel(.recipeEditorIngredientScalingField)
       }
-        HStack {
-            Button(.actionMoveUp, action: moveUp)
-            Button(.actionMoveDown, action: moveDown)
-            Spacer()
-            Button(.actionDelete, role: .destructive, action: delete)
-        }
+      HStack {
+        Button(.actionMoveUp) { editor.perform(.moveIngredient(ingredient.id, by: -1), history: history) }
+        Button(.actionMoveDown) { editor.perform(.moveIngredient(ingredient.id, by: 1), history: history) }
+        Spacer()
+        Button(.actionDelete, role: .destructive) { editor.perform(.removeIngredient(ingredient.id), history: history) }
+      }
+      .buttonStyle(.borderless)
     }
+  }
+
+  private func precision(_ choice: RecipeDraftIngredientChoice) {
+    editor.perform(.ingredientPrecision(ingredient.id, choice), history: history)
+  }
+
+  private func control<Value>(_ path: KeyPath<RecipeIngredient, Value>,
+                              choice: @escaping (Value) -> RecipeDraftIngredientChoice) -> Binding<Value> {
+    Binding(get: { ingredient[keyPath: path] }, set: { precision(choice($0)) })
   }
   private func optionalBinding(_ keyPath: WritableKeyPath<RecipeIngredient, String?>) -> Binding<String> {
     Binding(

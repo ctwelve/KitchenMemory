@@ -21,10 +21,13 @@ final class CookingSessionDelivery {
   @ObservationIgnored private var historyTask: Task<Void, Never>?
   var historyInFlight = false
   @ObservationIgnored var pendingHistorySessions: () -> Set<CookingSession.ID> = { [] }
+  @ObservationIgnored var otherHistoryDeliveryInFlight: () -> Bool = { false }
   @ObservationIgnored var didChange: () -> Void = {}
   @ObservationIgnored var historyRecoveryUnavailable: () -> Bool = { false }
   @ObservationIgnored var retryRetainedHistory: () -> Void = {}
   @ObservationIgnored var discardRetainedHistory: () -> Void = {}
+  @ObservationIgnored var photoDeliveryDidChange: () -> Void = {}
+  var photoImportTokens: [CookingSession.ID: UUID] = [:]
   var canDiscardRetainedHistory = false
 
   /// Serializes progress with the existing FIFO. The history host retains its
@@ -44,11 +47,16 @@ final class CookingSessionDelivery {
     submitHistory({ await history.outcome(sessionID, to: outcome) }, completion: { _ in })
   }
 
-  private func submitHistory(_ operation: @escaping @MainActor () async -> Bool,
-                             completion: @escaping (Bool) -> Void) -> Bool {
-    guard !historyRecoveryUnavailable(), !historyInFlight, outbox.isEmpty, pendingHistorySessions().isEmpty else {
+  func submitHistory(_ operation: @escaping @MainActor () async -> Bool,
+                     publication: CookingSessionHistoryPublication? = nil,
+                     completion: @escaping (Bool) -> Void) -> Bool {
+    guard !historyRecoveryUnavailable(), !historyInFlight, !otherHistoryDeliveryInFlight(),
+          outbox.isEmpty, pendingHistorySessions().isEmpty, !hasApprovedPhotoWork,
+          pendingHistoryPublication == nil else {
       return false
     }
+    pendingHistoryPublication = publication
+    store.pendingHistoryPublication = publication
     historyInFlight = true
     didChange()
     historyTask = Task {
@@ -63,8 +71,11 @@ final class CookingSessionDelivery {
 
   func waitForHistoryDelivery() async { await historyTask?.value }
 
+  private(set) var pendingHistoryPublication: CookingSessionHistoryPublication?
+
   enum Failure {
     case command(CookingSessionLogicError)
+    case componentStart(RecipeComponentError)
     case attention(CookingSessionAttention)
     case unavailable
   }
@@ -93,16 +104,23 @@ final class CookingSessionDelivery {
     }
   }
 
-  private let service: any CookingSessionServing
+  let service: any CookingSessionServing
   private let store: any CookingSessionPresentationStoring
+  let photoStore: SessionPhotoStagingStore?
+  var photoBatches: [StagedSessionPhotoBatch] = []
+  var photoDeliveryFailed = false
   private var outbox: CookingSessionOutbox
   private(set) var entryDrafts: [CookingSessionEntryDraft]
 
-  init(service: any CookingSessionServing, store: any CookingSessionPresentationStoring) {
+  init(service: any CookingSessionServing, store: any CookingSessionPresentationStoring,
+       photoStore: SessionPhotoStagingStore? = nil) {
     self.service = service
     self.store = store
+    self.photoStore = photoStore
     outbox = CookingSessionOutbox(persistedCommands: store.pendingCommands)
     entryDrafts = store.entryDrafts
+    pendingHistoryPublication = store.pendingHistoryPublication
+    reloadPhotoStaging()
   }
 
   var pendingCommands: [PendingCookingSessionCommand] { outbox.commands }
@@ -110,12 +128,13 @@ final class CookingSessionDelivery {
   /// Prepare ordinary commands only after earlier work is retired. In
   /// particular, restore consent must observe the post-retry deletion frontier.
   func submit(_ makeCommand: () throws -> PendingCookingSessionCommand?) -> Report {
-    guard !historyRecoveryUnavailable(), !historyInFlight, pendingHistorySessions().isEmpty else {
+    guard !historyRecoveryUnavailable(), !historyInFlight, !otherHistoryDeliveryInFlight(),
+          pendingHistoryPublication == nil, pendingHistorySessions().isEmpty else {
       return Report(requested: nil, events: [])
     }
     defer { didChange() }
     var events = retry()
-    guard outbox.isEmpty else { return Report(requested: nil, events: events) }
+    guard outbox.isEmpty, !hasApprovedPhotoWork else { return Report(requested: nil, events: events) }
     do {
       guard let command = try makeCommand() else { return Report(requested: nil, events: events) }
       outbox.enqueue(command)
@@ -131,7 +150,9 @@ final class CookingSessionDelivery {
   /// Progress and scale may queue behind activity for the same Session, but
   /// cannot overtake ordinary commands or activity for another Session.
   func submitIndependent(_ command: PendingCookingSessionCommand) -> Report {
-    guard !historyRecoveryUnavailable(), !historyInFlight, !pendingHistorySessions().contains(command.sessionID) else {
+    guard !historyRecoveryUnavailable(), !historyInFlight, !otherHistoryDeliveryInFlight(),
+          pendingHistoryPublication == nil, !hasApprovedPhotoWork,
+          !pendingHistorySessions().contains(command.sessionID) else {
       return Report(requested: command, events: [])
     }
     defer { didChange() }
@@ -151,7 +172,7 @@ final class CookingSessionDelivery {
   /// it pending and stop later work from overtaking it. Returned events let
   /// presentation choose dialogs and navigation after delivery is resolved.
   func retry() -> [Event] {
-    guard !historyRecoveryUnavailable(), !historyInFlight else { return [] }
+    guard !historyRecoveryUnavailable(), !historyInFlight, !otherHistoryDeliveryInFlight() else { return [] }
     defer { didChange() }
     var events: [Event] = []
     while let pending = outbox.head {
@@ -171,6 +192,15 @@ final class CookingSessionDelivery {
         outbox.retireHead()
         store.pendingCommands = outbox.commands
         events.append(.resolved(pending, resolution))
+      } catch let error as RecipeComponentError {
+        // Admission throws before a root write. Static invalid pins cannot be
+        // fixed by retrying an unchanged revision, but late content can arrive.
+        if !error.canRetrySessionStart {
+          outbox.retireHead()
+          store.pendingCommands = outbox.commands
+        }
+        events.append(.failed(pending, .componentStart(error)))
+        return events
       } catch let error as CookingSessionLogicError {
         events.append(.failed(pending, .command(error)))
         return events
@@ -179,6 +209,7 @@ final class CookingSessionDelivery {
         return events
       }
     }
+    retryApprovedPhotoWork()
     return events
   }
 
@@ -186,6 +217,31 @@ final class CookingSessionDelivery {
     entryDrafts.removeAll { $0.sessionID == draft.sessionID }
     entryDrafts.append(draft)
     store.entryDrafts = entryDrafts
+  }
+
+  /// Uses accepted Fact/disposition identity and not visibility or matching text
+  /// alone. A newer draft survives recovery of an earlier deliberate submission.
+  func retireHistoryPublication() throws -> CookingSessionHistoryPublication? {
+    guard !historyInFlight, !historyRecoveryUnavailable(), let publication = pendingHistoryPublication
+    else { return nil }
+    let accepted: Bool
+    switch publication {
+    case let .submission(id, draft):
+      accepted = try service.acceptedHistoryEntrySubmission(id, sessionID: draft.sessionID,
+        text: draft.text, target: draft.target)
+      if accepted, let current = entryDrafts.first(where: { $0.sessionID == draft.sessionID }),
+         current.text.utf8.elementsEqual(draft.text.utf8), current.target == draft.target {
+        removeDraft(for: draft.sessionID)
+      }
+    case let .disposition(id, sessionID, deleting, observed):
+      accepted = try service.acceptedHistoryDisposition(id, sessionID: sessionID, deleting: deleting,
+        observedDeletionIDs: observed)
+    }
+    if accepted || !pendingHistorySessions().contains(publication.sessionID) {
+      pendingHistoryPublication = nil
+      store.pendingHistoryPublication = nil
+    }
+    return accepted ? publication : nil
   }
 
   func removeDraft(for sessionID: CookingSession.ID) {
@@ -199,6 +255,10 @@ final class CookingSessionDelivery {
     store.clear()
     outbox = CookingSessionOutbox(persistedCommands: [])
     entryDrafts = []
+    pendingHistoryPublication = nil
+    photoImportTokens.removeAll()
+    do { try photoStore?.reset() } catch { photoDeliveryFailed = true }
+    reloadPhotoStaging()
   }
 
   private func applyDraftAcceptance(for pending: PendingCookingSessionCommand,
@@ -220,7 +280,7 @@ final class CookingSessionDelivery {
       entryDrafts.append(.init(sessionID: destinationID, text: draft.text, target: target))
       store.entryDrafts = entryDrafts
     case .start, .stop, .resume, .progress, .replaceWorkingScale, .reviseEntry,
-         .retargetEntry, .withdrawEntry, .setOutcome, .clearOutcome, .finish,
+         .retargetEntry, .withdrawEntry, .revisePhoto, .withdrawPhoto, .setOutcome, .clearOutcome, .finish,
          .delete, .restore, .resolveClosure:
       break
     }

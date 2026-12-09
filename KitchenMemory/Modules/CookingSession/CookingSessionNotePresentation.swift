@@ -13,7 +13,10 @@ struct PendingEntryComposerResume {
 @MainActor
 extension CookingSessionPresentationModel {
   var currentSessionHasPendingEntrySubmission: Bool {
-    pendingCommands.contains {
+    if case let .submission(_, draft)? = delivery.pendingHistoryPublication, draft.sessionID == currentSessionID {
+      return true
+    }
+    return pendingCommands.contains {
       guard $0.sessionID == currentSessionID, case .submitEntry = $0 else { return false }
       return true
     }
@@ -29,7 +32,8 @@ extension CookingSessionPresentationModel {
   /// Delivery is globally ordered: another Session's unsaved work also blocks Finish.
   var hasPendingDeliveryWork: Bool {
     !pendingCommands.isEmpty || delivery.historyInFlight || delivery.historyRecoveryUnavailable()
-      || !delivery.pendingHistorySessions().isEmpty
+      || !delivery.pendingHistorySessions().isEmpty || delivery.pendingHistoryPublication != nil
+      || delivery.otherHistoryDeliveryInFlight() || delivery.hasApprovedPhotoWork
   }
 
   var finishBlockedByEarlierWork: Bool {

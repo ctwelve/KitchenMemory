@@ -21,6 +21,10 @@ source language and universal fallback.
 | `fr-CA` | Canadian French |
 | `de-DE` | German |
 | `it-IT` | Italian |
+| `fr-FR` | French for France |
+| `es-ES` | Spanish for Spain |
+| `pt-BR` | Brazilian Portuguese |
+| `ja-JP` | Japanese |
 
 Internationalization has two distinct resource problems:
 
@@ -53,6 +57,13 @@ operands for formatted messages. Each entry carries translator context that
 explains its screen, purpose, tone, placeholders, plural operands, or
 accessibility role where those details are not already obvious.
 
+Xcode's App Intents metadata extractor requires literal initializers for
+entity names, intent titles and descriptions, and parameter titles.
+`RecipeAppIntents.swift` passes the existing `integration.*` catalog keys
+directly to `LocalizedStringResource` in those declarations. The guard counts
+only those declared uses and checks that each key exists. Runtime dialogs and
+failure messages still use generated symbols.
+
 This makes product meaning the stable layer while allowing layout to change. A
 redesign should reuse an existing key when the control still expresses the
 same meaning, add a new semantic key when meaning or translator context changes,
@@ -62,13 +73,13 @@ turning Save into a different operation does. Sentence fragments are not
 introduced merely to reuse a key, and source-authored recipe wording remains
 outside this interface-copy abstraction.
 
-`LocalizationCatalogTests` enforces the compiled catalog contract. Keys must be
-semantic and manually managed; translator comments and all supported locales are
-required; every value must be reviewed and nonempty; plural structures must
-match; and formatted values must use named placeholders with identical
-signatures in every locale. The multiplatform application-test target embeds an
-exact JSON copy of the raw catalog at build time so this source-level contract
-remains available when CI builds and runs tests on separate hosts.
+The repository guard requires semantic, manually managed keys with translator
+comments and nonempty reviewed values for every supported locale. Named
+operands keep their positions, types and multiplicity. Each locale supplies its
+own required integer plural categories. `LocalizationCatalogTests` checks
+compiled output and the actual application bundle. The multiplatform test
+target embeds the raw catalogs and locale policy so CI can build and run tests
+on separate hosts.
 
 KitchenKit continues to return semantic values such as quantities,
 counts, workflow states, and typed failures. For example,
@@ -147,8 +158,12 @@ different content under one durable identity. The loader selects the best
 supported variant in this order:
 
 1. exact language and region;
-2. supported language fallback;
-3. the English development asset.
+2. the designated same-language edition for that preference;
+3. the en-US development edition after exhausting preferences.
+
+Manifest order is not a language policy. The
+[locale qualification packet](localization-expansion-qualification.md) records
+the designated editions and test cases.
 
 Recipe property lists remain explicit named data sets because Xcode's built-in
 asset-localization wells do not cover data sets. Every recipe data-asset and
@@ -243,8 +258,9 @@ unused keys. Reusing a retained key requires removing its retention entry.
 
 Run `ruby Tools/check-localization.rb` during ordinary verification. Xcode Cloud's
 post-clone script runs it and its synthetic contract tests before the build. It
-checks both catalogs for locale completeness, reviewed nonempty values, matching
-variant and named-placeholder structure, intentional manual extraction state,
+checks both catalogs for locale completeness, reviewed nonempty values,
+locale-specific plural categories, stable nonplural variant structure and
+named operands, intentional manual extraction state,
 translator context, and generated-symbol collisions. Named object and integer
 operands (`@`, `d`, `lld`) are supported; other printf conversions are rejected
 until their parsing and compiled formatter tests are deliberately extended. It also rejects new orphan

@@ -11,7 +11,7 @@ import UndoKit
 @MainActor
 @Observable
 final class OrganizationHistoryPresentation {
-  private let history: RecipeOrganizationHistory
+  let history: RecipeOrganizationHistory
   private let organization: RecipeOrganizationModel
   private let scope: RecipeOrganizationHistoryScope
   private let historyURL: URL
@@ -20,21 +20,25 @@ final class OrganizationHistoryPresentation {
   private let refreshSessions: () -> Void
   var pendingSessionID: CookingSession.ID? { history.pendingSessionID }
   private var locale = Locale.current
-  private var available: Bool
+  private(set) var available: Bool
   private var opening = false
+  @ObservationIgnored private var draftTail: Task<Void, Never>?
+  @ObservationIgnored private var lastDraftCommand: UUID?
   @ObservationIgnored private var pendingMove: Task<Void, Never>?
   @ObservationIgnored private var attachment: HistoryAttachment?
+  private(set) var planningRevision: UInt64 = 0
+  @ObservationIgnored private var presentedPlanningReceiptID: UUID?
   private(set) var canUndo = false
   private(set) var canRedo = false
   private(set) var ready = false
-  private(set) var busy = false
+  var busy = false
   private(set) var canDiscardRejectedCompensation = false
   var failed = false
   private(set) var failureMessage: LocalizedStringResource = .organizationUndoUnavailableMessage
-  @ObservationIgnored private let withheldUndoManager = UndoManager()
+  @ObservationIgnored private let sceneManager = SceneHistoryUndoManager()
+  var attachedManager: UndoManager? { attachment?.undoManager }
   var nativeUndoManager: UndoManager? {
-    guard available else { return nil }
-    return history.sessionDeliveryIsBlocked ? withheldUndoManager : attachment?.undoManager
+    available && attachment != nil ? sceneManager : nil
   }
 
   init(history: RecipeOrganizationHistory, organization: RecipeOrganizationModel,
@@ -49,6 +53,7 @@ final class OrganizationHistoryPresentation {
     self.dispose = dispose
     self.recordSession = recordSession
     self.refreshSessions = refreshSessions
+    sceneManager.presentation = self
   }
 
   func open() async {
@@ -75,51 +80,25 @@ final class OrganizationHistoryPresentation {
     installActionNameResolver()
   }
 
+  var editingEntrySessionID: CookingSession.ID?
+  var editingEntryID: SessionEntry.ID?
+  var editingPhotoSessionID: CookingSession.ID?
+  var editingPhotoID: SessionPhoto.ID?
+  var deliveryInFlight: () -> Bool = { false }
+
   private func installActionNameResolver() {
     history.session?.setNativeActionNameResolver { [weak self] payload in
-      guard payload.family == RecipeOrganizationHistory.actionPresentationFamily,
-            payload.version == 1 else { return nil }
-      if payload.data == Data("session-set-outcome".utf8) {
-        return LocalizedStringResource.sessionUndoSetOutcome.localized(for: self?.locale ?? .current)
-      }
-      if payload.data == Data("session-clear-outcome".utf8) {
-        return LocalizedStringResource.sessionUndoClearOutcome.localized(for: self?.locale ?? .current)
-      }
-      if payload.data == Data("session-scale".utf8) {
-        return LocalizedStringResource.sessionUndoScale.localized(for: self?.locale ?? .current)
-      }
-      if payload.data == Data("session-progress".utf8) {
-        return LocalizedStringResource.sessionUndoProgress.localized(for: self?.locale ?? .current)
-      }
-      if payload.data == Data("move-recipe".utf8) {
-        return LocalizedStringResource.organizationUndoMoveRecipe.localized(for: self?.locale ?? .current)
-      }
-      if payload.data == Data("move-recipes".utf8) {
-        return LocalizedStringResource.organizationUndoMoveRecipes.localized(for: self?.locale ?? .current)
-      }
-      if payload.data == Data("add-tag".utf8) {
-        return LocalizedStringResource.organizationAddTag.localized(for: self?.locale ?? .current)
-      }
-      if payload.data == Data("remove-tag".utf8) {
-        return LocalizedStringResource.organizationRemoveTag.localized(for: self?.locale ?? .current)
-      }
-      return nil
+      let locale = self?.locale ?? .current
+      if let name = planningHistoryActionName(payload, locale: locale) { return name }
+      if let name = smartFolderHistoryActionName(payload, locale: locale) { return name }
+      if let name = draftHistoryActionName(payload, locale: locale) { return name }
+      guard payload.family == RecipeOrganizationHistory.actionPresentationFamily, payload.version == 1,
+            let action = String(data: payload.data, encoding: .utf8)?.split(separator: "|").first else { return nil }
+      return historyActionNames[String(action)]?.localized(for: locale)
     }
   }
 
-  func progress(_ sessionID: CookingSession.ID, to progress: SessionProgress) async -> Bool {
-    await submitSessionChange { try await history.progress(sessionID, to: progress) }
-  }
-
-  func scale(_ sessionID: CookingSession.ID, to scale: SessionWorkingScale) async -> Bool {
-    await submitSessionChange { try await history.scale(sessionID, to: scale) }
-  }
-
-  func outcome(_ sessionID: CookingSession.ID, to outcome: SessionOutcome?) async -> Bool {
-    await submitSessionChange { try await history.outcome(sessionID, to: outcome) }
-  }
-
-  private func submitSessionChange(_ submit: @MainActor () async throws -> HistorySubmissionResult) async -> Bool {
+  func submitHistoryChange(_ submit: @MainActor () async throws -> HistorySubmissionResult) async -> Bool {
     await open()
     guard available, ready, !busy else { failed = true; return false }
     busy = true
@@ -133,9 +112,12 @@ final class OrganizationHistoryPresentation {
   }
 
   func refreshAvailability() {
-    attachment?.isAvailable = available && !history.sessionDeliveryIsBlocked
-    canUndo = ready && !history.sessionDeliveryIsBlocked && history.session?.status.canUndo == true
-    canRedo = ready && !history.sessionDeliveryIsBlocked && history.session?.status.canRedo == true
+    let allowed = available && !history.sessionDeliveryIsBlocked && !deliveryInFlight()
+    let withheld = history.withheldActions(editingSession: editingEntrySessionID, editingEntry: editingEntryID,
+      editingPhotoSession: editingPhotoSessionID, editingPhoto: editingPhotoID)
+    attachment?.isAvailable = allowed
+    canUndo = ready && allowed && !withheld.undo && history.session?.status.canUndo == true
+    canRedo = ready && allowed && !withheld.redo && history.session?.status.canRedo == true
   }
 
   func requestMove(_ ids: Set<Recipe.ID>, to folder: Folder.ID?) {
@@ -179,7 +161,9 @@ final class OrganizationHistoryPresentation {
   }
 
   func undo() async {
-    guard available, ready, !busy else { return }
+    await waitForDraftCommands()
+    refreshAvailability()
+    guard available, ready, canUndo, !busy else { return }
     busy = true
     receive(await history.undo())
     busy = false
@@ -187,7 +171,9 @@ final class OrganizationHistoryPresentation {
   }
 
   func redo() async {
-    guard available, ready, !busy else { return }
+    await waitForDraftCommands()
+    refreshAvailability()
+    guard available, ready, canRedo, !busy else { return }
     busy = true
     receive(await history.redo())
     busy = false
@@ -229,6 +215,7 @@ final class OrganizationHistoryPresentation {
 
   /// Presentation disconnection preserves eligible history and its stable scene identity.
   func disconnect() async {
+    await waitForDraftCommands()
     attachment?.disconnect()
     attachment = nil
     ready = false
@@ -257,9 +244,29 @@ final class OrganizationHistoryPresentation {
     refresh()
   }
 
+  @ObservationIgnored private var presentedAuthorityReceiptID: UUID?
+  var refreshRecipes: () -> Void = {}
+  @ObservationIgnored var refreshSmartFolders: () -> Void = {}
+  @ObservationIgnored private var presentedSmartFolderReceiptID: UUID?
+  @ObservationIgnored var proveRecipeSceneRetired: (RecipeOrganizationHistoryScope) async throws -> Bool = { _ in
+    false
+  }
+
   func refresh() {
-    refreshSessions()
     let previous = organization.snapshot
+    if let accepted = history.latestAuthorityReceiptID, accepted != presentedAuthorityReceiptID {
+      presentedAuthorityReceiptID = accepted
+      refreshRecipes()
+    }
+    if let accepted = history.latestPlanningReceiptID, accepted != presentedPlanningReceiptID {
+      presentedPlanningReceiptID = accepted
+      planningRevision &+= 1
+    }
+    if let accepted = history.latestSmartFolderReceiptID, accepted != presentedSmartFolderReceiptID {
+      presentedSmartFolderReceiptID = accepted
+      refreshSmartFolders()
+    }
+    refreshSessions()
     organization.refresh()
     if previous != organization.snapshot { organization.organizationDidChange() }
     ready = available && history.session?.status.phase == .ready
@@ -274,7 +281,10 @@ final class OrganizationHistoryPresentation {
     }
   }
 
-  private func receive(_ result: HistorySubmissionResult) {
+}
+
+extension OrganizationHistoryPresentation {
+  func receive(_ result: HistorySubmissionResult) {
     switch result {
     case .accepted, .rejected: break
     case .failed, .unexecuted, .unresolved:
@@ -283,3 +293,74 @@ final class OrganizationHistoryPresentation {
     }
   }
 }
+
+extension OrganizationHistoryPresentation {
+  // Reserve order synchronously, before SwiftUI dispatches the next gesture.
+  func enqueueDraftEdit(_ draftID: UUID, command: RecipeDraftHistoryCommand) {
+    enqueueDraftWork { [self] in _ = await editDraft(draftID, command: command) }
+  }
+
+  func enqueueDraftWork(_ deliver: @escaping @MainActor () async -> Void) {
+    let previous = draftTail
+    let ticket = UUID()
+    lastDraftCommand = ticket
+    draftTail = Task {
+      await previous?.value
+      await deliver()
+      if lastDraftCommand == ticket {
+        draftTail = nil
+        lastDraftCommand = nil
+      }
+    }
+  }
+
+  func waitForDraftCommands() async { await draftTail?.value }
+
+  func editDraft(_ draftID: UUID, command: RecipeDraftHistoryCommand) async -> Bool {
+    await submitHistoryChange { try await history.editDraft(draftID, command: command) }
+  }
+}
+
+extension OrganizationHistoryPresentation {
+  func confirmComponentMerge(_ preview: RecipeComponentMergePreview) async -> Bool {
+    await submitHistoryChange { try await history.mergeComponent(preview) }
+  }
+
+  func progress(_ sessionID: CookingSession.ID, to progress: SessionProgress) async -> Bool {
+    await submitHistoryChange { try await history.progress(sessionID, to: progress) }
+  }
+
+  func scale(_ sessionID: CookingSession.ID, to scale: SessionWorkingScale) async -> Bool {
+    await submitHistoryChange { try await history.scale(sessionID, to: scale) }
+  }
+
+  func outcome(_ sessionID: CookingSession.ID, to outcome: SessionOutcome?) async -> Bool {
+    await submitHistoryChange { try await history.outcome(sessionID, to: outcome) }
+  }
+}
+
+private let historyActionNames: [String: LocalizedStringResource] = [
+  "move-recipe": .organizationUndoMoveRecipe,
+  "move-recipes": .organizationUndoMoveRecipes,
+  "add-tag": .organizationAddTag,
+  "remove-tag": .organizationRemoveTag,
+  "session-set-outcome": .sessionUndoSetOutcome,
+  "session-clear-outcome": .sessionUndoClearOutcome,
+  "session-scale": .sessionUndoScale,
+  "session-alternative": .ingredientChoiceHistory,
+  "session-progress": .sessionUndoProgress,
+  "session-delete": .sessionUndoDelete,
+  "session-restore": .sessionUndoRestore,
+  "session-submit-entry": .sessionUndoSubmitEntry,
+  "session-withdraw-entry": .sessionUndoWithdrawEntry,
+  "session-revise-entry": .sessionUndoReviseEntry,
+  "session-retarget-entry": .sessionUndoRetargetEntry,
+  "session-photo-attach": .sessionPhotosUndoAttach,
+  "session-photo-caption": .sessionPhotosUndoCaption,
+  "session-photo-target": .sessionPhotosUndoTarget,
+  "session-photo-withdraw": .sessionPhotosUndoWithdraw,
+  "merge-component": .recipeComponentMergeUndo,
+  "save-recipe": .recipeUndoSave,
+  "delete-recipe": .recipeUndoDelete,
+  "restore-recipe": .recipeUndoRestore,
+]

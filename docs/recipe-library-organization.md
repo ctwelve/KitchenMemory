@@ -200,3 +200,48 @@ maintained structured contents before exposing the live draft. Merely opening
 simple editing does not reinterpret maintained content.
 Close retains the draft, Save publishes a Revision, and Discard still uses the
 existing confirmation. Organization retains the commit boundaries documented above.
+
+## Smart Folders
+
+A Smart Folder is a named live search with its own stable identity. It never
+owns, copies, or assigns Recipes. A result changes when its Recipe content or
+organization changes. Dragging a Recipe to a Smart Folder is not a way to
+make it match. Deleting the search leaves its results and their history
+untouched.
+
+The saved definition includes its name, criteria format version, creation-time
+matching locale, Folder scope, Tag identities, optional Untagged criterion,
+and title/summary text. It uses the same case- and diacritic-insensitive text
+matcher and the same descendant Folder and intersecting Tag predicates as
+ordinary browsing. Local feature visibility does not remove saved criteria.
+Folder and Tag references follow live Merge aliases. Missing identities,
+unsupported query versions, incomplete evidence, and competing definitions
+withhold results until the library has sufficient evidence or the person
+deliberately repairs the search. These states do not become All Recipes.
+
+Selection and exploratory predicates belong to each window. Typing in the
+selected search or trying different Folder and Tag filters leaves the saved
+definition unchanged. Update applies changes using the definition frontier the
+person inspected. Save as New creates a separate identity with its own naming
+and matching locale. A change from another window or device cannot silently be
+overwritten by a stale editing sheet. Repair shows retained competing choices
+and can explicitly keep a competing deletion.
+
+Each accepted definition change is an append-only, Kitchen-scoped operation in
+the private synchronized store. Immutable causal frontiers preserve competing
+edits, including edit versus deletion. An explicit decision joins the observed
+frontier without erasing retained evidence. The initiating scene records one
+UndoKit group for Create, Rename, Update, or Delete. Compensation is a new
+operation and refuses stale or externally changed evidence. Undoing explicit
+resolution restores its retained competing choices. A separate local
+Smart Folder delivery sidecar identifies which history family owns an
+interrupted operation. If it is lost or superseded, the accepted operation
+retains the member and causal anchor needed to reconstruct exact Undo
+evidence. Unknown tokens or incomplete anchors do not assert a Smart Folder
+result.
+The aggregate has no Recipe foreign keys and Kitchen reset removes its
+evidence using the ordinary organization reset boundary.
+
+Native acceptance still needs two-window and personal-cloud checks, including
+remote partial delivery, a repaired merge or deletion, VoiceOver naming and
+focus, and Undo/Redo from the native menu or keyboard.

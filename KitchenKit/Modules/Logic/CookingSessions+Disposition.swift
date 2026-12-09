@@ -6,6 +6,38 @@ import Foundation
 
 @MainActor
 extension CookingSessions {
+  /// Proves ordinary disposition acceptance by its exact immutable identity,
+  /// independently of any subsequent visibility change.
+  public func acceptedHistoryDisposition(_ id: UUID, sessionID: CookingSession.ID, deleting: Bool,
+                                         observedDeletionIDs: [SessionDeletion.ID]) throws -> Bool {
+    guard let evidence = try retainedEvidence(id: sessionID), evidenceBelongsToKitchen(evidence) else { return false }
+    if deleting {
+      return evidence.deletions.contains { $0.id.rawValue == id && $0.kitchenID == kitchenID }
+    }
+    let observed = Set(observedDeletionIDs)
+    guard !observed.isEmpty, observed.count == observedDeletionIDs.count else { return false }
+    let commandID = RestoreCookingSessionIntention.ID(rawValue: id)
+    // Each resolution ID commits to both the command and the resolved deletion.
+    // Recover the command's whole accepted set before comparing, not a subset.
+    let accepted = evidence.restorations.filter { resolution in
+      resolution.sessionID == sessionID && resolution.kitchenID == kitchenID
+        && resolution.id == dispositionFactory.resolutionID(commandID: commandID, deletionID: resolution.deletionID)
+    }
+    return Set(accepted.map(\.deletionID)) == observed
+  }
+
+  /// Proves the exact authored submission even if a later Fact hides or revises it.
+  public func acceptedHistoryEntrySubmission(_ id: SessionEntry.ID, sessionID: CookingSession.ID,
+                                             text: String, target: SessionProgressTarget?) throws -> Bool {
+    guard let evidence = try retainedEvidence(id: sessionID), evidenceBelongsToKitchen(evidence),
+          let fact = evidence.facts.first(where: { $0.id.rawValue == id.rawValue }),
+          fact.kitchenID == kitchenID, fact.kind == SessionFact.Kind.sessionEntry.rawValue,
+          fact.targetSnapshotElementID == target?.rawIdentifier,
+          case let .sessionEntry(.submit(entryID, authoredText)) = try SessionFactPayloadCodec.decode(
+            formatVersion: fact.payloadFormatVersion, data: fact.payloadData) else { return false }
+    return entryID == id && authoredText.utf8.elementsEqual(text.utf8)
+  }
+
   func performDelete(
     _ intention: DeleteCookingSessionIntention
   ) throws -> CookingSessionCommandResult {

@@ -8,6 +8,7 @@ import SwiftUI
 
 struct RecipeGalleryEditorView: View {
   @Binding var session: RecipeEditSession
+  let submit: (RecipeDraftPhotoCommand) -> Void
   private var gallery: [RecipeMedia] { (session.media ?? []).filter { $0.role == .gallery } }
 
   var body: some View {
@@ -30,17 +31,17 @@ struct RecipeGalleryEditorView: View {
         .accessibilityIdentifier("recipe-gallery-editor-\(media.id.rawValue.uuidString)")
       }
       RecipeImageImportButton(title: .recipeMediaGalleryAdd, allowsMultipleSelection: true) { images in
-        session.addGalleryImages(images)
+        submit(.addGallery(images))
       }
       .accessibilityIdentifier("recipe-gallery-add")
     }
   }
 
   @ViewBuilder private func actions(for media: RecipeMedia, at index: Int) -> some View {
-    Button(.actionMoveUp) { session.moveGalleryImage(at: index, by: -1) }.disabled(index == 0)
-    Button(.actionMoveDown) { session.moveGalleryImage(at: index, by: 1) }.disabled(index == gallery.count - 1)
+    Button(.actionMoveUp) { submit(.moveGallery(media.id, by: -1)) }.disabled(index == 0)
+    Button(.actionMoveDown) { submit(.moveGallery(media.id, by: 1)) }.disabled(index == gallery.count - 1)
     Button(.recipeMediaGalleryRemove, role: .destructive) {
-      session.removeMedia(id: media.id)
+      submit(.removeGallery(media.id))
     }
   }
 }

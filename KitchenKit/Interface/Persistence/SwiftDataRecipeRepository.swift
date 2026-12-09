@@ -319,6 +319,10 @@ public final class SwiftDataRecipeRepository: RecipeRepository {
     try authorityWriter.accept(command)
   }
 
+  func acceptHistorySelection(_ command: RecipeSelectionCommand) throws {
+    try authorityWriter.acceptSelection(command)
+  }
+
   func backfillLegacyAuthority(in kitchenID: Kitchen.ID) throws {
     try authorityWriter.backfillLegacyAuthority(in: kitchenID)
   }

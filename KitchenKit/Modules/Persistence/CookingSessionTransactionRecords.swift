@@ -10,6 +10,7 @@ struct CookingSessionTransactionRecords {
   var closures: [SessionClosureEvidence] = []
   var deletions: [SessionDeletionEvidence] = []
   var restorations: [SessionDeletionResolutionEvidence] = []
+  var photos: [SessionPhotoPayloadEvidence] = []
 }
 
 extension CookingSessionTransaction {
@@ -30,6 +31,10 @@ extension CookingSessionTransaction {
       return CookingSessionTransactionRecords(roots: [root])
     case let .activity(fact):
       return CookingSessionTransactionRecords(facts: [fact])
+    case let .attachPhotos(fact, payloads):
+      return try attachmentRecords(fact, payloads: payloads)
+    case let .replenishPhotos(payloads):
+      return CookingSessionTransactionRecords(photos: payloads)
     case let .resolveClosure(fact):
       guard fact.kind == SessionFact.Kind.conflictResolution.rawValue else {
         throw CookingSessionRepositoryError.incompleteTransaction
@@ -55,6 +60,19 @@ extension CookingSessionTransaction {
       else { throw CookingSessionRepositoryError.incompleteTransaction }
       return CookingSessionTransactionRecords(restorations: restorations)
     }
+  }
+
+  private func attachmentRecords(_ fact: SessionFactEvidence, payloads: [SessionPhotoPayloadEvidence])
+    throws -> CookingSessionTransactionRecords {
+    guard fact.kind == SessionFact.Kind.sessionPhoto.rawValue,
+          case let .sessionPhoto(.attach(photos)) = try SessionFactPayloadCodec.decode(
+            formatVersion: fact.payloadFormatVersion, data: fact.payloadData),
+          photos.count == payloads.count, !photos.isEmpty,
+          zip(photos, payloads).allSatisfy({ photo, payload in
+            photo.id == payload.photoID && photo.digest == payload.digest
+              && fact.sessionID == payload.sessionID && fact.kitchenID == payload.kitchenID
+          }) else { throw CookingSessionRepositoryError.incompleteTransaction }
+    return CookingSessionTransactionRecords(facts: [fact], photos: payloads)
   }
 }
 

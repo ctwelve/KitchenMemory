@@ -24,10 +24,11 @@ history provide background when needed. GitHub Issues owns the live plan and dep
 
 ## Product contracts
 
-- Recipe content: [domain model](recipe-domain-model.md), [web import](web-import.md), [private media](recipe-media.md).
+- Recipe content: [structured draft history](recipe-draft-history.md), [domain model](recipe-domain-model.md), [web import](web-import.md), [private media](recipe-media.md).
 - Recipe authority: [V5 storage contract](recipe-authority-v5-schema.md), [reconciliation](recipe-reconciliation.md), [deletion and restoration](recipe-disposition.md), [retention and Recovery](recipe-retention.md).
 - Organization: [native library](recipe-library-organization.md), [Folders](folders.md), [Tags](tags.md), [reversible sample pack](sample-pack.md).
-- Cooking: [Sessions](cooking-sessions.md), [agreed interface](cooking-session-interface.md), [history acceptance](cooking-session-history-acceptance.md) (completed native walkthrough), [V3 storage contract](cooking-session-v3-schema.md).
+- Planning and shopping: [Planned Cooks](planned-cooks.md).
+- Cooking: [device-local timers](cooking-session-timers.md), [measurement conversion](measurement-conversion.md), [Sessions](cooking-sessions.md), [private Session photos](cooking-session-photos.md), [agreed interface](cooking-session-interface.md), [history acceptance](cooking-session-history-acceptance.md) (completed native walkthrough), [V3 storage contract](cooking-session-v3-schema.md).
 - Storage operation: [personal iCloud](personal-icloud-synchronization.md), [records maintenance](records-maintenance.md).
 - Person-facing policy: [public privacy commitment](../PRIVACY.md), [privacy engineering](privacy.md), [naming and voice](naming.md).
 
@@ -36,7 +37,7 @@ history provide background when needed. GitHub Issues owns the live plan and dep
 - [Apple platform direction](apple-platform.md)
 - [Agreed UndoKit architecture](adr/0022-shared-durable-undo-framework.md) — accepted operation policy and remaining app-wide delivery gate
 - [UndoKit integration and qualification](undokit-integration.md) — Folder/Tag and Session progress/scale/Outcome integration, persistence compatibility, native proof harness and historical evidence
-- [Localization and authored resources](localization-architecture.md)
+- [Localization and authored resources](localization-architecture.md), [expansion qualification](localization-expansion-qualification.md)
 - [Accessibility and alpha/beta acceptance](accessibility-engineering.md)
 - [Dependency inventory](../DEPENDENCIES.md) and [AI use](../AI.md)
 - [Repository agent instructions](../AGENTS.md), [domain routing](agents/domain.md), [issue workflow](agents/issue-tracker.md), [triage labels](agents/triage-labels.md)
@@ -44,7 +45,7 @@ history provide background when needed. GitHub Issues owns the live plan and dep
 ## Future direction
 
 These are design inputs, not claims about shipped features or implementation
-queues. The [live roadmap](https://github.com/ctwelve/KitchenMemory/issues/190) owns priority and dependencies: [open questions](open-questions.md), [workflow exploration](workflows.md), [fuzzy pantry](fuzzy-pantry.md), and [planned cooks](planned-cooks.md) describe the remaining design space.
+queues. The [live roadmap](https://github.com/ctwelve/KitchenMemory/issues/190) owns priority and dependencies: [open questions](open-questions.md), [workflow exploration](workflows.md), and [fuzzy pantry](fuzzy-pantry.md) describe the remaining design space.
 
 ## Accepted architecture decisions
 

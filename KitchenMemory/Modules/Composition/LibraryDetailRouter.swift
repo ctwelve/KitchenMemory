@@ -9,6 +9,7 @@ struct LibraryDetailRouter: View {
   @Bindable var libraryModel: RecipeLibraryModel
   @Bindable var sessionModel: CookingSessionPresentationModel
   var presentsEditor = true
+  var planRecipe: (StoredRecipe) -> Void = { _ in }
   private var actions: LibraryCommandActions {
     LibraryCommandActions(library: libraryModel, sessions: sessionModel)
   }
@@ -25,6 +26,8 @@ struct LibraryDetailRouter: View {
     case .finished:
       if let finishedSession = sessionModel.observedFinishedSession {
         FinishedCookingSessionView(model: sessionModel, session: finishedSession)
+      } else if sessionModel.displayedSessionIsDeleted {
+        deletedSessionPlaceholder
       }
     case .deletedItems, .recovery:
       LibraryAuxiliaryDetail(library: libraryModel, sessions: sessionModel)
@@ -34,10 +37,18 @@ struct LibraryDetailRouter: View {
       if let session = sessionModel.currentSession {
         CookingSessionView(model: sessionModel, session: session, embedsInNavigationStack: false)
           .id(session.id)
+      } else if sessionModel.displayedSessionIsDeleted {
+        deletedSessionPlaceholder
       }
     case .recipe:
       recipeContent
     }
+  }
+
+  private var deletedSessionPlaceholder: some View {
+    ContentUnavailableView(.sessionDeletedDestinationTitle, systemImage: "trash",
+                           description: Text(.sessionDeletedDestinationMessage))
+      .accessibilityIdentifier("deleted-session-placeholder")
   }
 
   private var selectionPlaceholder: some View {
@@ -48,8 +59,8 @@ struct LibraryDetailRouter: View {
   @ViewBuilder
   private var recipeContent: some View {
     if let selectedRecipe = libraryModel.selectedRecipe {
-      RecipeDetailView(storedRecipe: selectedRecipe)
-        .id(selectedRecipe.revision.id)
+      RecipeDetailView(storedRecipe: selectedRecipe, componentLibrary: libraryModel.library)
+        .id(selectedRecipe.id)
         .safeAreaInset(edge: .top, alignment: .leading) {
           if let organization = libraryModel.organization {
             RecipeOrganizationSummary(model: organization, recipeID: selectedRecipe.id).padding(.horizontal)
@@ -80,6 +91,9 @@ struct LibraryDetailRouter: View {
             .help(Text(.sessionHistoryRecipeTitle))
             .disabled(!actions.canPerform(.recipeHistory))
           }
+          ToolbarItem(placement: .secondaryAction) {
+            Button(PlanningString.planThisRecipe, systemImage: "calendar.badge.plus") { planRecipe(selectedRecipe) }
+          }
           ToolbarItem(placement: .primaryAction) {
             Button { actions.perform(.startCooking) } label: {
               Label(.sessionActionStart, systemImage: "flame")
@@ -97,6 +111,10 @@ struct LibraryDetailRouter: View {
             .disabled(!actions.canPerform(.editRecipe))
           }
         }
+    } else if let deleted = libraryModel.displayedDeletedRecipe {
+      ContentUnavailableView(.recipeDeletedLabel, systemImage: "trash",
+                             description: deleted.recoverableRecipe.map { Text($0.current.title) })
+        .accessibilityIdentifier("deleted-recipe-placeholder")
     } else {
       ContentUnavailableView(
         .librarySelectionEmptyTitle,

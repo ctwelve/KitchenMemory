@@ -48,6 +48,10 @@ public struct ExecutionSnapshot: Codable, Equatable, Sendable {
     public var instructionSections: [SessionInstructionSection]
     /// Lightweight captured image references in authored order, with no embedded image bytes.
     public var media: [SessionMediaReference]
+    /// Optional occurrence metadata for captured pinned component versions.
+    var componentGroups: [SessionComponentGroup]?
+    /// Explicit component ratios supplied with the original Start intention.
+    public internal(set) var componentWorkingRatios: [RecipeComponentWorkingRatio]?
     /// The copied inherited values and explicit target lineage when this starts a continuation.
     public var continuationBaseline: SessionContinuationBaseline?
 
@@ -70,7 +74,8 @@ public struct ExecutionSnapshot: Codable, Equatable, Sendable {
         ingredientSections: [SessionIngredientSection] = [],
         instructionSections: [SessionInstructionSection] = [],
         media: [SessionMediaReference] = [],
-        continuationBaseline: SessionContinuationBaseline? = nil
+        continuationBaseline: SessionContinuationBaseline? = nil,
+        components: [SessionComponentGroup] = []
     ) {
         self.title = title
         self.summary = summary
@@ -87,6 +92,7 @@ public struct ExecutionSnapshot: Codable, Equatable, Sendable {
         self.instructionSections = instructionSections
         self.media = media
         self.continuationBaseline = continuationBaseline
+        self.componentGroups = components.isEmpty ? nil : components
     }
 }
 
@@ -102,13 +108,19 @@ public struct SessionIngredient: Codable, Equatable, Identifiable, Sendable {
     public let id: ID
     /// Optional Recipe row provenance; it is not the identity used for Session activity.
     public let sourceIngredientID: RecipeIngredient.ID?
+    /// Component occurrence that owns this line, if it is not a root Recipe line.
+    public let componentID: SessionComponentGroup.ID?
     /// Copied authored content that remains usable without the source Recipe.
     public var value: RecipeIngredient
 
     /// Creates a Session-owned target retaining copied content and optional Recipe provenance.
-    public init(id: ID = ID(), sourceIngredientID: RecipeIngredient.ID?, value: RecipeIngredient) {
+    public init(
+        id: ID = ID(), sourceIngredientID: RecipeIngredient.ID?, value: RecipeIngredient,
+        componentID: SessionComponentGroup.ID? = nil
+    ) {
         self.id = id
         self.sourceIngredientID = sourceIngredientID
+        self.componentID = componentID
         self.value = value
     }
 }
@@ -119,11 +131,14 @@ public struct SessionIngredientSection: Codable, Equatable, Sendable {
     public var title: String?
     /// Session-owned targets in captured authored order.
     public var ingredients: [SessionIngredient]
+    /// Captured component occurrence, independent of its authored section title.
+    public let componentID: SessionComponentGroup.ID?
 
     /// Preserves the supplied group heading and Session-owned ingredient order.
-    public init(title: String?, ingredients: [SessionIngredient]) {
+    public init(title: String?, ingredients: [SessionIngredient], componentID: SessionComponentGroup.ID? = nil) {
         self.title = title
         self.ingredients = ingredients
+        self.componentID = componentID
     }
 }
 
@@ -155,11 +170,14 @@ public struct SessionInstructionSection: Codable, Equatable, Sendable {
     public var title: String?
     /// Session-owned instruction targets in captured authored order.
     public var steps: [SessionInstruction]
+    /// Captured component occurrence, independent of its authored section title.
+    public let componentID: SessionComponentGroup.ID?
 
     /// Preserves the supplied group heading and Session-owned step order.
-    public init(title: String?, steps: [SessionInstruction]) {
+    public init(title: String?, steps: [SessionInstruction], componentID: SessionComponentGroup.ID? = nil) {
         self.title = title
         self.steps = steps
+        self.componentID = componentID
     }
 }
 
@@ -247,6 +265,8 @@ public struct SessionWorkingScale: Codable, Equatable, Sendable {
     ///
     /// Projection requires unique targets belonging to the snapshot.
     public let quantities: [SessionIngredientQuantity]
+    /// Explicit choices sorted by group identity; omitted groups keep their authored defaults.
+    public let alternativeSelections: [IngredientAlternativeSelection]?
 
     /// Retains a complete scale replacement and canonicalizes quantity order.
     ///
@@ -254,10 +274,13 @@ public struct SessionWorkingScale: Codable, Equatable, Sendable {
     public init(
         workingYield: RecipeYield? = nil,
         exactScale: RationalQuantity? = nil,
-        quantities: [SessionIngredientQuantity] = []
+        quantities: [SessionIngredientQuantity] = [],
+        alternativeSelections: [IngredientAlternativeSelection]? = nil
     ) {
         self.workingYield = workingYield
         self.exactScale = exactScale
+        self.alternativeSelections = alternativeSelections?.sorted { $0.groupID.rawValue.uuidString
+            < $1.groupID.rawValue.uuidString }
         self.quantities = quantities.sorted {
             $0.ingredientID.rawValue.uuidString < $1.ingredientID.rawValue.uuidString
         }
@@ -402,6 +425,8 @@ public enum SessionConflict: Equatable, Sendable {
     )
     /// Competing assessments or clearing intentions, separate from Session lifecycle.
     case outcome(factIDs: [SessionFact.ID], values: [SessionOutcomeConflictValue])
+    /// Concurrent surviving metadata or withdrawal for one retained photo.
+    case photo(id: SessionPhoto.ID, factIDs: [SessionFact.ID], values: [SessionPhoto?])
 }
 
 /// A complete reading of a Session’s snapshot, activity, conflicts, and disposition.
@@ -432,6 +457,8 @@ public struct CookingSessionProjection: Equatable, Sendable {
     public let workingScale: SessionWorkingScale?
     /// Agreed present Entries in canonical identity order; withdrawn or competing values stay in evidence.
     public let entries: [SessionEntry]
+    /// Present photo references, independent of whether private bytes have arrived.
+    public let photos: [SessionPhoto]
     /// The agreed optional cook assessment; absence does not imply failure or success.
     public let outcome: SessionOutcome?
     /// Distinct concurrent register values retained for explicit human choice.
@@ -457,6 +484,7 @@ public struct CookingSessionProjection: Equatable, Sendable {
         progress: [SessionProgress] = [],
         workingScale: SessionWorkingScale? = nil,
         entries: [SessionEntry] = [],
+        photos: [SessionPhoto] = [],
         outcome: SessionOutcome? = nil,
         conflicts: [SessionConflict] = [],
         selectedClosureID: SessionClosure.ID? = nil,
@@ -473,6 +501,7 @@ public struct CookingSessionProjection: Equatable, Sendable {
         self.progress = progress
         self.workingScale = workingScale
         self.entries = entries
+        self.photos = photos
         self.outcome = outcome
         self.conflicts = conflicts
         self.selectedClosureID = selectedClosureID
@@ -495,6 +524,8 @@ public struct ClosedSessionProjection: Codable, Equatable, Sendable {
     public let workingScale: SessionWorkingScale?
     /// The agreed present Entry values committed by the Closure.
     public let entries: [SessionEntry]
+    /// Absent in the original commitment format, which remains byte-identical.
+    public let photos: [SessionPhoto]?
     /// The optional assessment committed by the Closure.
     public let outcome: SessionOutcome?
 
@@ -508,6 +539,7 @@ public struct ClosedSessionProjection: Codable, Equatable, Sendable {
         progress = projection.progress
         workingScale = projection.workingScale
         entries = projection.entries
+        photos = projection.photos.isEmpty ? nil : projection.photos
         outcome = projection.outcome
     }
 }

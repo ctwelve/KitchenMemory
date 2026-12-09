@@ -24,6 +24,9 @@ struct PreparedApp {
   let libraryModel: RecipeLibraryModel
   let cookingSessionRepository: SwiftDataCookingSessionRepository
   let cookingSessions: CookingSessions
+  let cookingTimers: CookingTimers
+  let plannedCooks: PlannedCooks
+  let smartFolders: SmartFolderCatalog
   let recipeRepository: SwiftDataRecipeRepository
   let ownerID: KitchenOwner.ID
   let locale: Locale
@@ -32,6 +35,9 @@ struct PreparedApp {
   let personalCloudStatusMonitor: PersonalCloudStatusMonitor?
   let cloudSyncSettings: CloudSyncSettings?
   let recordsMaintenance: AppRecordsMaintenance
+  let recipeIntegrations: RecipeIntegrationActions
+  let recipeSpotlight: RecipeSpotlight?
+  let safariImportPreferences: any SafariImportDestinationStoring
 
   init(
     plan: AppLaunchPlan,
@@ -50,22 +56,20 @@ struct PreparedApp {
       locale: locale,
       initialKitchenWasCreatedOverride: initialKitchenWasCreatedOverride
     )
-    let sessionModel = CookingSessionPresentationModel(
-      sessions: core.cookingSessions,
-      store: sessionPresentationStore,
-      navigation: core.libraryModel.navigation
+    let (sessionModel, timers) = prepareCookingPresentation(
+      core: core, store: sessionPresentationStore, inMemory: plan.store.isInMemory
     )
-    core.organizationHistory.installSessions(sessionModel, repository: core.cookingSessionRepository)
-    let sessionRepository = core.cookingSessionRepository
-    core.libraryModel.installResetPresentationHandler {
-      sessionRepository.refreshFromPersistentStore()
-      sessionModel.resetAfterKitchenReset()
-    }
     organizationHistory = core.organizationHistory
     modelContainer = core.modelContainer
     libraryModel = core.libraryModel
+    safariImportPreferences = preferences
+    recipeIntegrations = RecipeIntegrationActions(
+      model: core.libraryModel, safariPreferences: preferences, locale: locale)
     cookingSessionRepository = core.cookingSessionRepository
     cookingSessions = core.cookingSessions
+    cookingTimers = timers
+    plannedCooks = core.plannedCooks
+    smartFolders = core.smartFolders
     recipeRepository = core.recipeRepository
     self.ownerID = core.ownerID
     self.locale = core.locale
@@ -89,6 +93,7 @@ struct PreparedApp {
     )
     self.personalCloudStatusMonitor = personalCloudStatusMonitor
     personalCloudStatusMonitor?.start()
+    recipeSpotlight = RecipeSpotlight.attach(to: core.libraryModel, inMemory: plan.store.isInMemory)
   }
 
   /// Reconciles Kitchen ownership before refreshing both feature projections.
@@ -105,6 +110,7 @@ struct PreparedApp {
       sessionRepository: cookingSessionRepository,
       sessionModel: sessionModel
     )
+    smartFolders.refresh()
     organizationHistory.requestReconciliation()
   }
 
@@ -115,6 +121,42 @@ struct PreparedApp {
       fatalError("Could not prepare the Kitchen Memory preview: \(error)")
     }
   }
+}
+
+@MainActor
+private func prepareCookingPresentation(
+  core: PreparedCore, store: any CookingSessionPresentationStoring, inMemory: Bool
+) -> (CookingSessionPresentationModel, CookingTimers) {
+  let model = CookingSessionPresentationModel(
+    sessions: core.cookingSessions, store: store, navigation: core.libraryModel.navigation,
+    photoStore: makeSessionPhotoStagingStore(kitchenID: core.kitchenID, inMemory: inMemory)
+  )
+  let repository = core.cookingSessionRepository
+  core.organizationHistory.installSessions(model, repository: repository)
+  let timers = CookingTimers.applicationStore(inMemory: inMemory)
+  let smartFolders = core.smartFolders
+  core.libraryModel.installResetPresentationHandler {
+    repository.refreshFromPersistentStore()
+    model.resetAfterKitchenReset()
+    timers.clear()
+    smartFolders.refresh()
+  }
+  return (model, timers)
+}
+
+@MainActor
+private func makeSessionPhotoStagingStore(kitchenID: Kitchen.ID, inMemory: Bool) -> SessionPhotoStagingStore? {
+  let root: URL?
+  if inMemory {
+    root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+  } else {
+    root = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+      appropriateFor: nil, create: true)
+  }
+  guard let root else { return nil }
+  let folder = root.appendingPathComponent("CookingSessionPhotoStaging", isDirectory: true)
+    .appendingPathComponent(kitchenID.rawValue.uuidString, isDirectory: true)
+  return SessionPhotoStagingStore(directory: folder)
 }
 
 @MainActor

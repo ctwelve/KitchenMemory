@@ -9,9 +9,8 @@ import XCTest
 
 @MainActor
 final class SamplePackLocalizationContractTests: XCTestCase {
-  private let locales = ["en-US", "en-GB", "es-MX", "fr-CA", "de-DE", "it-IT"]
-
   func testEveryAuthoredVariantPreservesStructureProvenanceAndDistinctStableIdentity() throws {
+    let locales = try LocalizationPolicyFixture.load().locales
     let manifest = try SampleRecipeCatalog.loadManifest()
     var identities: Set<UUID> = []
     XCTAssertEqual(Set(manifest.recipes.map(\.familyID)).count, manifest.recipes.count)
@@ -54,7 +53,7 @@ final class SamplePackLocalizationContractTests: XCTestCase {
   }
 
   func testInstallUsesExplicitLocaleNamesAndDoesNotRenameUserOwnedOrganizationOnRefresh() throws {
-    for language in locales {
+    for language in try LocalizationPolicyFixture.load().locales {
       let locale = Locale(identifier: language)
       let container = try KitchenMemorySchema.makeContainer(inMemory: true)
       let repository = SwiftDataRecipeRepository(modelContainer: container)
@@ -90,5 +89,30 @@ final class SamplePackLocalizationContractTests: XCTestCase {
       XCTAssertEqual(try reopened.samplePackStatus()?.folderID, status.folderID)
       XCTAssertEqual(try reopened.samplePackStatus()?.tagID, status.tagID)
     }
+  }
+
+  func testPreferenceChangeDoesNotReplaceInstalledEditionsOrTheirAuthoredRevisions() throws {
+    let container = try KitchenMemorySchema.makeContainer(inMemory: true)
+    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let kitchen = Kitchen(name: "Synthetic Kitchen")
+    try repository.save(kitchen)
+    let pack = SwiftDataSamplePackRepository(modelContainer: container)
+    func library(_ preferences: [String]) -> RecipeLibrary {
+      RecipeLibrary(kitchenID: kitchen.id, repository: repository,
+        samples: BundledSampleRecipeProvider(preferredLanguages: preferences), importer: RecipeImportService(),
+        samplePackRepository: pack, sampleFolderName: "Examples", sampleTagName: "examples")
+    }
+
+    let spanish = library(["es-AR", "en-US"])
+    try spanish.installSamples()
+    let installed = try spanish.load().recipes
+    XCTAssertEqual(installed.count, 3)
+    XCTAssertTrue(installed.allSatisfy { $0.revision.contentLanguage?.rawValue == "es-MX" })
+    let byID = Dictionary(uniqueKeysWithValues: installed.map { ($0.recipe.id, $0.revision) })
+
+    let french = library(["fr-CA"])
+    _ = try french.samplePackStatus()
+    let after = try french.load().recipes
+    XCTAssertEqual(Dictionary(uniqueKeysWithValues: after.map { ($0.recipe.id, $0.revision) }), byID)
   }
 }

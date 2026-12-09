@@ -33,6 +33,7 @@ struct CookingSessionEntryComposer: View {
   let session: CookingSessionProjection
   let close: () -> Void
   @Environment(\.locale) private var locale
+  @Environment(\.organizationHistory) private var history
   @State private var showsDiscardConfirmation = false
 
   var body: some View {
@@ -63,7 +64,13 @@ struct CookingSessionEntryComposer: View {
               .accessibilityIdentifier("retry-session-entry")
           } else {
             Button(.sessionEntryActionSubmit) {
-              if model.submitCurrentEntryDraft(), model.currentEntryDraft?.isMeaningful != true {
+              let origin = model.entryComposerOrigin
+              if let history {
+                model.submitCurrentEntryDraft(history: history) { accepted in
+                  if accepted, model.currentSessionID == session.id, model.entryComposerOrigin == origin,
+                     model.currentEntryDraft?.isMeaningful != true { close() }
+                }
+              } else if model.submitCurrentEntryDraft(), model.currentEntryDraft?.isMeaningful != true {
                 close()
               }
             }

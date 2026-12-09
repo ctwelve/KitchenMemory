@@ -4,6 +4,7 @@
 
 import Foundation
 import Observation
+import UndoKit
 
 /// Owns one Kitchen's device-local draft collection and durable lifetime.
 @MainActor
@@ -19,13 +20,17 @@ public final class RecipeDrafts {
   }
 
   /// Retained device-local drafts, including import candidates and frozen Save intentions.
-  public private(set) var drafts: [RecipeEditingDraft] = []
+  public internal(set) var drafts: [RecipeEditingDraft] = []
   /// Whether local draft evidence was successfully loaded; false blocks replacement writes.
   public private(set) var storageIsAvailable = true
   /// Whether a local read, write, or publication attempt needs presentation or retry.
   public private(set) var storageFailed = false
-  private let library: RecipeLibrary
+  let library: RecipeLibrary
   private let store: any RecipeEditingStoring
+  private var publishing: Set<UUID> = []
+  var importDeliveries: [UUID: RecipeImportDelivery] = [:]
+  /// Changes when local authoring is purged, invalidating a fetch begun before reset.
+  public private(set) var deliveryEpoch = UUID()
 
   /// Restores local drafts immediately and connects their change notifications to persistence.
   /// Retain this main-actor owner for the Kitchen lifetime; failed restoration preserves stored evidence.
@@ -43,7 +48,11 @@ public final class RecipeDrafts {
     if let original, let retained = drafts.first(where: { $0.original?.id == original.id }) { return retained }
     let draft = RecipeEditingDraft(original: original)
     if let original {
-      do { draft.observedSelectionIDs = try library.editingSelectionHeads(for: original.id) } catch {
+      do {
+        let heads = try library.editingSelectionHeads(for: original.id)
+        draft.observedSelectionIDs = Array(Set(heads)).sorted { $0.rawValue.uuidString < $1.rawValue.uuidString }
+        draft.originalAuthorityWitness = try library.editingAuthorityWitness(for: original.id)
+      } catch {
         storageFailed = true
         return nil
       }
@@ -89,7 +98,13 @@ public final class RecipeDrafts {
 
   private func restore() {
     do {
-      drafts = try store.load().map(RecipeEditingDraft.init(record:))
+      if let deliveredImportStore = store as? any DeliveredRecipeImportStoring {
+        let retained = try deliveredImportStore.loadAuthoring()
+        drafts = retained.drafts.map(RecipeEditingDraft.init(record:))
+        importDeliveries = Dictionary(uniqueKeysWithValues: retained.deliveries.map { ($0.id, $0) })
+      } else {
+        drafts = try store.load().map(RecipeEditingDraft.init(record:))
+      }
       drafts.forEach(observe)
       storageIsAvailable = true
       storageFailed = false
@@ -113,8 +128,10 @@ public final class RecipeDrafts {
   /// Only explicit reset may replace unreadable local evidence with emptiness.
   public func purge() -> Bool {
     do {
-      try store.save([])
+      try write([], deliveries: [])
       drafts = []
+      importDeliveries = [:]
+      deliveryEpoch = UUID()
       storageIsAvailable = true
       storageFailed = false
       return true
@@ -173,6 +190,13 @@ public final class RecipeDrafts {
   /// Returns false for a missing draft or failed write; failed writes restore membership.
   @discardableResult
   public func discard(_ id: UUID) -> Bool {
+    guard !publishing.contains(id), drafts.first(where: { $0.id == id })?.pendingHistoryScope == nil else {
+      return false
+    }
+    return remove(id)
+  }
+
+  func remove(_ id: UUID) -> Bool {
     guard drafts.contains(where: { $0.id == id }) else { return false }
     let retained = drafts
     drafts.removeAll { $0.id == id }
@@ -180,55 +204,196 @@ public final class RecipeDrafts {
     return true
   }
 
-  /// Freezes and locally persists the exact Save before publishing Recipe authority.
-  /// A publication may succeed while cleanup fails. Callers can reveal the
-  /// saved Recipe while retaining the draft and exact retry intention.
-  /// Returns nil for a missing/review-only draft or failed preparation, local
-  /// persistence, or acceptance; failures set ``storageFailed`` for presentation.
-  public func save(_ id: UUID) -> Publication? {
-    guard let draft = drafts.first(where: { $0.id == id }), !draft.isImportCandidate else { return nil }
-    do {
-      if draft.pendingSave == nil {
-        if let comparison = draft.reconciliation {
-          draft.phase = .saving(try library.prepareReconciliationSave(comparison, session: draft.session))
-        } else {
-          let command = try library.prepareSave(
-            from: draft.session.validatedDraft(), original: draft.original,
-            observedSelectionIDs: draft.observedSelectionIDs
-          )
-          if draft.original == nil {
-            draft.pendingOrganization = try library.prepareOrganization(draft.organization, for: command)
-          }
-          draft.phase = .saving(command)
-        }
-      }
-      // Persist final identities before crossing shared authority acceptance. If acceptance
-      // succeeds but local cleanup fails, relaunch must retry this command, not publish a new Revision.
-      guard persist(), let command = draft.pendingSave else { return nil }
-      try library.save(command, organization: draft.pendingOrganization)
-      return Publication(recipeID: command.recipe.id, removedDraft: discard(id))
-    } catch {
-      storageFailed = true
-      return nil
-    }
-  }
-
-  private func observe(_ draft: RecipeEditingDraft) {
+  func markPublicationFailure() { storageFailed = true }
+  func observe(_ draft: RecipeEditingDraft) {
     draft.changed = { [weak self] in _ = self?.persist() }
   }
-
   /// Writes the complete local collection and updates the storage failure flag.
   /// Returns false without writing when restoration has not established readable storage.
   @discardableResult
   public func persist() -> Bool {
     guard storageIsAvailable else { return false }
     do {
-      try store.save(drafts.map(\.record))
+      try write(drafts.map(\.record), deliveries: Array(importDeliveries.values))
       storageFailed = false
       return true
     } catch {
       storageFailed = true
       return false
     }
+  }
+  private func write(_ records: [RecipeEditingRecord], deliveries: [RecipeImportDelivery]) throws {
+    if let deliveredImportStore = store as? any DeliveredRecipeImportStoring {
+      try deliveredImportStore.saveAuthoring(records, deliveries: deliveries)
+    } else {
+      try store.save(records)
+    }
+  }
+}
+
+extension RecipeDrafts {
+  /// Resolves an opaque local review reference without re-admitting its source.
+  public func importDeliveryReference(_ id: UUID) -> RecipeImportDelivery? {
+    storageIsAvailable ? importDeliveries[id] : nil
+  }
+
+  /// Reads a retained external request before fetching or staging its source again.
+  public func deliveredImport(id: UUID, fingerprint: String) throws -> RecipeImportDelivery? {
+    guard storageIsAvailable, store is any DeliveredRecipeImportStoring else {
+      throw RecipeImportDelivery.Failure.storageUnavailable
+    }
+    let existing = importDeliveries[id]
+    guard existing == nil || existing?.fingerprint == fingerprint else {
+      throw RecipeImportDelivery.Failure.conflictingRequest
+    }
+    return existing
+  }
+
+  /// Retains source candidates and the external request together in one atomic local write.
+  /// Reusing an admitted request does not recreate candidates already saved or discarded.
+  public func retainDeliveredImport(
+    id: UUID, fingerprint: String, options: [RecipeImportOption]
+  ) throws -> RecipeImportDelivery {
+    if let existing = try deliveredImport(id: id, fingerprint: fingerprint) { return existing }
+    guard !options.isEmpty else { throw RecipeImportServiceError.noRecipeCandidates }
+    var seen: Set<RecipeImportOption.Identifier> = []
+    let candidates = options.filter { seen.insert($0.id).inserted }.map {
+      RecipeEditingDraft(draft: $0.draft, concerns: $0.concerns, phase: .importCandidate)
+    }
+    let receipt = RecipeImportDelivery(id: id, fingerprint: fingerprint, draftIDs: candidates.map(\.id))
+    candidates.forEach(observe)
+    drafts.append(contentsOf: candidates)
+    importDeliveries[id] = receipt
+    guard persist() else {
+      drafts.removeLast(candidates.count)
+      importDeliveries.removeValue(forKey: id)
+      throw RecipeImportDelivery.Failure.storageUnavailable
+    }
+    return receipt
+  }
+}
+
+extension RecipeDrafts {
+  /// Returns the exact frozen command retained by this local draft owner.
+  public func historySaveCommand(recipeID: Recipe.ID, commandID: RecipeSaveCommand.ID) -> RecipeSaveCommand? {
+    guard storageIsAvailable else { return nil }
+    return drafts.compactMap(\.pendingSave).first { $0.recipe.id == recipeID && $0.id == commandID }
+  }
+
+  /// Any retained draft or unreadable local draft document withholds selection compensation.
+  public func permitsHistorySaveCompensation(for recipeID: Recipe.ID) -> Bool {
+    guard storageIsAvailable, !drafts.contains(where: { $0.original?.id == recipeID }),
+          let stored = try? store.load() else { return false }
+    return !stored.contains { $0.original?.id == recipeID }
+  }
+
+  /// Saves without scene history, including first Save and reconciliation.
+  public func save(_ id: UUID) -> Publication? {
+    guard let draft = publicationDraft(id) else { return nil }
+    do {
+      guard draft.pendingHistoryScope == nil else { throw RecipeOrganizationHistoryError.ineligible }
+      if let unchanged = try freezePublication(draft, historyScope: nil) {
+        return Publication(recipeID: unchanged, removedDraft: remove(id))
+      }
+      guard persist(), let command = draft.pendingSave else { return nil }
+      try library.save(command, organization: draft.pendingOrganization)
+      return Publication(recipeID: command.recipe.id, removedDraft: remove(id))
+    } catch {
+      storageFailed = true
+      return nil
+    }
+  }
+
+  /// Publishes an existing visible Recipe and its history receipt together. Draft
+  /// removal is separate and retry uses the receipt before resubmitting authority.
+  public func save(_ id: UUID, history: RecipeOrganizationHistory) async -> Publication? {
+    guard let draft = publicationDraft(id), publishing.insert(id).inserted else { return nil }
+    defer { publishing.remove(id) }
+    do {
+      guard let scope = history.scope else { throw RecipeOrganizationHistoryError.notOpen }
+      if let unchanged = try freezePublication(draft, historyScope: scope) {
+        return Publication(recipeID: unchanged, removedDraft: remove(id))
+      }
+      guard persist(), let command = draft.pendingSave else { return nil }
+      if let pendingScope = draft.pendingHistoryScope {
+        guard scope == pendingScope else { throw RecipeOrganizationHistoryError.invalidScope }
+        do {
+          try await publishTracked(command, using: history)
+        } catch RecipeOrganizationHistoryError.ineligible {
+          try releaseRejectedPublication(draft, command: command, history: history)
+          throw RecipeOrganizationHistoryError.ineligible
+        }
+      } else {
+        try library.save(command, organization: draft.pendingOrganization)
+        if draft.original != nil { _ = await history.reconcile() }
+      }
+      return Publication(recipeID: command.recipe.id, removedDraft: remove(id))
+    } catch {
+      storageFailed = true
+      return nil
+    }
+  }
+  private func publishTracked(_ command: RecipeSaveCommand, using history: RecipeOrganizationHistory) async throws {
+    if history.pendingRecipeSaveCommandID == command.id { _ = try await history.retryPending() }
+    if try history.saveWasAccepted(command) {
+      _ = await history.reconcile()
+    } else {
+      guard case .accepted = try await history.save(command) else { throw RecipeOrganizationHistoryError.ineligible }
+    }
+    guard history.pendingRecipeSaveCommandID != command.id, history.session?.snapshot.hasPending == false,
+          try history.saveWasAccepted(command) else { throw RecipeOrganizationHistoryError.ineligible }
+  }
+  private func releaseRejectedPublication(_ draft: RecipeEditingDraft, command: RecipeSaveCommand,
+                                          history: RecipeOrganizationHistory) throws {
+    guard let retainedScope = draft.pendingHistoryScope, history.scope == retainedScope,
+          let original = draft.original, try history.saveIsConclusivelyUnaccepted(command),
+          try library.editingBase(original, heads: draft.observedSelectionIDs,
+            witness: draft.originalAuthorityWitness) != .current else { return }
+    // No acceptance occurred. Keep the person's contents and observed base;
+    // another deliberate Save or Discard is needed. Never auto-publish a branch.
+    draft.ingredientTextEditing?.end()
+    draft.phase = .editing
+    draft.pendingHistoryScope = nil
+    if !persist() {
+      draft.phase = .saving(command)
+      draft.pendingHistoryScope = retainedScope
+    }
+  }
+  func publicationDraft(_ id: UUID) -> RecipeEditingDraft? {
+    guard storageIsAvailable, !publishing.contains(id) else { return nil }
+    return drafts.first { $0.id == id && !$0.isImportCandidate }
+  }
+
+  /// Returns the existing identity only for a validated unchanged draft. Otherwise
+  /// retains precisely one Save envelope and its optional initiating history owner.
+  private func freezePublication(_ draft: RecipeEditingDraft, historyScope: RecipeOrganizationHistoryScope?)
+    throws -> Recipe.ID? {
+    guard draft.pendingSave == nil else { return nil }
+    if let comparison = draft.reconciliation {
+      draft.phase = .saving(try library.prepareReconciliationSave(comparison, session: draft.session))
+      return nil
+    }
+    let command: RecipeSaveCommand
+    if let original = draft.original {
+      let base = try library.editingBase(original, heads: draft.observedSelectionIDs,
+        witness: draft.originalAuthorityWitness)
+      let authored = RecipeDraft(revision: original.revision)
+      let changed = try RecipeReconciliation.applyingEditorChanges(
+        from: draft.session, to: authored, trimChangedText: true)
+      if changed == nil {
+        if base == .current { return original.id }
+        if base == .changed { throw RecipeOrganizationHistoryError.ineligible }
+      }
+      command = try library.prepareEditingSave(from: changed ?? authored, original: original,
+        observedSelectionIDs: draft.observedSelectionIDs)
+      // Preserve a deliberately authored concurrent branch without undo
+      // admission. Never rebase a stale draft onto a newly observed Selection.
+      draft.pendingHistoryScope = base == .current ? historyScope : nil
+    } else {
+      command = try prepareFirstPublication(draft)
+      draft.pendingOrganization = try library.prepareOrganization(draft.organization, for: command)
+    }
+    draft.phase = .saving(command)
+    return nil
   }
 }

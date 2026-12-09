@@ -153,6 +153,9 @@ struct FinishedCookingSessionView: View {
             header
             CookingSessionLineageView(model: model, session: session)
             FinishedSessionEntriesView(session: session)
+            if !session.photos.isEmpty || model.delivery.photoBatches.contains(where: { $0.sessionID == session.id }) {
+              CookingSessionPhotosView(model: model, session: session)
+            }
             CookingSessionProgressView(model: model, session: session, layoutMode: layoutMode)
           }
           .frame(maxWidth: layoutMode == .wide ? 1_220 : 900, alignment: .leading)
@@ -194,6 +197,7 @@ struct FinishedCookingSessionView: View {
       }
       .accessibilityIdentifier("back-to-session-history")
       Spacer()
+      FinishedSessionObservationEdit(sessionID: session.id)
       Button(.sessionActionContinue) {
         model.continueSession(session.id)
       }

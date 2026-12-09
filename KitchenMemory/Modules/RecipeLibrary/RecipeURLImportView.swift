@@ -20,9 +20,21 @@ struct RecipeURLImportView: View {
 
   @Environment(\.dismiss) private var dismiss
   @Environment(\.locale) private var locale
-  @State private var session = RecipeImportSession()
+  @State private var session: RecipeImportSession
   @State private var importTask: Task<Void, Never>?
   @State private var showsDocumentPicker = false
+
+  init(
+    proposedURL: URL? = nil,
+    load: @escaping (URL) async throws -> [RecipeImportOption],
+    loadDocument: @escaping (URL) throws -> [RecipeImportOption],
+    select: @escaping (RecipeImportOption) -> Void
+  ) {
+    self.load = load
+    self.loadDocument = loadDocument
+    self.select = select
+    _session = State(initialValue: proposedURL.map(RecipeImportSession.init(proposedURL:)) ?? RecipeImportSession())
+  }
 
   var body: some View {
     NavigationStack {

@@ -22,9 +22,22 @@ public extension RecipeEditingDraft {
 /// contents and carries subsequent precision edits across those contents. History is never encoded.
 @MainActor
 public final class RecipeIngredientTextEditing {
+  private struct Extent {
+    let before: Int
+    let after: Int
+  }
+
   private let draft: RecipeEditingDraft
   private var snapshots: [RecipeIngredientTextDraft]
+  private var edits: [Extent?] = [nil]
   private var snapshotIndex = 0
+  /// After a structural change, a native inverse must match a rebased semantic
+  /// snapshot instead of interpreting unknown text as a new edit.
+  public private(set) var requiresKnownNativeUndoTarget = false
+
+  /// An incompatible structured change invalidates only this control's old
+  /// native registrations, including when the visible string did not change.
+  public private(set) var nativeUndoRevision = 0
 
   /// Current semantic text document for this editor, including pending lines and proposals.
   public var document: RecipeIngredientTextDraft {
@@ -42,6 +55,7 @@ public final class RecipeIngredientTextEditing {
   public func end() {
     draft.retireIngredientTextEditing(self)
     snapshots = [document]
+    edits = [nil]
     snapshotIndex = 0
   }
 
@@ -69,10 +83,12 @@ public final class RecipeIngredientTextEditing {
       snapshotIndex = restoredIndex
       value = snapshots[restoredIndex]
     } else {
+      if (undoing || redoing) && requiresKnownNativeUndoTarget { return false }
       value.replaceCharacters(in: range, with: replacement)
       let cursor = range.location + (replacement as NSString).length
       value.finishEditing(locale: locale, excludingLineAtUTF16Offset: replacement.contains("\n") ? nil : cursor)
       snapshots = Array(snapshots.prefix(snapshotIndex + 1)) + [value]
+      edits = Array(edits.prefix(snapshotIndex + 1)) + [Extent(before: NSMaxRange(range), after: cursor)]
       snapshotIndex += 1
     }
     return draft.updateIngredientText(value, from: self)
@@ -96,15 +112,44 @@ public final class RecipeIngredientTextEditing {
     return draft.updateIngredientText(value, from: self)
   }
 
-  func synchronize() {
+  func synchronize(retainingControl: Bool = false) {
     guard let current = draft.session.ingredientText else { end(); return }
     let previous = snapshots[snapshotIndex]
     guard current != previous else { return }
     if current.text != previous.text || current.lines.map(\.id) != previous.lines.map(\.id) {
-      end()
+      if retainingControl {
+        requiresKnownNativeUndoTarget = true
+        if let rebased = retainingUnshiftedNativeRanges(from: previous, to: current) {
+          snapshots = rebased
+        } else {
+          snapshots = [current]
+          edits = [nil]
+          snapshotIndex = 0
+          nativeUndoRevision &+= 1
+        }
+      } else {
+        end()
+      }
     } else {
       snapshots = snapshots.map { $0.preservingAdjustments(from: previous, to: current) }
       snapshots[snapshotIndex] = current
     }
+  }
+
+  private func retainingUnshiftedNativeRanges(
+    from previous: RecipeIngredientTextDraft, to current: RecipeIngredientTextDraft
+  ) -> [RecipeIngredientTextDraft]? {
+    let stable = zip(previous.lines, current.lines).prefix { $0 == $1 }.count
+    let oldSuffix = previous.lines.dropFirst(stable), newSuffix = current.lines.dropFirst(stable)
+    var rebased: [RecipeIngredientTextDraft] = []
+    var priorLength = 0
+    for (snapshot, extent) in zip(snapshots, edits) {
+      guard let result = snapshot.rebasingHistorySuffix(oldSuffix, to: newSuffix, previous: previous, current: current)
+      else { return nil }
+      if let extent, extent.before > priorLength || extent.after > result.prefixLength { return nil }
+      rebased.append(result.document)
+      priorLength = result.prefixLength
+    }
+    return rebased
   }
 }

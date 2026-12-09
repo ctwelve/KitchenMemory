@@ -6,8 +6,9 @@ import Foundation
 
 /// Deterministic adapter for Logic tests and persistence-independent workflows.
 @MainActor
-public final class InMemoryCookingSessionRepository: CookingSessionRepository {
+public final class InMemoryCookingSessionRepository: SessionPhotoPayloadRepository {
   private var evidenceBySession: [CookingSession.ID: SessionEvidence] = [:]
+  private var photoPayloads: [SessionPhotoPayloadEvidence] = []
 
   /// Creates an empty main-actor evidence store with process-local lifetime and no durable persistence.
   public init() {}
@@ -18,6 +19,7 @@ public final class InMemoryCookingSessionRepository: CookingSessionRepository {
   public func append(_ transaction: CookingSessionTransaction) throws {
     let records = try transaction.records()
     try records.validateForPersistence()
+    photoPayloads += records.photos
     for root in records.roots {
       update(root.id) { $0.roots.append(root) }
     }
@@ -45,6 +47,12 @@ public final class InMemoryCookingSessionRepository: CookingSessionRepository {
   /// Partial or conflicting evidence is retained for retry preparation and explicit classification.
   public func evidence(id: CookingSession.ID) throws -> SessionEvidence? {
     evidenceBySession[id]
+  }
+
+  public func photoBytes(kitchenID: Kitchen.ID, sessionID: CookingSession.ID, photo: SessionPhoto) throws -> Data? {
+    photoPayloads.first {
+      $0.kitchenID == kitchenID && $0.sessionID == sessionID && $0.photoID == photo.id && $0.digest == photo.digest
+    }?.jpeg
   }
 
   /// Reads every known Session classification routed to this Kitchen.

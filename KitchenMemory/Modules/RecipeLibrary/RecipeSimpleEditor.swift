@@ -10,6 +10,7 @@ import SwiftUI
 struct RecipeSimpleEditor: View {
   @Bindable var editor: RecipeEditingModel
   @Environment(\.locale) private var locale
+  @Environment(\.organizationHistory) private var history
   // SwiftUI retains this command bridge for the simple editor's view identity.
   // The representable installs weak native-control callbacks as controls appear;
   // the button can then insert through the current native text/undo system.
@@ -36,10 +37,7 @@ struct RecipeSimpleEditor: View {
       DisclosureGroup(.recipeEditorPrecision) {
         ForEach(editor.session.ingredientSections) { section in
           ForEach(section.ingredients) { ingredient in
-            IngredientEditor(ingredient: editor.ingredientBinding(ingredient),
-                             moveUp: { editor.draft.moveIngredient(ingredient.id, by: -1) },
-                             moveDown: { editor.draft.moveIngredient(ingredient.id, by: 1) },
-                             delete: { editor.draft.removeIngredient(ingredient.id) })
+            IngredientEditor(editor: editor, ingredient: editor.ingredientBinding(ingredient))
           }
         }
       }
@@ -52,42 +50,37 @@ struct RecipeSimpleEditor: View {
       .frame(maxWidth: .infinity, alignment: .leading)
     } header: { Text(.recipeEditorIngredientsSection).accessibilityHeading(.h2) }
     Section {
-      ForEach(editor.session.instructionSections.indices, id: \.self) { section in
+      ForEach(Array(editor.session.instructionSections.enumerated()), id: \.element.id) { index, section in
         instructionSection(section)
-          .id(editor.session.instructionSections[section].id)
-          .modifier(EditorGroupSurface(index: section))
+          .modifier(EditorGroupSurface(index: index))
       }
       Button(.recipeEditorInstructionsActionAddStep, systemImage: "plus") {
-        if editor.session.instructionSections.isEmpty {
-          editor.session.instructionSections = [InstructionSection(title: nil, steps: [])]
-        }
-        let last = editor.session.instructionSections.count - 1
-        editor.session.instructionSections[last].steps.append(InstructionStep(text: ""))
+        editor.perform(.addInstructionStep(nil), history: history)
       }
     } header: { Text(.recipeEditorInstructionsSection).accessibilityHeading(.h2) }
     .onAppear { prepareText() }
   }
 
-  private func instructionSection(_ section: Int) -> some View {
-    let title = editor.session.instructionSections[section].title
+  private func instructionSection(_ section: InstructionSection) -> some View {
+    let title = section.title
       ?? LocalizedStringResource.recipeEditorInstructionSectionFallbackTitle.localized(for: locale)
     return VStack(alignment: .leading, spacing: 12) {
       Text(title)
         .font(.title3.weight(.semibold))
         .accessibilityHeading(.h3)
-      ForEach(editor.session.instructionSections[section].steps.indices, id: \.self) { step in
+      ForEach(Array(section.steps.enumerated()), id: \.element.id) { index, step in
         VStack(alignment: .leading, spacing: 8) {
-          if let name = editor.session.instructionSections[section].steps[step].name {
+          if let name = step.name {
             Text(name)
               .font(.headline)
               .accessibilityHeading(.h4)
           }
           EditorTextField(.recipeEditorInstructionTextField,
-                          text: $editor.session.instructionSections[section].steps[step].text, multiline: true)
+                          text: editor.instructionStepBinding(step, in: section.id).text, multiline: true)
+          InstructionTemperatureEditor(step: step) { editor.perform($0, history: history) }
         }
         .accessibilityElement(children: .contain)
-        .id(editor.session.instructionSections[section].steps[step].id)
-        .modifier(EditorGroupSurface(index: step, level: .item))
+        .modifier(EditorGroupSurface(index: index, level: .item))
       }
     }
     .accessibilityElement(children: .contain)
@@ -105,6 +98,7 @@ struct RecipeSimpleEditor: View {
 /// Keeps interpretation choices after the native text field without replacing or refocusing it.
 struct IngredientInterpretationReview: View {
   @Bindable var editor: RecipeEditingModel
+  @Environment(\.organizationHistory) private var history
   @Environment(\.locale) private var locale
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.colorSchemeContrast) private var contrast
@@ -174,6 +168,6 @@ struct IngredientInterpretationReview: View {
   }
 
   private func resolve(_ id: RecipeIngredient.ID, accept: Bool) {
-    editor.draft.resolveIngredientInterpretation(id, accepting: accept)
+    editor.perform(.resolveInterpretation(id, accepting: accept), history: history)
   }
 }

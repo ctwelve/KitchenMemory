@@ -20,26 +20,52 @@ public struct RecipeOrganizationHistoryChange: Codable, Equatable, Sendable {
   let sessionScale: SessionScaleHistoryChange?
   let sessionOutcome: SessionOutcomeHistoryChange?
 
+  let sessionDisposition: SessionDispositionHistoryChange?
+  let sessionEntry: SessionEntryHistoryChange?
+  let sessionPhoto: SessionPhotoHistoryChange?
+  let recipeAuthority: RecipeAuthorityHistoryChange?
+  let componentMerge: RecipeComponentMergeChange?
+
   init(anchorID: UUID, recipeID: Recipe.ID, before: Folder.ID?, after: Folder.ID?, baseline: Data,
        folderBaseline: Data, members: [RecipeOrganizationHistoryMember]? = nil,
        tagChange: RecipeOrganizationTagHistoryChange? = nil,
        sessionProgress: SessionProgressHistoryChange? = nil,
        sessionScale: SessionScaleHistoryChange? = nil,
-       sessionOutcome: SessionOutcomeHistoryChange? = nil) {
+       sessionOutcome: SessionOutcomeHistoryChange? = nil,
+       sessionDisposition: SessionDispositionHistoryChange? = nil,
+       sessionEntry: SessionEntryHistoryChange? = nil,
+       sessionPhoto: SessionPhotoHistoryChange? = nil,
+       recipeAuthority: RecipeAuthorityHistoryChange? = nil, componentMerge: RecipeComponentMergeChange? = nil) {
     self.anchorID = anchorID; self.recipeID = recipeID; self.before = before; self.after = after
     self.baseline = baseline; self.folderBaseline = folderBaseline; self.members = members; self.tagChange = tagChange
     self.sessionProgress = sessionProgress; self.sessionScale = sessionScale; self.sessionOutcome = sessionOutcome
+    self.sessionDisposition = sessionDisposition
+    self.sessionEntry = sessionEntry
+    self.sessionPhoto = sessionPhoto
+    self.recipeAuthority = recipeAuthority
+    self.componentMerge = componentMerge
   }
 
   var changedMembers: [RecipeOrganizationHistoryMember] {
-    if sessionID != nil { return [] }
+    if sessionID != nil || recipeAuthority != nil || componentMerge != nil { return [] }
     return members ?? [
       RecipeOrganizationHistoryMember(anchorID: anchorID, recipeID: recipeID,
         before: before, after: after, baseline: baseline, folderBaseline: folderBaseline),
     ]
   }
 
+  var redo: Self {
+    if let recipeAuthority { return Self(recipeAuthority: recipeAuthority.replay) }
+    if let componentMerge { return Self(componentMerge: componentMerge.replay) }
+    return replay
+  }
+
   var inverse: Self {
+    if let sessionDisposition { return Self(sessionDisposition: sessionDisposition.inverse) }
+    if let sessionEntry { return Self(sessionEntry: sessionEntry.inverse) }
+    if let sessionPhoto { return Self(sessionPhoto: sessionPhoto.inverse) }
+    if let recipeAuthority { return Self(recipeAuthority: recipeAuthority.inverse) }
+    if let componentMerge { return Self(componentMerge: componentMerge.inverse) }
     if let sessionProgress { return Self(sessionProgress: sessionProgress.inverse) }
     if let sessionScale { return Self(sessionScale: sessionScale.inverse) }
     if let sessionOutcome { return Self(sessionOutcome: sessionOutcome.inverse) }
@@ -51,6 +77,7 @@ public struct RecipeOrganizationHistoryChange: Codable, Equatable, Sendable {
   }
 
   private enum CodingKeys: String, CodingKey {
+    case sessionDisposition, sessionEntry, sessionPhoto, recipeAuthority, componentMerge
     case version, members, tagChange, sessionProgress, sessionScale, sessionOutcome
     case anchorID, recipeID, before, after, baseline, folderBaseline
   }
@@ -58,11 +85,11 @@ public struct RecipeOrganizationHistoryChange: Codable, Equatable, Sendable {
   public init(from decoder: Decoder) throws {
     let values = try decoder.container(keyedBy: CodingKeys.self)
     let version = try values.decodeIfPresent(Int.self, forKey: .version)
-    if let version, version != 2 && version != 3 && version != 4 && version != 5 && version != 6 {
+    if let version, !(2...11).contains(version) {
       throw DecodingError.dataCorruptedError(forKey: .version, in: values,
         debugDescription: "Unsupported history change version")
     }
-    if let session = try Self.decodeSessionChange(version: version, values: values) {
+    if let session = try Self.decodeTypedChange(version: version, values: values) {
       self = session
       return
     }
@@ -78,6 +105,11 @@ public struct RecipeOrganizationHistoryChange: Codable, Equatable, Sendable {
       self = Self(tagChange: tag)
       return
     }
+    sessionDisposition = nil
+    sessionEntry = nil
+    sessionPhoto = nil
+    recipeAuthority = nil
+    componentMerge = nil
     sessionOutcome = nil
     sessionScale = nil
     sessionProgress = nil
@@ -103,7 +135,7 @@ public struct RecipeOrganizationHistoryChange: Codable, Equatable, Sendable {
     }
   }
 
-  private static func decodeSessionChange(version: Int?, values: KeyedDecodingContainer<CodingKeys>) throws -> Self? {
+  private static func decodeTypedChange(version: Int?, values: KeyedDecodingContainer<CodingKeys>) throws -> Self? {
     switch version {
     case .some(4):
       Self(sessionProgress: try values.decode(SessionProgressHistoryChange.self, forKey: .sessionProgress))
@@ -111,13 +143,38 @@ public struct RecipeOrganizationHistoryChange: Codable, Equatable, Sendable {
       Self(sessionScale: try values.decode(SessionScaleHistoryChange.self, forKey: .sessionScale))
     case .some(6):
       Self(sessionOutcome: try values.decode(SessionOutcomeHistoryChange.self, forKey: .sessionOutcome))
+    case .some(7):
+      Self(sessionDisposition: try values.decode(SessionDispositionHistoryChange.self, forKey: .sessionDisposition))
+    case .some(8):
+      Self(sessionEntry: try values.decode(SessionEntryHistoryChange.self, forKey: .sessionEntry))
+    case .some(9):
+      Self(recipeAuthority: try values.decode(RecipeAuthorityHistoryChange.self, forKey: .recipeAuthority))
+    case .some(10):
+      Self(sessionPhoto: try values.decode(SessionPhotoHistoryChange.self, forKey: .sessionPhoto))
+    case .some(11):
+      Self(componentMerge: try values.decode(RecipeComponentMergeChange.self, forKey: .componentMerge))
     default: nil
     }
   }
 
   public func encode(to encoder: Encoder) throws {
     var values = encoder.container(keyedBy: CodingKeys.self)
-    if let sessionOutcome {
+    if let sessionDisposition {
+      try values.encode(7, forKey: .version)
+      try values.encode(sessionDisposition, forKey: .sessionDisposition)
+    } else if let sessionEntry {
+      try values.encode(8, forKey: .version)
+      try values.encode(sessionEntry, forKey: .sessionEntry)
+    } else if let sessionPhoto {
+      try values.encode(10, forKey: .version)
+      try values.encode(sessionPhoto, forKey: .sessionPhoto)
+    } else if let recipeAuthority {
+      try values.encode(9, forKey: .version)
+      try values.encode(recipeAuthority, forKey: .recipeAuthority)
+    } else if let componentMerge {
+      try values.encode(11, forKey: .version)
+      try values.encode(componentMerge, forKey: .componentMerge)
+    } else if let sessionOutcome {
       try values.encode(6, forKey: .version)
       try values.encode(sessionOutcome, forKey: .sessionOutcome)
     } else if let sessionScale {
@@ -162,6 +219,8 @@ public struct RecipeOrganizationHistoryDelivery: Codable, Equatable, Sendable {
   let change: RecipeOrganizationHistoryChange
   let command: RecipeOrganizationCommand
   let beforeWitness: Data
+  var recipeAuthorityIntent: RecipeAuthorityHistoryIntent?
+  var sessionDispositionEvidence: SessionDispositionHistoryEvidence?
   var sessionFact: SessionProgressHistoryFact?
 }
 
@@ -169,10 +228,12 @@ public struct RecipeOrganizationHistoryDelivery: Codable, Equatable, Sendable {
 public struct RecipeOrganizationHistoryReceipt: Codable, Equatable, Sendable {
   let delivery: RecipeOrganizationHistoryDelivery
   let afterWitness: Data
+  var recipeDispositionWitness: RecipeDispositionHistoryAdvance?
+  var mergeWitnesses: [RecipeComponentMergeWitness]?
 
   var outcome: HistoryTypedOutcome<RecipeOrganizationHistoryChange> {
     .accepted([
-      HistoryTypedEffect(memberID: delivery.memberID, undo: delivery.change.inverse, redo: delivery.change),
+      HistoryTypedEffect(memberID: delivery.memberID, undo: delivery.change.inverse, redo: delivery.change.redo),
     ])
   }
 }
@@ -180,6 +241,15 @@ public struct RecipeOrganizationHistoryReceipt: Codable, Equatable, Sendable {
 /// Public organization/recovery seam; implementations own guarded atomic domain acceptance.
 @MainActor
 public protocol RecipeOrganizationHistoryRepository: RecipeOrganizationRepository {
+  func historySaveWasAccepted(_ command: RecipeSaveCommand, in scope: RecipeOrganizationHistoryScope) throws -> Bool
+  func prepareHistorySave(_ command: RecipeSaveCommand, in scope: RecipeOrganizationHistoryScope)
+    throws -> RecipeOrganizationHistoryChange
+  func prepareHistoryDelete(_ command: RecipeDeleteCommand, in scope: RecipeOrganizationHistoryScope)
+    throws -> RecipeOrganizationHistoryChange?
+  func prepareHistoryRestore(_ command: RecipeRestoreCommand, in scope: RecipeOrganizationHistoryScope)
+    throws -> RecipeOrganizationHistoryChange?
+  func acceptHistory(_ delivery: RecipeOrganizationHistoryDelivery, save: RecipeSaveCommand?)
+    throws -> RecipeOrganizationHistoryReceipt
   func historySessionIDs(in scope: RecipeOrganizationHistoryScope, generation: UUID) throws -> Set<CookingSession.ID>
   func prepareHistoryProgress(_ sessionID: CookingSession.ID, to progress: SessionProgress,
                               in scope: RecipeOrganizationHistoryScope) throws -> RecipeOrganizationHistoryChange?

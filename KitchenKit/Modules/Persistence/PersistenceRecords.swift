@@ -103,6 +103,9 @@ import SwiftData
   var authorName: String?
   var contentLanguage: String?
   var sourceData: Data?
+  var claimsData: Data?
+  var componentsData: Data?
+  var componentMergeSourcesData: Data?
   var yieldData: Data?
   var prepSeconds: Int?
   var cookSeconds: Int?
@@ -113,7 +116,7 @@ import SwiftData
 
   init(
     id: UUID, recipeID: UUID, revisionNumber: Int, title: String, summary: String?,
-    authorName: String?, contentLanguage: String?, sourceData: Data?, yieldData: Data?,
+    authorName: String?, contentLanguage: String?, sourceData: Data?, claimsData: Data? = nil, yieldData: Data?,
     prepSeconds: Int?, cookSeconds: Int?,
     totalSeconds: Int?, cuisinesData: Data, categoriesData: Data, keywordsData: Data
   ) {
@@ -125,6 +128,7 @@ import SwiftData
     self.authorName = authorName
     self.contentLanguage = contentLanguage
     self.sourceData = sourceData
+    self.claimsData = claimsData
     self.yieldData = yieldData
     self.prepSeconds = prepSeconds
     self.cookSeconds = cookSeconds
@@ -212,13 +216,14 @@ import SwiftData
   var isOptional: Bool = false
   var scalingBehavior: String = ""
   var parseState: String = ""
+  var alternativeData: Data?
 
   init(
     id: UUID, sectionID: UUID, sortIndex: Int, originalText: String,
     presentationMode: String, customDisplayText: String?,
     quantityData: Data?, unitText: String?, packageData: Data?, ingredientText: String?,
     preparation: String?, note: String?, isOptional: Bool, scalingBehavior: String,
-    parseState: String
+    parseState: String, alternativeData: Data? = nil
   ) {
     self.id = id
     self.sectionID = sectionID
@@ -235,6 +240,7 @@ import SwiftData
     self.isOptional = isOptional
     self.scalingBehavior = scalingBehavior
     self.parseState = parseState
+    self.alternativeData = alternativeData
   }
 }
 

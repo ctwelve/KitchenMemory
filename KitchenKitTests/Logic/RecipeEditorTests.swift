@@ -82,7 +82,7 @@ final class RecipeEditorTests: XCTestCase {
     )
   }
 
-  func testEditingReidentifiesRevisionLocalContentWithoutMultiplyingRows() throws {
+  func testEditingReidentifiesSectionsAndRetainsIngredientIdentityWithoutMultiplyingRows() throws {
     let (kitchen, repository, editor) = try makeEditor()
     let first = try editor.create(
       in: kitchen.id,
@@ -105,7 +105,7 @@ final class RecipeEditorTests: XCTestCase {
       edited.revision.ingredientSections.first?.id,
       first.revision.ingredientSections.first?.id
     )
-    XCTAssertNotEqual(
+    XCTAssertEqual(
       edited.revision.ingredientSections.first?.ingredients.first?.id,
       first.revision.ingredientSections.first?.ingredients.first?.id
     )

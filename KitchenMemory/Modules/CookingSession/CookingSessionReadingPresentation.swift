@@ -12,6 +12,7 @@ struct CookingSessionReadingPreference: Codable, Equatable {
   var position: CookingSessionReadingPosition?
   var keepsScreenAwake = true
   var hasDismissedScalingExplanation: Bool?
+  var measurement: CookingSessionMeasurementPreference?
 }
 
 /// Offset from a retained snapshot instruction; nil instruction means the document top.

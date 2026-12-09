@@ -1,0 +1,821 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>formatVersion</key>
+	<integer>1</integer>
+	<key>recipeID</key>
+	<string>73FDD97B-E04C-5B29-8138-C21E38D82111</string>
+	<key>revision</key>
+	<dict>
+		<key>authorName</key>
+		<string>cTwelve</string>
+		<key>categories</key>
+		<array>
+			<string>Jantar</string>
+			<string>Massas</string>
+			<string>Cozinha de despensa</string>
+		</array>
+		<key>contentLanguage</key>
+		<string>pt-BR</string>
+		<key>cuisines</key>
+		<array>
+			<string>Fusão ítalo-americana</string>
+		</array>
+		<key>equipment</key>
+		<array>
+			<dict>
+				<key>id</key>
+				<string>E13B7E29-995E-5855-B2B0-428FD5BC2DDF</string>
+				<key>isOptional</key>
+				<false/>
+				<key>name</key>
+				<string>panela grande e larga ou panela para molhos</string>
+				<key>originalText</key>
+				<string>Uma panela grande e larga ou uma panela para molhos</string>
+				<key>quantity</key>
+				<dict>
+					<key>kind</key>
+					<string>exact</string>
+					<key>lowerBound</key>
+					<dict>
+						<key>denominator</key>
+						<integer>1</integer>
+						<key>numerator</key>
+						<integer>1</integer>
+					</dict>
+				</dict>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>8FB38872-8702-539F-8F36-A8AF675BEC12</string>
+				<key>isOptional</key>
+				<false/>
+				<key>name</key>
+				<string>panela grande para macarrão</string>
+				<key>originalText</key>
+				<string>Uma panela grande para o rigatoni</string>
+				<key>quantity</key>
+				<dict>
+					<key>kind</key>
+					<string>exact</string>
+					<key>lowerBound</key>
+					<dict>
+						<key>denominator</key>
+						<integer>1</integer>
+						<key>numerator</key>
+						<integer>1</integer>
+					</dict>
+				</dict>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>60D5632C-5A14-5CB4-87B4-C1653E67399E</string>
+				<key>isOptional</key>
+				<false/>
+				<key>name</key>
+				<string>faca e tábua de corte</string>
+				<key>originalText</key>
+				<string>Faca e tábua de corte</string>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>BCD504CF-37E7-5465-90C7-B62562E57E22</string>
+				<key>isOptional</key>
+				<true/>
+				<key>name</key>
+				<string>moedor de especiarias ou almofariz e pilão</string>
+				<key>originalText</key>
+				<string>Moedor de pimenta-longa ou almofariz e pilão</string>
+			</dict>
+		</array>
+		<key>id</key>
+		<string>B6CADF25-7EB0-5E5F-AD1F-989A38BB07BE</string>
+		<key>ingredientSections</key>
+		<array>
+			<dict>
+				<key>id</key>
+				<string>FA883995-91D1-52D5-BA93-0DDBBAAA60BF</string>
+				<key>ingredients</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>62FD5437-9FD8-5F4E-B342-CBE5A06A0D21</string>
+						<key>ingredientText</key>
+						<string>rigatoni</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>1 lb de rigatoni</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>libra</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>CEA7B90D-4CAD-5CC9-BC8B-1514DB64A183</string>
+						<key>ingredientText</key>
+						<string>linguiça bovina</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>1 lb de linguiça bovina, cortada em rodelas</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>preparation</key>
+						<string>cortada em rodelas</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>libra</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>67E0658D-13F0-51ED-ABFE-606254BEABC1</string>
+						<key>ingredientText</key>
+						<string>cebola</string>
+						<key>isOptional</key>
+						<false/>
+						<key>note</key>
+						<string>Duas cebolas médias equivalem a uma desse tamanho.</string>
+						<key>originalText</key>
+						<string>1 cebola ridiculamente grande, cortada em cubos (ou 2 cebolas médias)</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>preparation</key>
+						<string>cortada em cubos</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>ridiculamente grande</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>A28F1ED3-92AB-549E-8C85-8301BD7B27DB</string>
+						<key>ingredientText</key>
+						<string>manteiga</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>2 colheres de sopa de manteiga (¼ de um stick de manteiga)</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>2</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>colheres de sopa</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>A318368A-A254-5341-A872-F7C408F73FD2</string>
+						<key>ingredientText</key>
+						<string>tempero Montreal para carne</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>Tempero Montreal para carne, com moderação</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>com moderação</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>0F063636-12D1-5CCD-A867-5E23E0F16C06</string>
+						<key>ingredientText</key>
+						<string>sal</string>
+						<key>isOptional</key>
+						<false/>
+						<key>note</key>
+						<string>A cebola precisa de sal, mesmo que o tempero Montreal também tenha um pouco.</string>
+						<key>originalText</key>
+						<string>Sal, especialmente se a manteiga for sem sal</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>a gosto</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>70797108-44F4-5C3C-8941-13E8ADBA89E0</string>
+						<key>ingredientText</key>
+						<string>extrato de tomate</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>1 lata pequena de extrato de tomate</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>lata pequena</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>EFEF6B50-043C-54C8-B824-43B1314FB35B</string>
+						<key>ingredientText</key>
+						<string>vodca</string>
+						<key>isOptional</key>
+						<true/>
+						<key>originalText</key>
+						<string>Um chorinho de vodca</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>um chorinho</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>42CA0C55-C4CD-594E-A4E6-C63AA24659A5</string>
+						<key>ingredientText</key>
+						<string>tomates em cubos e pimentas verdes Ro-Tel</string>
+						<key>isOptional</key>
+						<false/>
+						<key>note</key>
+						<string>A receita original usava a variedade com pimenta Hatch.</string>
+						<key>originalText</key>
+						<string>1 lata de tomates em cubos e pimentas verdes Ro-Tel, com o líquido</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>lata</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>060F50F1-1E83-5259-AA69-45764DE986F3</string>
+						<key>ingredientText</key>
+						<string>molho pronto Hunt’s para massas, com carne</string>
+						<key>isOptional</key>
+						<false/>
+						<key>note</key>
+						<string>Use molho pronto à base de tomate para massas, não molho de tomate simples.</string>
+						<key>originalText</key>
+						<string>2 latas de molho pronto Hunt’s para massas, com carne</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>2</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>latas</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>F33D2501-39B9-5AE6-BFE1-F13F40C7A9EF</string>
+						<key>ingredientText</key>
+						<string>alho</string>
+						<key>isOptional</key>
+						<false/>
+						<key>note</key>
+						<string>Se Keen estiver com a colher na mão, abra mão do controle sobre esta variável.</string>
+						<key>originalText</key>
+						<string>Alho, muito alho, fresco ou em conserva</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>muito</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+				</array>
+				<key>title</key>
+				<string>Rigatoni e motor vermelho</string>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>84F57C0B-A16D-554A-BA20-C21E27146E44</string>
+				<key>ingredients</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>F7A6325B-4DBE-53EC-8544-9E7800FB4FBC</string>
+						<key>ingredientText</key>
+						<string>pecorino romano</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>Pecorino romano, ralado em quantidade generosa</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>preparation</key>
+						<string>ralado</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>em quantidade generosa</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>6421446E-296E-59B3-A57D-C9FB7CB88F52</string>
+						<key>ingredientText</key>
+						<string>folha de louro</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>1 folha de louro</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>fixed</string>
+						<key>unitText</key>
+						<string>folha</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>5436A4C9-C848-549B-BA95-0479F8E49427</string>
+						<key>ingredientText</key>
+						<string>orégano seco</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>Orégano seco, a gosto</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>a gosto</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>847BE8E0-1A75-511F-B4DE-0C1DA1D0C46C</string>
+						<key>ingredientText</key>
+						<string>manjericão liofilizado</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>Manjericão liofilizado, a gosto</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>a gosto</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>C0395FE7-7A64-566A-B57A-69B6AEF4729C</string>
+						<key>ingredientText</key>
+						<string>flocos de pimenta vermelha</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>Flocos de pimenta vermelha triturada, a gosto</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>a gosto</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>BDBE1D54-23C5-5C29-A307-9C3F8B2B75DB</string>
+						<key>ingredientText</key>
+						<string>pimenta-longa</string>
+						<key>isOptional</key>
+						<true/>
+						<key>originalText</key>
+						<string>Cerca de ½ espiga de pimenta-longa, moída na hora</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>preparation</key>
+						<string>moída na hora</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>approximate</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>2</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+						<key>unitText</key>
+						<string>espiga</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>0A25E0BD-109F-5D5C-9E21-D826A19331D5</string>
+						<key>ingredientText</key>
+						<string>cravo em pó</string>
+						<key>isOptional</key>
+						<true/>
+						<key>note</key>
+						<string>Se alguém conseguir identificar o gosto do cravo, você usou demais.</string>
+						<key>originalText</key>
+						<string>Uma pitadinha de cravo em pó</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>uma pitadinha</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>C3E47850-0445-5374-B5FC-8B9B1E75A47B</string>
+						<key>ingredientText</key>
+						<string>açúcar</string>
+						<key>isOptional</key>
+						<true/>
+						<key>note</key>
+						<string>Adicione só se o sabor vivo do tomate ainda se destacar no molho pronto. Não adoce o molho.</string>
+						<key>originalText</key>
+						<string>Cerca de 1 colher de chá de açúcar, só se o molho pedir</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>approximate</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+						<key>unitText</key>
+						<string>colher de chá</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>FBAA3933-E6F6-5DD1-B1E3-6C29ACDF8897</string>
+						<key>ingredientText</key>
+						<string>molho inglês</string>
+						<key>isOptional</key>
+						<true/>
+						<key>originalText</key>
+						<string>Algumas gotas de molho inglês</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>algumas gotas</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>03FC7159-29CF-5327-AEB7-F7FEFB17F2A8</string>
+						<key>ingredientText</key>
+						<string>pimenta-do-reino</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>Pimenta-do-reino, se necessário</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>se necessário</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+				</array>
+				<key>title</key>
+				<string>Temperos e finalização</string>
+			</dict>
+		</array>
+		<key>instructionSections</key>
+		<array>
+			<dict>
+				<key>id</key>
+				<string>878BEC2D-65AB-5E2C-98BE-D7D6509229A7</string>
+				<key>steps</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>766B1D05-AFE1-5FDA-A294-1E3B1CC19B1D</string>
+						<key>name</key>
+						<string>Alcance o ONYO</string>
+						<key>text</key>
+						<string>Derreta a manteiga em uma panela grande e larga em fogo médio. Adicione a cebola em cubos, sal e um pouco de tempero Montreal. Cozinhe com paciência até a cebola ficar totalmente macia, translúcida e doce. Continue até surgirem bordas douradas e alguns pedacinhos crocantes. Prove um onyo. Se a resposta for «sim, muito sim», prossiga.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>9C2EDCE9-EB3E-548E-9317-1B9DBB72ED65</string>
+						<key>name</key>
+						<string>Acione o SOSIG</string>
+						<key>text</key>
+						<string>Adicione as rodelas de linguiça. Espalhe o máximo que puder e deixe quieto por alguns intervalos para dourar bem algumas faces. Mexa e redistribua de vez em quando para a linguiça soltar gordura e formar um fundo dourado sem sacrificar a cebola.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>177C07DC-E942-58F3-8762-BE40A614763E</string>
+						<key>name</key>
+						<string>Cozinhe bem o extrato de tomate</string>
+						<key>text</key>
+						<string>Incorpore bem o extrato de tomate à gordura e cozinhe até passar de vermelho vivo a vermelho-tijolo escuro ou alaranjado. Deixe parte do extrato tocar diretamente a panela. Adicione o chorinho de vodca, raspe o fundo dourado e cozinhe até o cheiro evidente de álcool quase desaparecer.</string>
+					</dict>
+				</array>
+				<key>title</key>
+				<string>Prepare a base</string>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>6DAEE129-7E06-57BA-9A77-B33DD4C04484</string>
+				<key>steps</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>95308CA8-BC47-5A7B-8728-642B3214F99D</string>
+						<key>name</key>
+						<string>Monte o molho</string>
+						<key>text</key>
+						<string>Adicione o Ro-Tel com o líquido e tudo e raspe bem o fundo da panela. Cozinhe com o extrato de tomate por alguns minutos. Adicione o alho, as duas latas de molho pronto Hunt’s para massas com carne, o louro, o orégano, o manjericão, os flocos de pimenta vermelha, a pimenta-longa e a menor pitada de cravo que conseguir imaginar. Deixe começar a borbulhar de leve.</string>
+					</dict>
+					<dict>
+						<key>duration</key>
+						<dict>
+							<key>seconds</key>
+							<integer>1800</integer>
+						</dict>
+						<key>id</key>
+						<string>8A8B0ACB-A574-53C8-BF1C-50C443CF2CCC</string>
+						<key>name</key>
+						<string>Pare de inventar moda</string>
+						<key>text</key>
+						<string>Deixe o armário de temperos em paz e cozinhe em fogo baixo por pelo menos 30 minutos, de preferência mais, mexendo e raspando o fundo de vez em quando. Prove. Se estiver equilibrado, mas o sabor vivo do tomate ainda se destacar, adicione cerca de 1 colher de chá de açúcar ao molho todo. Perto do fim, adicione algumas gotas de molho inglês para dar profundidade ao sabor sem aparecer. Ajuste apenas o que o molho realmente pedir e retire a folha de louro.</string>
+					</dict>
+				</array>
+				<key>title</key>
+				<string>Monte o motor vermelho</string>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>4CC30988-0200-510C-B549-7F0117E7C681</string>
+				<key>steps</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>B53108A0-4BC7-52E3-9EAC-A282397E02A1</string>
+						<key>name</key>
+						<string>Rigatoni</string>
+						<key>text</key>
+						<string>Cozinhe o rigatoni em água bem salgada até ficar no ponto al dente e reserve um pouco da água do cozimento antes de escorrer. Misture a massa com o molho e adicione pecorino ralado suficiente para incorporar ao molho, em vez de servir só de cobertura. Se for preciso, solte o molho com a água do cozimento. Ele deve agarrar bem nas ranhuras e entrar nos tubos, sem empoçar por baixo.</string>
+					</dict>
+				</array>
+				<key>title</key>
+				<string>Finalize a massa</string>
+			</dict>
+		</array>
+		<key>keywords</key>
+		<array>
+			<string>rigatoni</string>
+			<string>linguiça bovina</string>
+			<string>molho de tomate</string>
+			<string>pimenta-longa</string>
+			<string>preparo em grande quantidade</string>
+			<string>ataque à despensa</string>
+		</array>
+		<key>media</key>
+		<array>
+			<dict>
+				<key>accessibilityLabel</key>
+				<string>Um prato de rigatoni envolto em molho de linguiça e tomate bem vermelho, com brócolis ao lado</string>
+				<key>assetName</key>
+				<string>RedEngineGallery0</string>
+				<key>id</key>
+				<string>62AB96D6-1F48-5FB2-9532-440ED83FCCCE</string>
+				<key>role</key>
+				<string>gallery</string>
+			</dict>
+		</array>
+		<key>recipeID</key>
+		<string>73FDD97B-E04C-5B29-8138-C21E38D82111</string>
+		<key>recipeYield</key>
+		<dict>
+			<key>originalText</key>
+			<string>Rende uma quantidade bem grande, com bastante sobra</string>
+		</dict>
+		<key>revisionNumber</key>
+		<integer>1</integer>
+		<key>source</key>
+		<dict>
+			<key>authorName</key>
+			<string>cTwelve</string>
+			<key>kind</key>
+			<string>webpage</string>
+			<key>publisherName</key>
+			<string>ChatGPT</string>
+			<key>title</key>
+			<string>The Red Engine, reconstruído a partir de Forensic Pantry Cuisine e Red Sauce Concoction</string>
+		</dict>
+		<key>summary</key>
+		<string>Rigatoni com linguiça bovina dourada, tomate bem apurado, pimenta-longa e pecorino romano. O princípio é simples: quem manda é o paladar.</string>
+		<key>title</key>
+		<string>O Motor Vermelho</string>
+	</dict>
+</dict>
+</plist>

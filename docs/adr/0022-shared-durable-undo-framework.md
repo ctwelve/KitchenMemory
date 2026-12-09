@@ -78,6 +78,42 @@ history. Unsubmitted Entry text and reading state remain outside this policy.
 [Cooking Sessions](../cooking-sessions.md#active-session-undo) records the full
 boundary; this amendment does not close #204 or authorize the excluded actions.
 
+## Session visibility and Entry amendments, 2026-11-03 and 2026-11-09
+
+The [#241 disposition agreement](https://github.com/ctwelve/KitchenMemory/issues/241)
+adds single-item Session Delete/Restore. New accepted dispositions form a durable
+whole-scene boundary and enter a fresh generation. Their own compensation does
+not create another boundary. Exact observed deletion consent, existing evidence
+retention, and no compensation navigation remain mandatory.
+
+The [#242 Entry agreement](https://github.com/ctwelve/KitchenMemory/issues/242)
+adds ordinary same-scene Active Session Submit, Withdraw, Revise and Retarget.
+These selected accepted actions no longer retire the generation. Their inverses
+preserve stable Entry identity and older Facts. Explicit conflict resolution
+still retires the preceding chain. An unsaved inline edit withholds only a next
+inverse for its own Entry, and native text Undo keeps priority. The new-note
+composer remains independent. [Integration details](../undokit-integration.md#ordinary-active-session-entries-294-and-295)
+record implementation separately from this accepted policy and #204 acceptance.
+
+## Recipe Save and visibility amendment, 2026-11-03
+
+The [#241 Recipe agreement](https://github.com/ctwelve/KitchenMemory/issues/241#issuecomment-6619028720)
+adds ordinary existing-Recipe Save and single-Recipe Delete/Restore to the
+initiating scene. Save compensation appends a fresh Selection of an available
+captured Revision. A retained editing draft withholds Selection compensation
+without consuming the group. An unchanged Save closes its editable draft
+without appending a Revision, Selection, or history group when authority still
+matches. First Save, reconciliation Save, and Save while deleted remain outside
+this Save history policy.
+
+Recipe visibility compensation appends deletion or restores only a named
+deletion. Unlike a new Session disposition, same-scene Recipe disposition
+preserves eligible earlier groups, including Save and organization. Only exact
+accepted evidence advances their witnesses. Neither compensation navigates
+automatically or pins payload. [Recipe publication](../recipe-reconciliation.md#ordinary-existing-recipe-save)
+and [Recipe disposition](../recipe-disposition.md#scene-history) record the
+implementation contracts separately from app-wide acceptance.
+
 ## Consequences and remaining proofs
 
 - KitchenMemory's scene scope, retention limit and conservative invalidation are

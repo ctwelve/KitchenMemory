@@ -31,6 +31,7 @@ struct CookingSessionProgressView: View {
           }
         }
       }
+      CookingSessionAlternativeChoices(model: model, session: session)
       if showsProgress { progressContent }
     }
   }

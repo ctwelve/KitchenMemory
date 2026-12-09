@@ -236,6 +236,10 @@ SwiftData records.
 - ``RecipeScalingState``
 - ``ScaledRecipeIngredient``
 - ``CookingSessions``
+- ``IngredientMeasurementConversion``
+- ``PlannedCooks``
+- ``RecipeOrganizationHistory``
+- ``RecipeImportDelivery``
 
 ### Import
 

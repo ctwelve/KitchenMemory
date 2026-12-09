@@ -25,6 +25,8 @@ public final class RecipeEditingDraft: Identifiable {
   public internal(set) var importIdentifier: String?
   /// Frozen first-Save organization batch, retained alongside its Recipe command.
   public internal(set) var pendingOrganization: RecipeOrganizationCommand?
+  var originalAuthorityWitness: Data?
+  var pendingHistoryScope: RecipeOrganizationHistoryScope?
   private var organizationContents: PendingRecipeOrganization
   /// Organization choices for a new Recipe; assignments are ignored after Save freezes or for existing Recipes.
   public var organization: PendingRecipeOrganization {
@@ -36,6 +38,10 @@ public final class RecipeEditingDraft: Identifiable {
     }
   }
   private var contents: RecipeEditSession
+  /// Read-only Finished Session material; never implicitly published as Recipe content.
+  public internal(set) var finishedSessionReferences: [RecipeSessionReferences] = []
+  var sessionCopyBase: RecipeDraft?
+  private var draftHistoryWitnesses: [RecipeDraftHistoryWitness] = []
   @ObservationIgnored var changed: () -> Void = {}
   @ObservationIgnored weak var ingredientTextEditing: RecipeIngredientTextEditing?
   /// Transient identity for the native editor lifetime. Recreate the control when this changes.
@@ -58,6 +64,11 @@ public final class RecipeEditingDraft: Identifiable {
       ingredientTextEditing?.synchronize()
       changed()
     }
+  }
+
+  // The draft owner commits media and selected photo retention together.
+  func replaceSessionObservationMedia(_ media: [RecipeMedia]?) {
+    contents.media = media
   }
 
   func updateIngredientText(_ text: RecipeIngredientTextDraft, from editing: RecipeIngredientTextEditing) -> Bool {
@@ -85,16 +96,26 @@ public final class RecipeEditingDraft: Identifiable {
   }
 
   var record: RecipeEditingRecord {
-    RecipeEditingRecord(id: id, original: original, concerns: concerns, session: session,
+    var record = RecipeEditingRecord(id: id, original: original, concerns: concerns, session: session,
                         observedSelectionIDs: observedSelectionIDs, importIdentifier: importIdentifier,
                         phase: phase, reconciliation: reconciliation,
-                        organization: organization, pendingOrganization: pendingOrganization)
+                        organization: organization, pendingOrganization: pendingOrganization,
+                        originalAuthorityWitness: originalAuthorityWitness, pendingHistoryScope: pendingHistoryScope)
+    record.draftHistoryWitnesses = draftHistoryWitnesses.isEmpty ? nil : draftHistoryWitnesses
+    record.finishedSessionReferences = finishedSessionReferences.isEmpty ? nil : finishedSessionReferences
+    record.sessionCopyBase = sessionCopyBase
+    return record
   }
 
   init(record: RecipeEditingRecord) {
     organizationContents = record.organization ?? PendingRecipeOrganization()
     pendingOrganization = record.pendingOrganization
+    originalAuthorityWitness = record.originalAuthorityWitness
+    pendingHistoryScope = record.pendingHistoryScope
     id = record.id
+    draftHistoryWitnesses = record.draftHistoryWitnesses ?? []
+    finishedSessionReferences = record.finishedSessionReferences ?? []
+    sessionCopyBase = record.sessionCopyBase
     reconciliation = record.reconciliation
     original = record.original
     concerns = record.concerns
@@ -133,7 +154,7 @@ public final class RecipeEditingDraft: Identifiable {
   /// Replaces reconciliation content with an explicitly selected revision, retiring native text history.
   /// Throws when the draft is frozen, comparison is absent, or the revision is not a candidate.
   public func chooseRevision(_ id: RecipeRevision.ID) throws {
-    try reconcile(retainingIngredientText: false) { try $0.chooseRevision(id) }
+    try reconcile(retainingIngredientText: false, replacingDraft: true) { try $0.chooseRevision(id) }
   }
 
   /// Copies one compared field into local reconciliation content.
@@ -155,7 +176,8 @@ public final class RecipeEditingDraft: Identifiable {
   }
 
   private func reconcile(
-    retainingIngredientText: Bool = true, _ change: (inout RecipeReconciliation) throws -> Void
+    retainingIngredientText: Bool = true, replacingDraft: Bool = false,
+    _ change: (inout RecipeReconciliation) throws -> Void
   ) throws {
     guard pendingSave == nil, var comparison = reconciliation else { throw RecipeReconciliationError.invalidChoice }
     if comparison.draft != nil { try comparison.retainEditingContents(from: session) }
@@ -167,7 +189,33 @@ public final class RecipeEditingDraft: Identifiable {
     }
     ingredientTextEditing?.end()
     reconciliation = comparison
+    if replacingDraft { draftHistoryWitnesses = [] }
     contents = updated
+    changed()
+  }
+
+  func draftHistoryWitness(id: UUID, scope: UUID, generation: UUID) -> RecipeDraftHistoryWitness? {
+    draftHistoryWitnesses.first { $0.id == id && $0.token.scope == scope && $0.token.generation == generation }
+  }
+
+  func abandonDraftRedoWitnesses(scope: UUID, generation: UUID) {
+    draftHistoryWitnesses.removeAll {
+      $0.token.scope == scope && ($0.token.generation != generation || !$0.isForward)
+    }
+  }
+
+  func acceptDraftHistory(_ edited: RecipeEditSession, witness: RecipeDraftHistoryWitness) {
+    draftHistoryWitnesses.removeAll {
+      $0.token.scope == witness.token.scope
+        && ($0.id == witness.id || $0.token.generation != witness.token.generation)
+    }
+    draftHistoryWitnesses.append(witness)
+    let retained = draftHistoryWitnesses.filter { $0.token.scope == witness.token.scope }
+      .sorted { $0.firstSequence > $1.firstSequence }
+    let expired = Set(retained.dropFirst(100).map(\.id))
+    draftHistoryWitnesses.removeAll { expired.contains($0.id) }
+    contents = edited
+    ingredientTextEditing?.synchronize(retainingControl: true)
     changed()
   }
 

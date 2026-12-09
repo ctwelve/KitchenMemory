@@ -8,6 +8,7 @@ import SwiftUI
 
 struct RecipeYieldEditor: View {
   @Binding var recipeYield: RecipeYield?
+  let edit: (RecipeDraftHistoryCommand) -> Void
 
   var body: some View {
     EditorTextField(
@@ -24,7 +25,8 @@ struct RecipeYieldEditor: View {
       QuantityExpressionEditor(
         quantity: quantityBinding,
         availableKinds: [.exact, .range, .approximate],
-        accessibilityIdentifier: "recipe-editor-yield-quantity"
+        accessibilityIdentifier: "recipe-editor-yield-quantity",
+        edit: { edit(.changeYieldQuantity($0)) }
       )
       EditorTextField(
         .recipeEditorYieldUnitField,
@@ -54,20 +56,7 @@ struct RecipeYieldEditor: View {
   private var scalingEnabledBinding: Binding<Bool> {
     Binding(
       get: { recipeYield?.quantity != nil },
-      set: { isEnabled in
-        if isEnabled {
-          if recipeYield == nil {
-            recipeYield = RecipeYield(originalText: "")
-          }
-          recipeYield?.quantity = QuantityExpression(
-            kind: .exact,
-            lowerBound: RationalQuantity(numerator: 1)
-          )
-        } else {
-          recipeYield?.quantity = nil
-          recipeYield?.unitText = nil
-        }
-      }
+      set: { edit(.setYieldScaling($0)) }
     )
   }
 

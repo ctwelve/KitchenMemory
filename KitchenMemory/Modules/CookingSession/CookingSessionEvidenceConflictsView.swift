@@ -24,6 +24,8 @@ struct CookingSessionEvidenceConflictsView: View {
             entryConflict(entryID: entryID, values: values)
           case let .outcome(_, values):
             outcomeConflict(values: values)
+          case .photo:
+            Text(.sessionPhotosConflict)
           case .progress, .workingScale:
             EmptyView()
           }
@@ -39,7 +41,7 @@ struct CookingSessionEvidenceConflictsView: View {
   private var evidenceConflicts: [SessionConflict] {
     session.conflicts.filter { conflict in
       switch conflict {
-      case .entry, .outcome: true
+      case .entry, .outcome, .photo: true
       case .progress, .workingScale: false
       }
     }

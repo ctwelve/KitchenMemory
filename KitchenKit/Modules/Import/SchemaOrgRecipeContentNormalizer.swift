@@ -17,6 +17,11 @@ enum SchemaOrgRecipeContentNormalizer {
         var ingredients: [RecipeIngredient] = []
         ingredients.reserveCapacity(values.count)
         for value in values {
+            if let choices = explicitAlternatives(value) {
+                guard choices.count <= maximum - ingredients.count else { throw NormalizedOutputLimitExceeded() }
+                ingredients.append(contentsOf: choices)
+                continue
+            }
             guard let text = try ingredientText(
                 value,
                 maximumFieldCharacters: maximumFieldCharacters,
@@ -145,11 +150,14 @@ enum SchemaOrgRecipeContentNormalizer {
         _ object: [String: Any],
         remainingItems: inout Int
     ) throws(NormalizedOutputLimitExceeded) -> InstructionStep? {
-        guard let body = SchemaOrgValue.text(object["text"]) ?? SchemaOrgValue.text(object["name"])
-        else { return nil }
+        let name = SchemaOrgValue.text(object["name"])
+        let body = SchemaOrgValue.text(object["text"]) ?? name
+        let temperature = SchemaOrgRecipeFidelity.temperature(object["temperature"])
+        guard body != nil || (hasType(object, "HowToStep") && temperature != nil) else { return nil }
         return try instructionStep(
-            text: body,
-            name: SchemaOrgValue.text(object["name"]),
+            text: body ?? "",
+            name: name,
+            temperature: temperature,
             remainingItems: &remainingItems
         )
     }
@@ -157,13 +165,15 @@ enum SchemaOrgRecipeContentNormalizer {
     private static func instructionStep(
         text: String,
         name: String?,
+        temperature: RecipeTemperature? = nil,
         remainingItems: inout Int
     ) throws(NormalizedOutputLimitExceeded) -> InstructionStep {
         guard remainingItems > 0 else { throw NormalizedOutputLimitExceeded() }
         remainingItems -= 1
         return InstructionStep(
             name: name.map(SchemaOrgValue.cleanText),
-            text: SchemaOrgValue.cleanText(text)
+            text: SchemaOrgValue.cleanText(text),
+            temperature: temperature
         )
     }
 

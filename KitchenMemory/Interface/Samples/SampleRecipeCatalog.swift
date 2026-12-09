@@ -40,31 +40,34 @@ public struct LocalizedSampleRecipeReference: Codable, Equatable, Sendable {
 }
 
 public extension SampleRecipeReference {
-    /// Selects exact locale, then language matches in preference order, then English.
-    /// Returns no variant if neither the preferences nor the English fallback match.
+    /// Selects an exact edition or the designated edition for each preference in order.
+    /// If no preference matches, only the en-US development edition may substitute.
     func variant(preferredLanguages: [String]) -> LocalizedSampleRecipeReference? {
-        let preferences = preferredLanguages.map(Self.canonicalLocale)
-        for preference in preferences {
-            if let exact = variants.first(where: {
-                Self.canonicalLocale($0.localeIdentifier) == preference
-            }) {
-                return exact
-            }
-            if let language = variants.first(where: {
-                Self.language(of: $0.localeIdentifier) == Self.language(of: preference)
-            }) {
-                return language
+        func edition(_ tag: String) -> LocalizedSampleRecipeReference? {
+            variants.first { Self.canonicalLocale($0.localeIdentifier) == tag }
+        }
+        for preference in preferredLanguages {
+            let tag = Self.canonicalLocale(preference)
+            if let exact = edition(tag) { return exact }
+            if let language = tag.split(separator: "-").first,
+               let designated = Self.designatedEditions[String(language)],
+               let fallback = edition(designated) {
+                return fallback
             }
         }
-        return variants.first { Self.language(of: $0.localeIdentifier) == "en" }
+        return edition("en-us")
     }
+
+    // Declared defaults are independent of asset or manifest order. They only
+    // apply if that edition exists. No script-blind fallback is defined for
+    // languages whose reviewed editions may use different writing systems.
+    private static let designatedEditions = [
+        "de": "de-de", "en": "en-us", "es": "es-mx", "fr": "fr-ca",
+        "it": "it-it", "ja": "ja-jp", "pt": "pt-br",
+    ]
 
     private static func canonicalLocale(_ identifier: String) -> String {
         Locale(identifier: identifier).identifier(.bcp47).lowercased()
-    }
-
-    private static func language(of identifier: String) -> String {
-        canonicalLocale(identifier).split(separator: "-").first.map(String.init) ?? ""
     }
 }
 

@@ -27,7 +27,8 @@ extension CookingSessionTransactionRecords {
           facts.allSatisfy(\.isComplete),
           closures.allSatisfy(\.isComplete),
           deletions.allSatisfy(\.isComplete),
-          restorations.allSatisfy(\.isComplete)
+          restorations.allSatisfy(\.isComplete),
+          photos.allSatisfy(\.matchesDigest)
     else { throw CookingSessionRepositoryError.placeholderBearingEvidence }
   }
 }

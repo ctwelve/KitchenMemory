@@ -8,19 +8,19 @@ import SwiftUI
 
 struct RecipeDetailView: View {
   let storedRecipe: StoredRecipe
+  let componentLibrary: RecipeLibrary?
 
   @State private var scalingSelection: RecipeScalingState
-
   // Scale the layout threshold and numbered badges with the reader’s text size.
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @Environment(\.locale) private var locale
   @ScaledMetric(relativeTo: .headline) private var stepNumberSize = 30
   @ScaledMetric(relativeTo: .body) private var minimumColumnWidth = 320
-
   private var revision: RecipeRevision { storedRecipe.revision }
 
-  init(storedRecipe: StoredRecipe) {
+  init(storedRecipe: StoredRecipe, componentLibrary: RecipeLibrary? = nil) {
     self.storedRecipe = storedRecipe
+    self.componentLibrary = componentLibrary
     _scalingSelection = State(
       initialValue: RecipeScalingState(recipeYield: storedRecipe.revision.recipeYield)
     )
@@ -36,6 +36,13 @@ struct RecipeDetailView: View {
           RecipeGalleryView(media: revision.media)
           RecipeScalingControls(selection: $scalingSelection)
           source
+          RecipeClaimReadingSection(revision: revision)
+          RecipeSessionOriginBadge(source: revision.sessionSource)
+          if let componentLibrary, !revision.components.isEmpty {
+            RecipeComponentReading(resolution: componentLibrary.resolveComponents(
+              in: revision, rootRatio: scalingSelection.scale?.multiplier ?? .init(numerator: 1)
+            ))
+          }
           if !revision.equipment.isEmpty {
             recipeSection(
               .recipeDetailEquipmentSection,
@@ -51,10 +58,7 @@ struct RecipeDetailView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 ForEach(revision.equipment) { item in
-                  bullet(item.originalText.isEmpty
-                    ? [RecipePresentationFormatter(locale: locale).quantity(item.quantity), item.name]
-                      .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
-                    : item.originalText)
+                  RecipeEquipmentReading(item: item, isBulleted: true)
                 }
               }
             }
@@ -74,6 +78,10 @@ struct RecipeDetailView: View {
     .accessibilityLabel(Text(.recipeDetailAccessibilityLabel(title: revision.title)))
     .background(Color("AppBackground"))
     .navigationTitle(revision.title)
+    .onChange(of: revision.recipeYield) { _, yield in
+      scalingSelection = RecipeScalingState(recipeYield: yield, workingYield: scalingSelection.workingYield,
+                                             exactScale: scalingSelection.scale?.multiplier)
+    }
 #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
 #endif
@@ -95,7 +103,6 @@ private extension RecipeDetailView {
     }
     .accessibilityElement(children: .contain)
   }
-
   private var ingredients: some View {
     recipeSection(
       .recipeDetailIngredientsSection,
@@ -116,6 +123,7 @@ private extension RecipeDetailView {
                 )
             }
             ForEach(section.ingredients) { ingredient in
+              IngredientAlternativeLabel(row: ingredient, rows: revision.ingredientSections.flatMap(\.ingredients))
               ScaledIngredientRow(ingredient: ingredient, scale: scalingSelection.scale)
             }
           }
@@ -124,7 +132,6 @@ private extension RecipeDetailView {
       }
     }
   }
-
   private var instructions: some View {
     recipeSection(
       .recipeDetailInstructionsSection,
@@ -153,7 +160,6 @@ private extension RecipeDetailView {
       }
     }
   }
-
   private var header: some View {
     VStack(alignment: .leading, spacing: 10) {
       Text(revision.title)
@@ -354,20 +360,6 @@ private extension RecipeDetailView {
     .accessibilityElement(children: .contain)
   }
 
-  private func bullet(_ text: String) -> some View {
-    HStack(alignment: .firstTextBaseline, spacing: 10) {
-      Image(systemName: "circle.fill")
-        .font(.system(size: 5))
-        .foregroundStyle(Color("AccentColor"))
-        // This dot conveys list styling only. The ingredient/equipment Text is
-        // already a complete description and retains its native static-text
-        // role, which is especially important to macOS accessibility audits.
-        .accessibilityHidden(true)
-      Text(text)
-        .textSelection(.enabled)
-    }
-  }
-
   private func instructionStep(_ number: Int, step: InstructionStep) -> some View {
     HStack(alignment: .top, spacing: 14) {
       Text(number, format: .number)
@@ -388,6 +380,7 @@ private extension RecipeDetailView {
             .font(.caption)
             .foregroundStyle(.secondary)
         }
+        RecipeStepTemperatureReading(value: step.temperature)
       }
     }
     // A cooking step is one idea even though its visual treatment uses several

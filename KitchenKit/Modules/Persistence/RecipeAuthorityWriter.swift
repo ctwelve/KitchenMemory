@@ -79,6 +79,11 @@ final class RecipeAuthorityWriter {
       )
     }
     let revisions = try matchingRevisionRecords(for: command)
+    if saved.isEmpty, !command.revision.components.isEmpty {
+      let repository = SwiftDataRecipeRepository(context: context)
+      try RecipeComponentResolver(kitchenID: command.recipe.kitchenID, repository: repository)
+        .validateSave(command.revision)
+    }
     try payloads.upsert(command.recipe)
     if revisions.isEmpty {
       try payloads.replace(command.revision)
