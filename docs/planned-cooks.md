@@ -26,6 +26,10 @@ partial amount or choose **Bought** to satisfy the request without recording a
 receipt or exact amount. Correcting or removing a purchase keeps its evidence
 and can reopen a request. No choice creates a pantry receipt.
 
+**Bought** and partial purchases apply to the requirement and request shown
+when the cook chose the action. When that contribution changes before the
+purchase is recorded, Planning refreshes it so the cook can review it again.
+
 Exact compatible purchases can reduce a numeric remainder. This slice compares
 the same authored unit and package, with no inferred conversions, fuzzy totals
 or aggregation across Plans. Incompatible purchase evidence is retained but
@@ -44,18 +48,21 @@ ingredient. An undecided or competing group does not prevent Start.
 
 An explicit version or yield change recomputes requirements from the pinned
 Recipe. Decisions carry forward for stable ingredient IDs whose requirements
-did not change. Changed requirements start unchecked and show prior decisions,
-including manual shopping wording. New ingredients are unchecked. Removed
-ingredients retain their earlier decisions and purchases outside active
-shopping. When old and new amounts are exact and compatible, the review shows
-the difference. Reconfirming a changed request may apply earlier compatible
-purchase evidence to its new amount.
+did not change. Changed requirements start unchecked and show the prior
+requirements, including those the cook had left unchecked. Earlier decisions
+retain their shopping wording. New ingredients are unchecked. Removed
+ingredients show their last requirements, earlier choices and purchases
+outside active shopping. When old and new amounts are exact and compatible,
+the review shows the difference. Reconfirming a changed request may apply
+earlier compatible purchase evidence to its new amount.
 
 Cancellation removes the Plan's outstanding shopping but keeps its purchase
 history. Deletion removes the Plan from ordinary presentation without removing
 its Recipe or any independently owned Cooking Session. The planning evidence
 and observed deletion markers remain available for restoration. A Plan with
-purchases or linked Sessions asks for confirmation before deletion.
+purchases or linked Sessions asks for confirmation before deletion. If those
+records change before deletion, review the refreshed Plan and request deletion
+again.
 
 ## Start Cooking and Plan Again
 
@@ -66,10 +73,17 @@ Start and Finish leave outstanding shopping active. Later Plan corrections do
 not rewrite what happened in the Session.
 
 One local write accepts the Session root and its Plan link. Opening a linked
-Plan goes to its Session, while Planning Details remains available. Independent
-offline starts keep both Sessions and expose both links. **Plan Again** creates
-an independent undated Plan at the same pinned yield and version, without
-carrying readiness, purchase satisfaction, or Sessions forward.
+Plan goes to its Session, while Planning Details remains available. From a
+Session started through Planning, **Planning Details** opens its original Plan
+and advisory context. A deleted Plan or one awaiting synchronized evidence
+can appear as unavailable. Independent offline starts keep both Sessions and
+expose both links. **Plan Again** creates an independent undated Plan at the
+same pinned yield and version with fresh readiness and shopping decisions.
+
+Pending Starts retain their exact Session and operation identities, start time,
+pinned choices, and component ratios across closing Planning and relaunch.
+Unreadable local delivery data stays in place and blocks the attempt. Reset
+clears the active Kitchen's scoped delivery records and retires open prompts.
 
 ## Undo and Redo
 

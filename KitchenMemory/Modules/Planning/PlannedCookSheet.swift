@@ -7,6 +7,7 @@ import SwiftUI
 
 struct PlannedCookSheet: View {
   let service: PlannedCooks
+  let startDelivery: PlannedCookStartDelivery
   let destination: PlannedCookSheetDestination
   @Environment(\.organizationHistory) private var history
   @Environment(\.storeRefresh) private var storeRefresh
@@ -20,10 +21,7 @@ struct PlannedCookSheet: View {
     NavigationStack(path: $path) {
       root
         .navigationDestination(for: PlannedCook.ID.self) { id in
-          PlannedCookDetail(
-            service: service, id: id, changed: refresh, openSession: openSession,
-            selectPlan: { path = [$0] }
-          )
+          detail(id)
         }
         .toolbar {
           ToolbarItem(placement: .cancellationAction) { Button(.actionDone) { dismiss() } }
@@ -35,6 +33,11 @@ struct PlannedCookSheet: View {
 #if os(macOS)
     .frame(minWidth: 500, minHeight: 560)
 #endif
+  }
+
+  private func detail(_ id: PlannedCook.ID) -> some View {
+    PlannedCookDetail(service: service, startDelivery: startDelivery, id: id, changed: refresh,
+                      openSession: openSession, selectPlan: { path = [$0] })
   }
 
   @ViewBuilder
@@ -57,6 +60,8 @@ struct PlannedCookSheet: View {
       .navigationTitle(PlanningString.plans)
     case .shopping:
       shopping
+    case let .plan(id):
+      detail(id)
     }
   }
 
@@ -86,7 +91,7 @@ struct PlannedCookSheet: View {
       ForEach(groups) { plan in
         Section {
           ForEach(plan.shopping) { item in
-            ShoppingContributionRow(item: item) { apply($0, in: plan.id) }
+            ShoppingContributionRow(planID: plan.id, item: item, apply: apply)
           }
         } header: {
           NavigationLink(plan.requirements.recipeTitle, value: plan.id)
@@ -99,12 +104,11 @@ struct PlannedCookSheet: View {
     .navigationTitle(PlanningString.shopping)
   }
 
-  private func apply(_ change: PlannedCookChange, in id: PlannedCook.ID) {
+  private func apply(_ command: PlannedCookHistoryCommand) {
     guard let history else { failed = true; return }
     Task {
-      if await history.applyPlanning(.change(id, change)) {
-        refresh()
-      } else { failed = true }
+      if !(await history.applyPlanning(command)) { failed = true }
+      refresh()
     }
   }
 

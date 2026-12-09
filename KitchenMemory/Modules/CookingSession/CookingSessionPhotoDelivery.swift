@@ -7,6 +7,18 @@ import KitchenKit
 
 @MainActor
 extension CookingSessionDelivery {
+  /// Clears file-owned work before shared deletion, surfacing cleanup failure to the reset owner.
+  func prepareForKitchenReset() throws {
+    do { try photoStore?.reset() } catch {
+      photoDeliveryFailed = true
+      throw error
+    }
+    photoImportTokens.removeAll()
+    photoBatches = []
+    photoDeliveryFailed = false
+  }
+
+
   var hasApprovedPhotoWork: Bool { photoBatches.contains { $0.phase == .approved } || photoDeliveryFailed }
 
   func beginPhotoImport(_ sessionID: CookingSession.ID) -> UUID? {

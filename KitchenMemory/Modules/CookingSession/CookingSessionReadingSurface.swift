@@ -23,6 +23,7 @@ struct CookingSessionReadingSurface<Context: View>: View {
   @Environment(\.locale) private var locale
   @Environment(\.cookingSessionComposerOrigin) private var composerOrigin
   @Environment(\.cookingTimers) private var timers
+  @Environment(\.sessionPhotoCaptions) private var photoCaptions
 
   private var preference: CookingSessionReadingPreference { model.readingPreference(for: session) }
 
@@ -59,7 +60,8 @@ struct CookingSessionReadingSurface<Context: View>: View {
             CookingSessionAlternativeChoices(model: model, session: session)
             CookingSessionInstructionList(model: model, session: session)
             CookingSessionEntriesView(model: model, session: session)
-            if session.lifecycle == .active || !session.photos.isEmpty {
+            if session.lifecycle == .active || !session.photos.isEmpty
+              || photoCaptions?.edits.contains(where: { $0.id.sessionID == session.id }) == true {
               CookingSessionPhotosView(model: model, session: session)
             }
           }

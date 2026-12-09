@@ -16,6 +16,7 @@ struct CookingSessionPhotosView: View {
   let session: CookingSessionProjection
   @Environment(\.locale) private var locale
   @Environment(\.organizationHistory) private var history
+  @Environment(\.sessionPhotoCaptions) private var photoCaptions
   @State private var pickingFiles = false
   @State private var takingPhoto = false
   @State private var showingFailure = false
@@ -30,6 +31,12 @@ struct CookingSessionPhotosView: View {
 
   var body: some View {
     CookingSessionCard(title: .sessionPhotosTitle, symbol: "photo.on.rectangle") {
+      ForEach(interruptedCaptions) { edit in
+        SessionPhotoCaptionRecovery(edit: edit, discard: {
+          photoCaptions?.discard(edit.id.photoID, sessionID: session.id)
+          history?.refreshAvailability()
+        }, copyFailed: { showingFailure = true })
+      }
       ForEach(session.photos) { photo in
         CookingSessionPhotoRow(model: model, session: session, photo: photo)
       }
@@ -84,6 +91,12 @@ struct CookingSessionPhotosView: View {
       .ignoresSafeArea()
     }
     #endif
+  }
+
+  private var interruptedCaptions: [SessionPhotoCaptionDrafts.Edit] {
+    (photoCaptions?.edits ?? []).filter { edit in
+      edit.id.sessionID == session.id && (!active || !session.photos.contains { $0.id == edit.id.photoID })
+    }
   }
 
   #if os(iOS)
@@ -210,10 +223,15 @@ private struct CookingSessionPhotoRow: View {
   let session: CookingSessionProjection
   let photo: SessionPhoto
   @State private var editingCaption = false
-  @State private var draftCaption: String?
+  @State private var fallbackCaptions = SessionPhotoCaptionDrafts()
+  @State private var confirmsCaptionDiscard = false
   @State private var confirmsWithdrawal = false
   @Environment(\.locale) private var locale
   @Environment(\.organizationHistory) private var history
+  @Environment(\.sessionPhotoCaptions) private var photoCaptions
+
+  private var captions: SessionPhotoCaptionDrafts { photoCaptions ?? fallbackCaptions }
+  private var draftCaption: String? { captions.text(for: photo.id, sessionID: session.id) }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -231,10 +249,15 @@ private struct CookingSessionPhotoRow: View {
           }
           Button(.sessionPhotosWithdraw, role: .destructive) { confirmsWithdrawal = true }
         }
-        if editingCaption { captionEditor }
+        if editingCaption || draftCaption != nil { captionEditor }
       }
     }
     .onDisappear { clearCaptionGuard() }
+    .confirmationDialog(.sessionPhotosCaptionUnsavedTitle, isPresented: $confirmsCaptionDiscard,
+                        titleVisibility: .visible) {
+      Button(.sessionPhotosCaptionDiscard, role: .destructive) { endCaptionEditing() }
+      Button(.actionCancel, role: .cancel) {}
+    }
     .confirmationDialog(.sessionPhotosWithdraw, isPresented: $confirmsWithdrawal) {
       Button(.sessionPhotosWithdraw, role: .destructive) {
         if let history {
@@ -251,7 +274,7 @@ private struct CookingSessionPhotoRow: View {
   private var captionEditor: some View {
     VStack(alignment: .leading, spacing: 8) {
       TextField(.sessionPhotosCaption, text: Binding(get: { draftCaption ?? photo.caption ?? "" }, set: { value in
-        draftCaption = value.utf8.elementsEqual((photo.caption ?? "").utf8) ? nil : value
+        captions.update(value, photo: photo, sessionID: session.id)
         if draftCaption != nil {
           history?.editingPhotoID = photo.id
           history?.editingPhotoSessionID = session.id
@@ -259,11 +282,15 @@ private struct CookingSessionPhotoRow: View {
         } else { clearCaptionGuard() }
       }))
       HStack {
-        Button(.actionCancel, role: .cancel) { endCaptionEditing() }
+        Button(.actionCancel, role: .cancel) {
+          if draftCaption != nil { confirmsCaptionDiscard = true } else { endCaptionEditing() }
+        }
         Button(.sessionEntryActionSave) {
           guard let text = draftCaption else { endCaptionEditing(); return }
           let save: (Bool) -> Void = { accepted in
-            if accepted, draftCaption?.utf8.elementsEqual(text.utf8) == true { endCaptionEditing() }
+            guard accepted else { return }
+            captions.didSave(text, photoID: photo.id, sessionID: session.id)
+            if draftCaption == nil { editingCaption = false; clearCaptionGuard() }
           }
           revise(caption: text.isEmpty ? nil : text, target: photo.target, completion: save)
         }
@@ -273,7 +300,7 @@ private struct CookingSessionPhotoRow: View {
 
   private func endCaptionEditing() {
     editingCaption = false
-    draftCaption = nil
+    captions.discard(photo.id, sessionID: session.id)
     clearCaptionGuard()
   }
 

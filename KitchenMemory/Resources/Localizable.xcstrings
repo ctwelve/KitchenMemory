@@ -4465,6 +4465,102 @@
         "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Tirar foto"}}
       }
     },
+    "session.photos.caption.unsaved.title" : {
+      "comment" : "Unsaved Session photo caption: unsaved.title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de-DE" : {"stringUnit" : {"state" : "translated", "value" : "Ungespeicherte Bildunterschrift"}},
+        "en-GB" : {"stringUnit" : {"state" : "translated", "value" : "Unsaved Photo Caption"}},
+        "en-US" : {"stringUnit" : {"state" : "translated", "value" : "Unsaved Photo Caption"}},
+        "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "Pie de foto sin guardar"}},
+        "es-MX" : {"stringUnit" : {"state" : "translated", "value" : "Pie de foto sin guardar"}},
+        "fr-CA" : {"stringUnit" : {"state" : "translated", "value" : "Légende de photo non enregistrée"}},
+        "fr-FR" : {"stringUnit" : {"state" : "translated", "value" : "Légende de photo non enregistrée"}},
+        "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "Didascalia della foto non salvata"}},
+        "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "写真のキャプションが未保存です"}},
+        "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Legenda da foto não salva"}}
+      }
+    },
+    "session.photos.caption.unsaved.message" : {
+      "comment" : "Unsaved Session photo caption: unsaved.message.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de-DE" : {"stringUnit" : {"state" : "translated", "value" : "Speichere die Bildunterschrift vor dem Abschließen oder verwirf die Änderungen."}},
+        "en-GB" : {"stringUnit" : {"state" : "translated", "value" : "Save the caption before finishing, or discard the unsaved changes."}},
+        "en-US" : {"stringUnit" : {"state" : "translated", "value" : "Save the caption before finishing, or discard the unsaved changes."}},
+        "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "Guarda el pie de foto antes de finalizar o descarta los cambios sin guardar."}},
+        "es-MX" : {"stringUnit" : {"state" : "translated", "value" : "Guarda el pie de foto antes de finalizar o descarta los cambios sin guardar."}},
+        "fr-CA" : {"stringUnit" : {"state" : "translated", "value" : "Enregistrez la légende avant de terminer, ou abandonnez les modifications."}},
+        "fr-FR" : {"stringUnit" : {"state" : "translated", "value" : "Enregistrez la légende avant de terminer, ou abandonnez les modifications."}},
+        "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "Salva la didascalia prima di terminare oppure scarta le modifiche non salvate."}},
+        "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "完了する前にキャプションを保存するか、未保存の変更を破棄してください。"}},
+        "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Salve a legenda antes de finalizar ou descarte as alterações não salvas."}}
+      }
+    },
+    "session.photos.caption.unsaved.interrupted" : {
+      "comment" : "Unsaved Session photo caption: unsaved.interrupted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de-DE" : {"stringUnit" : {"state" : "translated", "value" : "Dieses Foto kann derzeit nicht bearbeitet werden. Deine ungespeicherte Bildunterschrift ist noch vorhanden."}},
+        "en-GB" : {"stringUnit" : {"state" : "translated", "value" : "This photo is not currently editable. Your unsaved caption is still here."}},
+        "en-US" : {"stringUnit" : {"state" : "translated", "value" : "This photo is not currently editable. Your unsaved caption is still here."}},
+        "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "Esta foto no se puede editar en este momento. El pie de foto sin guardar sigue aquí."}},
+        "es-MX" : {"stringUnit" : {"state" : "translated", "value" : "Esta foto no se puede editar en este momento. El pie de foto sin guardar sigue aquí."}},
+        "fr-CA" : {"stringUnit" : {"state" : "translated", "value" : "Cette photo ne peut pas être modifiée pour le moment. Votre légende non enregistrée est toujours disponible."}},
+        "fr-FR" : {"stringUnit" : {"state" : "translated", "value" : "Cette photo ne peut pas être modifiée pour le moment. Votre légende non enregistrée est toujours disponible."}},
+        "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "Questa foto non è attualmente modificabile. La didascalia non salvata è ancora disponibile."}},
+        "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "この写真は現在編集できません。未保存のキャプションは残っています。"}},
+        "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Esta foto não pode ser editada no momento. Sua legenda não salva ainda está aqui."}}
+      }
+    },
+    "session.photos.caption.discard" : {
+      "comment" : "Unsaved Session photo caption: discard.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de-DE" : {"stringUnit" : {"state" : "translated", "value" : "Änderungen der Bildunterschrift verwerfen"}},
+        "en-GB" : {"stringUnit" : {"state" : "translated", "value" : "Discard Caption Changes"}},
+        "en-US" : {"stringUnit" : {"state" : "translated", "value" : "Discard Caption Changes"}},
+        "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "Descartar cambios del pie de foto"}},
+        "es-MX" : {"stringUnit" : {"state" : "translated", "value" : "Descartar cambios del pie de foto"}},
+        "fr-CA" : {"stringUnit" : {"state" : "translated", "value" : "Abandonner les modifications de la légende"}},
+        "fr-FR" : {"stringUnit" : {"state" : "translated", "value" : "Abandonner les modifications de la légende"}},
+        "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "Scarta le modifiche alla didascalia"}},
+        "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "キャプションの変更を破棄"}},
+        "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Descartar alterações da legenda"}}
+      }
+    },
+    "session.photos.caption.discard-and-finish" : {
+      "comment" : "Unsaved Session photo caption: discard-and-finish.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de-DE" : {"stringUnit" : {"state" : "translated", "value" : "Änderungen verwerfen und abschließen"}},
+        "en-GB" : {"stringUnit" : {"state" : "translated", "value" : "Discard Caption Changes and Finish"}},
+        "en-US" : {"stringUnit" : {"state" : "translated", "value" : "Discard Caption Changes and Finish"}},
+        "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "Descartar cambios y finalizar"}},
+        "es-MX" : {"stringUnit" : {"state" : "translated", "value" : "Descartar cambios y finalizar"}},
+        "fr-CA" : {"stringUnit" : {"state" : "translated", "value" : "Abandonner les modifications et terminer"}},
+        "fr-FR" : {"stringUnit" : {"state" : "translated", "value" : "Abandonner les modifications et terminer"}},
+        "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "Scarta le modifiche e termina"}},
+        "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "変更を破棄して完了"}},
+        "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Descartar alterações e finalizar"}}
+      }
+    },
+    "session.photos.caption.copy" : {
+      "comment" : "Unsaved Session photo caption: copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de-DE" : {"stringUnit" : {"state" : "translated", "value" : "Ungespeicherte Bildunterschrift kopieren"}},
+        "en-GB" : {"stringUnit" : {"state" : "translated", "value" : "Copy Unsaved Caption"}},
+        "en-US" : {"stringUnit" : {"state" : "translated", "value" : "Copy Unsaved Caption"}},
+        "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "Copiar pie de foto sin guardar"}},
+        "es-MX" : {"stringUnit" : {"state" : "translated", "value" : "Copiar pie de foto sin guardar"}},
+        "fr-CA" : {"stringUnit" : {"state" : "translated", "value" : "Copier la légende non enregistrée"}},
+        "fr-FR" : {"stringUnit" : {"state" : "translated", "value" : "Copier la légende non enregistrée"}},
+        "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "Copia la didascalia non salvata"}},
+        "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "未保存のキャプションをコピー"}},
+        "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Copiar legenda não salva"}}
+      }
+    },
     "session.photos.caption" : {
       "comment" : "Kitchen Memory session photos caption.",
       "extractionState" : "manual",
@@ -4623,6 +4719,72 @@
         "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "Non è stato possibile preparare o salvare le foto."}},
         "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "写真を準備または保存できませんでした。"}},
         "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Não foi possível preparar ou salvar as fotos."}}
+      }
+    },
+    "session.photos.finish-resume-attach" : {
+      "comment": "Explicitly resume a stopped Session before attaching pending photos.",
+      "extractionState": "manual",
+      "localizations": {
+        "de-DE": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fortsetzen und Fotos anhängen"
+          }
+        },
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume and Attach Photos"
+          }
+        },
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume and Attach Photos"
+          }
+        },
+        "es-ES": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reanudar y adjuntar fotos"
+          }
+        },
+        "es-MX": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reanudar y adjuntar fotos"
+          }
+        },
+        "fr-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprendre et joindre les photos"
+          }
+        },
+        "fr-FR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprendre et joindre les photos"
+          }
+        },
+        "it-IT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riprendi e allega le foto"
+          }
+        },
+        "ja-JP": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再開して写真を添付"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retomar e anexar fotos"
+          }
+        }
       }
     },
     "session.photos.finish-attach" : {

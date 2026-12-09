@@ -43,6 +43,11 @@ removing local staging files or starting another action. Files can remain after
 an interruption at the local cleanup boundary. They are not evidence of an
 additional attachment.
 
+Staging files are isolated by Kitchen Owner, managed-store scope and Kitchen.
+Older unscoped development files stay untouched for manual recovery; opening a
+new scope never adopts or deletes them. Reset must clear the active scope's
+local work successfully before deleting the shared library.
+
 Before local Finish, a person can attach reviewed photos, discard unsubmitted
 work or return. If acceptance may already have happened, the app offers retry or
 return until it can determine that outcome. A remote Finish leaves the pending
@@ -52,6 +57,18 @@ staging where safe, or leave it in place. A Continuation never inherits already
 accepted attachments automatically. A transferred photo can name only the
 Continuation’s verified source Session. Recipe copies, if requested independently,
 need their own authorized media owner and do not transfer Session ownership.
+
+For a Stopped Session, the attachment choice explicitly says **Resume and Attach
+Photos**. It resumes the same cook before accepting any attachment, then returns
+to the remaining Finish decisions. A failed or uncertain delivery retains the
+original work for retry.
+
+Edits to an accepted photo's caption require an explicit **Save**. Unsaved text
+belongs to its library window and survives replacement of the photo row or a
+remote Finish. Local Finish warns before discarding it; returning allows the
+person to Save while the Session is editable. If the photo is no longer
+editable, the window retains the exact text for Copy or explicit Discard.
+Saving an earlier submission never clears newer typing entered during delivery.
 
 ## Undo and retention
 
@@ -63,6 +80,11 @@ for every restored item. An unsafe reversal does not create a reciprocal action.
 Inactive Sessions and external evidence still enforce the existing history
 boundaries. While an inline caption is actually dirty, its draft does not become
 an app action and its editing takes precedence over the relevant reversal.
+
+Adding a Finished Session photo to a Recipe gallery earns the same Undo/Redo
+step as an ordinary gallery addition. Undo removes that gallery membership while
+retaining the Finished Session reference and its exact bytes. Redo restores the
+same gallery photo; neither direction changes the source Session.
 
 Session withdrawal, Delete and history rotation do not reclaim accepted payloads.
 There is no general asset collector in this slice. A future collector must prove

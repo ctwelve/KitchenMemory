@@ -171,10 +171,28 @@ final class CookingTimers {
     return accept(timers.filter { !ids.contains($0.id) }, invalidateAlerts: ids)
   }
 
-  /// An explicit Kitchen reset clears private local timer names and pending alerts.
+  /// Clears readable timer work without treating a failed read as an empty collection.
   @discardableResult
   func clear() -> Bool {
     accept([], invalidateAlerts: Set(timers.map(\.id)))
+  }
+
+  /// The authorized destructive reset may replace unreadable local timer work.
+  /// A failed write must reach the library reset boundary before shared data is deleted.
+  func resetForKitchenReset() throws {
+    do {
+      try store.save([])
+    } catch {
+      storageFailed = true
+      throw error
+    }
+    let ids = Set(timers.map(\.id))
+    timers = []
+    announced = [:]
+    readFailed = false
+    storageFailed = false
+    alerts.remove(ids)
+    queueAlertReconciliation()
   }
 
   /// The status derives from the persisted deadline; expiry never writes Session evidence.

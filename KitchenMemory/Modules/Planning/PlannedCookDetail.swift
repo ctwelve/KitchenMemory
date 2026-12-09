@@ -7,6 +7,7 @@ import SwiftUI
 
 struct PlannedCookDetail: View {
   let service: PlannedCooks
+  let startDelivery: PlannedCookStartDelivery
   @Environment(\.organizationHistory) private var history
   @Environment(\.storeRefresh) private var storeRefresh
   let id: PlannedCook.ID
@@ -17,9 +18,8 @@ struct PlannedCookDetail: View {
   @Environment(\.locale) private var locale
   @State private var plan: PlannedCook?
   @State private var failed = false
-  @State private var confirmingDelete = false
-  @AppStorage("cookingSessions.pendingPlannedStarts") private var pendingStartData = Data()
-  @State private var scales: PlannedCookComponentScales?
+  @State private var deleteConsent: PlannedCookDeletionConsent?
+  @State private var scales: PlannedCookStartPrompt?
   @State private var componentIssue: RecipeComponentError?
   @State private var startSelectionChanged = false
   @State private var repeatPlanID = PlannedCook.ID()
@@ -35,7 +35,7 @@ struct PlannedCookDetail: View {
           if !plan.shopping.isEmpty {
             Section(PlanningString.shopping) {
               ForEach(plan.shopping) { item in
-                ShoppingContributionRow(item: item, apply: apply)
+                ShoppingContributionRow(planID: plan.id, item: item, apply: submit)
               }
             }
           }
@@ -59,15 +59,17 @@ struct PlannedCookDetail: View {
       CookingSessionComponentScaleSheet(requests: prompt.requests) { values in
         guard scales?.id == prompt.id else { return }
         scales = nil
-        startCooking(final: prompt.intention.adding(values))
+        deliverStart { try startDelivery.resume(prompt, ratios: values) }
       }
     }
     .confirmationDialog(
-      PlanningString.delete, isPresented: $confirmingDelete, titleVisibility: .visible
-    ) {
-      Button(PlanningString.delete, role: .destructive) { delete() }
+      PlanningString.delete,
+      isPresented: Binding(get: { deleteConsent != nil }, set: { if !$0 { deleteConsent = nil } }),
+      titleVisibility: .visible, presenting: deleteConsent
+    ) { consent in
+      Button(PlanningString.delete, role: .destructive) { delete(consent) }
       Button(.actionCancel, role: .cancel) {}
-    } message: {
+    } message: { _ in
       Text(PlanningString.deleteMessage)
     }
   }
@@ -101,31 +103,32 @@ struct PlannedCookDetail: View {
 }
 
 private extension PlannedCookDetail {
-  func startCooking(final: PlannedCookStartIdentity? = nil) {
+  func startCooking() {
     guard let plan else { return }
-    let intention = final ?? pendingStart ?? PlannedCookStartIdentity(selection: .init(plan: plan))
-    pendingStart = intention
+    deliverStart { try startDelivery.start(plan) }
+  }
+
+  private func deliverStart(_ attempt: () throws -> PlannedCookStartDelivery.Result) {
     componentIssue = nil
     do {
-      let started = try service.startCooking(
-        id, sessionID: intention.sessionID, operationID: intention.operationID, startedAt: intention.time,
-        componentWorkingRatios: intention.workingRatios, expectedSelection: intention.selection
-      )
-      pendingStart = nil
-      self.plan = started
-      changed()
-      if started.sessionLinks.count == 1, let session = started.sessionLinks.first, !openSession(session.id) {
-        failed = true
+      switch try attempt() {
+      case let .started(started):
+        plan = started
+        changed()
+        if started.sessionLinks.count == 1, let session = started.sessionLinks.first, !openSession(session.id) {
+          failed = true
+        }
+      case let .scales(prompt):
+        scales = prompt
       }
-    } catch let RecipeComponentError.workingScalesRequired(requests) {
-      scales = .init(intention: intention, requests: requests)
     } catch let error as RecipeComponentError {
       componentIssue = error
-      if !error.canRetrySessionStart { pendingStart = nil }
     } catch PlannedCookError.startSelectionChanged {
-      pendingStart = nil
       startSelectionChanged = true
-    } catch { failed = true }
+    } catch {
+      refresh()
+      failed = true
+    }
   }
 
   private func planAgain() {
@@ -226,15 +229,17 @@ private extension PlannedCookDetail {
         Button(PlanningString.cancel, role: .destructive) { apply(.cancel) }
       }
       Button(PlanningString.delete, role: .destructive) {
-        if plan.deletionNeedsConfirmation { confirmingDelete = true } else { delete() }
+        let consent = PlannedCookDeletionConsent(plan: plan)
+        if plan.deletionNeedsConfirmation { deleteConsent = consent } else { delete(consent) }
       }
     }
   }
 
-  private func delete() {
+  private func delete(_ consent: PlannedCookDeletionConsent) {
     guard let history else { failed = true; return }
     Task {
-      guard await history.applyPlanning(.change(id, .delete)) else {
+      guard await history.applyPlanning(.delete(consent)) else {
+        refresh()
         failed = true
         return
       }
@@ -251,9 +256,19 @@ private extension PlannedCookDetail {
       } catch { failed = true }
       return
     }
+    submit(.change(id, change))
+  }
+
+  private func submit(_ command: PlannedCookHistoryCommand) {
     guard let history else { failed = true; return }
     Task {
-      guard await history.applyPlanning(.change(id, change)) else { return }
+      guard await history.applyPlanning(command) else {
+        if case .purchase = command {
+          refresh()
+          failed = true
+        }
+        return
+      }
       refresh()
       changed()
     }
@@ -273,42 +288,5 @@ private extension PlannedCookDetail {
       let retained = try service.plan(id: id)
       plan = retained?.isDeleted == false ? retained : nil
     } catch { failed = true }
-  }
-}
-
-private extension PlannedCookDetail {
-  /// Keep the exact start request across Sheet teardown and app relaunch. This
-  /// is local delivery state, not a Plan operation or synced progress.
-  private var pendingStart: PlannedCookStartIdentity? {
-    get { pendingStarts[id.rawValue.uuidString] }
-    nonmutating set {
-      var values = pendingStarts
-      values[id.rawValue.uuidString] = newValue
-      if let encoded = try? JSONEncoder().encode(values) { pendingStartData = encoded }
-    }
-  }
-
-  private var pendingStarts: [String: PlannedCookStartIdentity] {
-    (try? JSONDecoder().decode([String: PlannedCookStartIdentity].self, from: pendingStartData)) ?? [:]
-  }
-}
-
-private struct PlannedCookComponentScales: Identifiable {
-  let id = UUID()
-  let intention: PlannedCookStartIdentity
-  let requests: [RecipeComponentScaleRequest]
-}
-
-private struct PlannedCookStartIdentity: Codable {
-  var sessionID = CookingSession.ID()
-  var operationID = PlannedCookOperation.ID()
-  var time = Date()
-  let selection: PlannedCookStartSelection
-  var workingRatios: [RecipeComponentWorkingRatio]?
-
-  func adding(_ values: [RecipeComponentWorkingRatio]) -> Self {
-    var next = self
-    next.workingRatios = mergeComponentScales(workingRatios, values)
-    return next
   }
 }

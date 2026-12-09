@@ -23,6 +23,8 @@ struct ContentView: View {
   @SceneStorage("recipeOrganization.logicalSceneID") private var logicalSceneID = UUID().uuidString
   @State private var organizationHistory: OrganizationHistoryPresentation?
   @State private var smartFolderWindow = SmartFolderWindow()
+  @State private var photoCaptions = SessionPhotoCaptionDrafts()
+  @State private var captionScope: UUID?
   @State private var activeSheet: ActiveRecipeSheet?
   @State private var planningSheet: PlannedCookSheetDestination?
   @State private var columnVisibility = LibraryNavigationPolicy.initialVisibility
@@ -43,6 +45,8 @@ struct ContentView: View {
             .environment(\.recipeSessionObservations, RecipeSessionObservationEnvironment(
               sessions: dependencies.cookingSessions, library: dependencies.libraryModel
             ))
+            .environment(\.plannedCookLinks, .init(service: dependencies.plannedCooks,
+              open: { openPlanning(.plan($0)) }))
             .modifier(CookingTimerHost(timers: dependencies.cookingTimers))
         }
       } else {
@@ -60,6 +64,11 @@ struct ContentView: View {
       guard let registry = preparedApp?.organizationHistory,
             let sceneID = UUID(uuidString: logicalSceneID) else { return }
       let presentation = registry.presentation(for: sceneID)
+      if captionScope != registry.generation {
+        photoCaptions.reset()
+        captionScope = registry.generation
+      }
+      presentation.photoCaptionDrafts = photoCaptions
       organizationHistory = presentation
       presentation.updateLocale(locale)
       await presentation.open()
@@ -150,6 +159,7 @@ struct ContentView: View {
       actions: libraryActions, isAvailable: activeSheet == nil && planningSheet == nil && !isShowingResetConfirmation
     ))
     .environment(\.storeRefresh, preparedApp?.storeRefresh)
+    .environment(\.sessionPhotoCaptions, photoCaptions)
   }
 
   private var shellPresentation: AppShellPresentation {
@@ -238,7 +248,8 @@ struct ContentView: View {
 #endif
 
   private func planningContent(_ dependencies: PreparedApp, destination: PlannedCookSheetDestination) -> some View {
-    PlannedCookSheet(service: dependencies.plannedCooks, destination: destination) { id in
+    PlannedCookSheet(service: dependencies.plannedCooks, startDelivery: dependencies.plannedStartDelivery,
+      destination: destination) { id in
       dependencies.cookingSessionRepository.refreshFromPersistentStore()
       dependencies.sessionModel.reload(preservingNavigation: true)
       let accepted = dependencies.sessionModel.selectSession(id) || dependencies.sessionModel.observeFinishedSession(id)

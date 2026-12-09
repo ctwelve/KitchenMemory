@@ -267,8 +267,8 @@ final class CookingSessionDelivery {
     store.entryDrafts = entryDrafts
   }
 
-  /// Called only after the durable Kitchen reset succeeds, matching the existing
-  /// presentation-store reset (including local selection and visit timestamps).
+  /// Called only after local cleanup and the durable Kitchen reset succeed.
+  /// No disk read here may resurrect work from the retired library.
   func reset() {
     store.clear()
     outbox = CookingSessionOutbox(persistedCommands: [])
@@ -276,8 +276,8 @@ final class CookingSessionDelivery {
     entryDrafts = []
     pendingHistoryPublication = nil
     photoImportTokens.removeAll()
-    do { try photoStore?.reset() } catch { photoDeliveryFailed = true }
-    reloadPhotoStaging()
+    photoBatches = []
+    photoDeliveryFailed = false
   }
 
   private func persistCommands() {

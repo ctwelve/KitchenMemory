@@ -6,14 +6,17 @@ import KitchenKit
 import SwiftUI
 
 struct ShoppingContributionRow: View {
+  let planID: PlannedCook.ID
   let item: PlannedCookShoppingRequest
-  let apply: (PlannedCookChange) -> Void
+  let apply: (PlannedCookHistoryCommand) -> Void
   @Environment(\.locale) private var locale
   @State private var editor: Editor?
 
-  enum Editor: String, Identifiable {
-    case request, partial
-    var id: Self { self }
+  private struct Editor: Identifiable {
+    enum Kind: Hashable { case request, partial }
+    let kind: Kind
+    let item: PlannedCookShoppingRequest
+    var id: Kind { kind }
   }
 
   var body: some View {
@@ -33,21 +36,22 @@ struct ShoppingContributionRow: View {
           .foregroundStyle(.secondary)
       }
       Menu(PlanningString.purchaseActions) {
-        Button(PlanningString.bought) { apply(.purchase(item.id, .bought)) }
-        Button(PlanningString.partial) { editor = .partial }
-        Button(PlanningString.editRequest) { editor = .request }
+        Button(PlanningString.bought) { apply(.purchase(planID, request: item, kind: .bought)) }
+        Button(PlanningString.partial) { editor = .init(kind: .partial, item: item) }
+        Button(PlanningString.editRequest) { editor = .init(kind: .request, item: item) }
       }
       .accessibilityHint(Text(formatter.ingredient(item.ingredient)))
     }
     .sheet(item: $editor) { editor in
       PlanningAmountEditor(
-        title: editor == .partial ? PlanningString.partial : PlanningString.editRequest,
-        ingredient: item.ingredient, initialRequest: editor == .request ? item.requested : nil,
-        allowsWording: editor == .request
+        title: editor.kind == .partial ? PlanningString.partial : PlanningString.editRequest,
+        ingredient: editor.item.ingredient, initialRequest: editor.kind == .request ? editor.item.requested : nil,
+        allowsWording: editor.kind == .request
       ) { amount in
-        switch (editor, amount) {
-        case let (.partial, .exact(measure)): apply(.purchase(item.id, .partial(measure)))
-        case (.request, _): apply(.readiness(item.id, .needToBuy(amount)))
+        switch (editor.kind, amount) {
+        case let (.partial, .exact(measure)):
+          apply(.purchase(planID, request: editor.item, kind: .partial(measure)))
+        case (.request, _): apply(.change(planID, .readiness(editor.item.id, .needToBuy(amount))))
         default: break
         }
       }

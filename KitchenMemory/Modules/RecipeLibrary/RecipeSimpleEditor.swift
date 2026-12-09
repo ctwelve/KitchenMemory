@@ -120,9 +120,11 @@ struct IngredientInterpretationReview: View {
               Text(conflict.proposed.originalText).font(.headline)
               let proposal = structured(conflict.proposed)
               Text(RecipePresentationFormatter(locale: locale).ingredient(proposal))
-              ViewThatFits(in: .horizontal) {
-                HStack { choices(conflict.id) }
-                VStack(alignment: .leading) { choices(conflict.id) }
+              if let prior = text.ingredientLine(conflict.id)?.ingredient {
+                ViewThatFits(in: .horizontal) {
+                  HStack { choices(conflict, prior: prior) }
+                  VStack(alignment: .leading) { choices(conflict, prior: prior) }
+                }
               }
             }
             .accessibilityElement(children: .contain)
@@ -160,14 +162,14 @@ struct IngredientInterpretationReview: View {
     return value
   }
 
-  private func choices(_ id: RecipeIngredient.ID) -> some View {
+  private func choices(_ conflict: IngredientTextReconciliation.Conflict, prior: RecipeIngredient) -> some View {
     Group {
-      Button(.recipeEditorKeepDetails) { resolve(id, accept: false) }
-      Button(.recipeEditorAcceptInterpretation) { resolve(id, accept: true) }
+      Button(.recipeEditorKeepDetails) {
+        editor.perform(.resolveInterpretation(conflict, prior: prior, accepting: false), history: history)
+      }
+      Button(.recipeEditorAcceptInterpretation) {
+        editor.perform(.resolveInterpretation(conflict, prior: prior, accepting: true), history: history)
+      }
     }
-  }
-
-  private func resolve(_ id: RecipeIngredient.ID, accept: Bool) {
-    editor.perform(.resolveInterpretation(id, accepting: accept), history: history)
   }
 }

@@ -55,18 +55,23 @@ library-level panel remains reachable after leaving the Session or losing
 its live navigation context.
 
 The app accepts changes to an atomic device-local file before reconciling
-the corresponding local system notifications. The model reads the file on
-relaunch and computes current remaining or elapsed time. Paused timers
-stay paused. On activation, scheduled notifications reconcile by stable
-timer ID and deadline. A read failure leaves the existing file and pending
-alerts untouched. Scheduling rejection leaves accepted timer state intact
-and visible for retry. The system notification store and local file are
-not one atomic transaction. A termination between them can momentarily
-leave an old alert or omit a replacement until reconciliation. Relaunch
-does not recreate an expired timer's notification. Wall-clock changes,
-system restart, notification limits and delivery settings can affect
-what the OS presents. The persisted deadline, rather than a successfully
-delivered alert, is the record the app uses to recover its display.
+the corresponding local system notifications. The timer file belongs to one
+Kitchen Owner, store, and Kitchen. Each scope uses a digest of that tuple for
+its local directory and notification namespace. The model reopens that scope's
+file and computes remaining or elapsed time. Paused timers stay paused.
+Earlier unscoped timer files remain on disk for manual recovery after their
+original ownership is established.
+
+On activation, the app reconciles scheduled requests by namespace, stable
+timer ID, and deadline. Cancellation and foreground presentation also use
+the active namespace. The system can still deliver a previously queued generic
+alert while the app is inactive. A read failure leaves the file and pending
+alerts untouched. Scheduling rejection leaves accepted timer state visible for
+retry. Termination between the file write and notification reconciliation
+can leave an old alert or omit a replacement until the next reconciliation.
+Relaunch skips expired timer notifications. Wall-clock changes, system restart,
+notification limits, and delivery settings can affect what the system presents.
+The persisted deadline determines the recovered in-app display.
 
 Progress and navigation never own timer state. Instruction completion,
 Stop, Resume, a remote Finish, and a Session disappearing from the view do
@@ -74,10 +79,12 @@ not change the timer. A local Finish with active countdowns offers **Keep
 timers running** or **Cancel running timers**. An explicit cancel applies
 locally to that Session's still-running timers before attempting Finish,
 even if the accepted Finish needs a retry. Paused timers, elapsed
-completions and timers in other Sessions remain untouched. Reset attempts
-to clear the local timer collection along with Session presentation state.
-No timer creates a Fact, Entry, Closing operation, progress state, or
-CloudKit record, and the timer file is excluded from ordinary backup.
+completions and timers in other Sessions remain untouched. The reset contract
+requires clearing the active scope's timer collection before committing the
+shared Kitchen reset. A local read or write failure blocks the shared reset
+and leaves it available for retry. Progress, Facts, Entries, and closure stay
+under Session authority. Timer state stays in the local file, which is excluded
+from ordinary backup.
 
 ## Verification and remaining evidence
 
@@ -86,10 +93,11 @@ and public API availability without contacting a real notification center
 at runtime. A standalone Mac harness exercised a disposable timer file
 across reopen, pause/resume, competing timer identities, elapsed state,
 restart, and selective cancellation. Hosted model tests use the same
-real-file boundary and injected alert probe for denied/allowed
-reconciliation, corruption without overwrite, and preservation across
-instruction progress, navigation, and external Finish. The probe does
-not schedule or cancel the user's notifications or ask for permission.
+real-file boundary for owner, store, and Kitchen isolation on reopen and
+local clear. An injected alert probe exercises denied and allowed
+reconciliation, corruption recovery, and timer preservation across
+instruction progress, navigation, and external Finish. System notification
+permission and presentation remain part of native acceptance.
 
 Still required for native acceptance: signed Mac and physical iPhone/iPad
 walkthroughs with permission denied and allowed, sound off, with Focus,

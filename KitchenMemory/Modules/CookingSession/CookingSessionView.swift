@@ -46,6 +46,7 @@ struct CookingSessionView: View {
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @Environment(\.cookingTimers) private var timers
   @Environment(\.organizationHistory) private var history
+  @Environment(\.sessionPhotoCaptions) private var photoCaptions
 
   private enum FinishAction { case finish, submitDraft, copyDraft, discardDraft }
 
@@ -70,6 +71,7 @@ struct CookingSessionView: View {
         )
         VStack(spacing: 0) {
           CookingSessionReadingSurface(model: model, session: session, layoutMode: layoutMode) {
+            OriginalPlannedCookLink(sessionID: session.id)
             CookingTimerStartButton(sessionID: session.id.rawValue, name: session.snapshot.title)
             if model.currentSessionNeedsStaleNudge {
               CookingSessionStaleNudge(model: model, session: session)
@@ -101,12 +103,25 @@ struct CookingSessionView: View {
       }
       .confirmationDialog(.sessionPhotosFinishTitle, isPresented: $isShowingPhotoFinishOptions,
                           titleVisibility: .visible) {
-        Button(.sessionPhotosFinishAttach) { completePhotoWorkBeforeFinish() }
+        Button(photoCompletionTitle) {
+          completePhotoWorkBeforeFinish()
+        }
         if canDiscardPhotoWorkBeforeFinish {
           Button(.sessionPhotosDiscard, role: .destructive) { discardPhotoWorkBeforeFinish() }
         }
         Button(.actionCancel, role: .cancel) {}
       } message: { Text(.sessionPhotosFinishMessage) }
+      .alert(.sessionPhotosCaptionUnsavedTitle, isPresented: Binding(
+        get: { photoCaptions?.finishWarning == session.id },
+        set: { if !$0 { photoCaptions?.finishWarning = nil } }
+      )) {
+        Button(.actionCancel, role: .cancel) { photoCaptions?.finishWarning = nil }
+        Button(.sessionPhotosCaptionDiscardAndFinish, role: .destructive) {
+          photoCaptions?.discardAll(in: session.id)
+          history?.refreshAvailability()
+          requestFinish()
+        }
+      } message: { Text(.sessionPhotosCaptionUnsavedMessage) }
       .confirmationDialog(
         .sessionFinishDraftTitle,
         isPresented: $isShowingDraftFinishOptions,
@@ -224,6 +239,7 @@ struct CookingSessionView: View {
 
   private func requestFinish() {
     guard canFinish else { return }
+    guard photoCaptions?.permitsFinish(session.id) != false else { return }
     if !currentPhotoBatches.isEmpty {
       isShowingPhotoFinishOptions = true
     } else if model.currentEntryDraft?.isMeaningful == true {
@@ -233,27 +249,14 @@ struct CookingSessionView: View {
     }
   }
 
+  private var photoCompletionTitle: LocalizedStringResource {
+    session.lifecycle == .stopped ? .sessionPhotosFinishResumeAttach : .sessionPhotosFinishAttach
+  }
+
   private func completePhotoWorkBeforeFinish() {
-    guard session.lifecycle == .active else { return }
-    if let history, let batch = currentPhotoBatches.first, batch.phase == .review {
-      _ = model.submitPhotoHistory(.attach(batch), sessionID: session.id, history: history) { accepted in
-        guard accepted, model.currentSessionID == session.id else { return }
-        Task { @MainActor in
-          if currentPhotoBatches.isEmpty { requestFinish() } else { completePhotoWorkBeforeFinish() }
-        }
-      }
-      return
+    model.completePendingPhotoWork(sessionID: session.id, history: history) { completed in
+      if completed { requestFinish() } else { model.present(.read) }
     }
-    for batch in currentPhotoBatches {
-      do {
-        if batch.phase == .approved {
-          model.retryPendingCommands()
-        } else if batch.phase == .review {
-          _ = try model.delivery.approvePhotoWork(batch.id)
-        }
-      } catch { model.present(.read); return }
-    }
-    if currentPhotoBatches.isEmpty { requestFinish() }
   }
 
   private var canDiscardPhotoWorkBeforeFinish: Bool {
@@ -272,6 +275,7 @@ struct CookingSessionView: View {
 
   private func confirmTimerFinish(_ action: FinishAction) {
     guard canFinish, model.currentSession?.id == session.id else { return }
+    guard photoCaptions?.permitsFinish(session.id) != false else { return }
     if timers?.runningIDs(sessionID: session.id.rawValue).isEmpty == false {
       pendingTimerFinish = action
       isShowingTimerFinishOptions = true
@@ -284,11 +288,13 @@ struct CookingSessionView: View {
     guard let action = pendingTimerFinish else { return }
     pendingTimerFinish = nil
     guard canFinish, model.currentSession?.id == session.id else { return }
+    guard photoCaptions?.permitsFinish(session.id) != false else { return }
     if cancelRunning, timers?.cancelRunning(sessionID: session.id.rawValue) == false { return }
     performFinish(action)
   }
 
   private func performFinish(_ action: FinishAction) {
+    guard photoCaptions?.permitsFinish(session.id) != false else { return }
     switch action {
     case .finish: model.finishCurrentSession()
     case .submitDraft: model.submitCurrentEntryDraftAndFinish()

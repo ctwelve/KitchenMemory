@@ -61,15 +61,28 @@ private let draftHistoryNames: [RecipeDraftHistoryAction: LocalizedStringResourc
 
 extension OrganizationHistoryPresentation {
   func editDraftPhoto(_ draftID: UUID, command: RecipeDraftPhotoCommand) async -> RecipeDraftPhotoResult {
+    do {
+      return try await submitDraftPhoto { try await history.editDraftPhoto(draftID, command: command) }
+    } catch {
+      return .retentionFailed
+    }
+  }
+
+  func incorporateSessionPhoto(
+    _ id: SessionPhoto.ID, from closureID: SessionClosure.ID, in draftID: UUID, using sessions: CookingSessions
+  ) async throws -> RecipeDraftPhotoResult {
+    try await submitDraftPhoto {
+      try await history.incorporateSessionPhoto(id, from: closureID, in: draftID, using: sessions)
+    }
+  }
+
+  private func submitDraftPhoto(_ submit: @MainActor () async throws -> RecipeDraftPhotoResult)
+    async throws -> RecipeDraftPhotoResult {
     await open()
     guard available, ready, !busy else { return .retentionFailed }
     busy = true
     defer { busy = false; refresh() }
-    do {
-      return try await history.editDraftPhoto(draftID, command: command)
-    } catch {
-      return .retentionFailed
-    }
+    return try await submit()
   }
 
   func confirmDraftPhoto(_ fallback: RecipeDraftPhotoFallback) -> Bool {

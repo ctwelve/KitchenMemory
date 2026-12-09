@@ -9,10 +9,11 @@ import UserNotifications
 @MainActor
 final class CookingTimerNotifications: NSObject, CookingTimerAlerting, UNUserNotificationCenterDelegate {
   private let center: UNUserNotificationCenter
-  private static let prefix = "KitchenMemory.cookingTimer."
+  nonisolated private let namespace: String
   private static let deadlineKey = "CookingTimerDeadline"
 
-  init(center: UNUserNotificationCenter = .current()) {
+  init(namespace: String, center: UNUserNotificationCenter = .current()) {
+    self.namespace = namespace
     self.center = center
     super.init()
     center.delegate = self
@@ -35,17 +36,17 @@ final class CookingTimerNotifications: NSObject, CookingTimerAlerting, UNUserNot
   }
 
   func reconcile(_ desired: [CookingTimerAlertRequest], now: Date) async throws {
-    let pending = await center.pendingNotificationRequests().filter { $0.identifier.hasPrefix(Self.prefix) }
-    let expected = Dictionary(uniqueKeysWithValues: desired.map { (Self.identifier($0.id), $0) })
+    let pending = await center.pendingNotificationRequests().filter { $0.identifier.hasPrefix(namespace) }
+    let expected = Dictionary(uniqueKeysWithValues: desired.map { (identifier($0.id), $0) })
     let expired = pending.filter { expected[$0.identifier] == nil }.map(\.identifier)
     if !expired.isEmpty { center.removePendingNotificationRequests(withIdentifiers: expired) }
 
     let retained = Dictionary(uniqueKeysWithValues: pending.map { ($0.identifier, $0) })
     var failure: (any Error)?
     for request in desired.sorted(by: { $0.deadline < $1.deadline }) {
-      let identifier = Self.identifier(request.id)
+      let requestID = identifier(request.id)
       let stamp = request.deadline.timeIntervalSinceReferenceDate
-      guard retained[identifier]?.content.userInfo[Self.deadlineKey] as? Double != stamp else { continue }
+      guard retained[requestID]?.content.userInfo[Self.deadlineKey] as? Double != stamp else { continue }
       let remaining = request.deadline.timeIntervalSince(max(now, Date.now))
       guard remaining > 0 else { continue }
       let content = UNMutableNotificationContent()
@@ -55,7 +56,7 @@ final class CookingTimerNotifications: NSObject, CookingTimerAlerting, UNUserNot
       content.userInfo[Self.deadlineKey] = stamp
       let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, remaining), repeats: false)
       do {
-        try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
+        try await center.add(UNNotificationRequest(identifier: requestID, content: content, trigger: trigger))
       } catch {
         failure = error
       }
@@ -64,30 +65,29 @@ final class CookingTimerNotifications: NSObject, CookingTimerAlerting, UNUserNot
   }
 
   func remove(_ ids: Set<UUID>) {
-    let identifiers = ids.map(Self.identifier)
+    let identifiers = ids.map(identifier)
     center.removePendingNotificationRequests(withIdentifiers: identifiers)
     center.removeDeliveredNotifications(withIdentifiers: identifiers)
   }
 
-  private static func identifier(_ id: UUID) -> String {
-    prefix + id.uuidString
+  private func identifier(_ id: UUID) -> String {
+    namespace + id.uuidString
   }
 
   nonisolated func userNotificationCenter(
     _ center: UNUserNotificationCenter,
     willPresent notification: UNNotification
   ) async -> UNNotificationPresentationOptions {
-    notification.request.identifier.hasPrefix("KitchenMemory.cookingTimer.") ? [.banner, .list, .sound] : []
+    notification.request.identifier.hasPrefix(namespace) ? [.banner, .list, .sound] : []
   }
 }
 
 extension CookingTimers {
-  static func applicationStore(inMemory: Bool) -> CookingTimers {
+  static func applicationStore(inMemory: Bool, scope: LocalCookingWorkScope) -> CookingTimers {
     if inMemory {
       return CookingTimers(store: VolatileCookingTimerStore(), alerts: InertCookingTimerAlerts())
     }
-    let file = URL.applicationSupportDirectory.appending(path: "CookingTimers", directoryHint: .isDirectory)
-      .appending(path: "Current.json", directoryHint: .notDirectory)
-    return CookingTimers(store: CookingTimerFileStore(file: file), alerts: CookingTimerNotifications())
+    return CookingTimers(store: CookingTimerFileStore(file: scope.timerFile),
+      alerts: CookingTimerNotifications(namespace: scope.notificationNamespace))
   }
 }

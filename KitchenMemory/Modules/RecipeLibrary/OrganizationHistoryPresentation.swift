@@ -84,6 +84,7 @@ final class OrganizationHistoryPresentation {
   var editingEntryID: SessionEntry.ID?
   var editingPhotoSessionID: CookingSession.ID?
   var editingPhotoID: SessionPhoto.ID?
+  @ObservationIgnored weak var photoCaptionDrafts: SessionPhotoCaptionDrafts?
   var deliveryInFlight: () -> Bool = { false }
 
   private func installActionNameResolver() {
@@ -113,8 +114,13 @@ final class OrganizationHistoryPresentation {
 
   func refreshAvailability() {
     let allowed = available && !history.sessionDeliveryIsBlocked && !deliveryInFlight()
-    let withheld = history.withheldActions(editingSession: editingEntrySessionID, editingEntry: editingEntryID,
+    var withheld = history.withheldActions(editingSession: editingEntrySessionID, editingEntry: editingEntryID,
       editingPhotoSession: editingPhotoSessionID, editingPhoto: editingPhotoID)
+    for edit in photoCaptionDrafts?.edits ?? [] {
+      let photo = history.withheldActions(editingPhotoSession: edit.id.sessionID, editingPhoto: edit.id.photoID)
+      withheld.undo = withheld.undo || photo.undo
+      withheld.redo = withheld.redo || photo.redo
+    }
     attachment?.isAvailable = allowed
     canUndo = ready && allowed && !withheld.undo && history.session?.status.canUndo == true
     canRedo = ready && allowed && !withheld.redo && history.session?.status.canRedo == true

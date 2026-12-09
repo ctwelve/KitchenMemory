@@ -139,6 +139,8 @@ enum AppRuntime {
     var sampleProvider: (any SampleRecipeProviding)?
     var initialKitchenWasCreatedOverride: Bool?
     var sessionPresentationStore: (any CookingSessionPresentationStoring)?
+    var cookingTimerStore: (any CookingTimerStoring)?
+    var plannedStartStore: (any PlannedCookStartStoring)?
   }
 
   /// Prepares the live graph when ``AppStartupCoordinator`` starts an attempt.
@@ -176,10 +178,7 @@ enum AppRuntime {
         plan: plan,
         ownerID: ownerID,
         preferences: preferences,
-        samples: BundledSampleRecipeProvider(),
-        sessionPresentationStore: plan.store.isInMemory
-          ? VolatileCookingSessionPresentationStore()
-          : DefaultsCookingSessionPresentationStore()
+        samples: BundledSampleRecipeProvider()
       )
 #if TESTING
       if plan.store.isInMemory, inputs.arguments.contains("--ui-testing"),
@@ -218,7 +217,9 @@ enum AppRuntime {
       initialKitchenWasCreatedOverride:
         configuration.initialKitchenWasCreatedOverride,
       sessionPresentationStore: configuration.sessionPresentationStore
-        ?? VolatileCookingSessionPresentationStore()
+        ?? VolatileCookingSessionPresentationStore(),
+      cookingTimerStore: configuration.cookingTimerStore,
+      plannedStartStore: configuration.plannedStartStore
     )
   }
 

@@ -26,6 +26,7 @@ struct PreparedApp {
   let cookingSessions: CookingSessions
   let cookingTimers: CookingTimers
   let plannedCooks: PlannedCooks
+  let plannedStartDelivery: PlannedCookStartDelivery
   let smartFolders: SmartFolderCatalog
   let recipeRepository: SwiftDataRecipeRepository
   let ownerID: KitchenOwner.ID
@@ -47,7 +48,9 @@ struct PreparedApp {
     samples: any SampleRecipeProviding,
     locale: Locale = .current,
     initialKitchenWasCreatedOverride: Bool? = nil,
-    sessionPresentationStore: any CookingSessionPresentationStoring
+    sessionPresentationStore: (any CookingSessionPresentationStoring)? = nil,
+    cookingTimerStore: (any CookingTimerStoring)? = nil,
+    plannedStartStore: (any PlannedCookStartStoring)? = nil
   ) throws {
     let core = try PreparedCore(
       plan: plan,
@@ -57,9 +60,11 @@ struct PreparedApp {
       locale: locale,
       initialKitchenWasCreatedOverride: initialKitchenWasCreatedOverride
     )
-    let (sessionModel, timers) = prepareCookingPresentation(
-      core: core, store: sessionPresentationStore, inMemory: plan.store.isInMemory
+    let cooking = prepareCookingPresentation(
+      core: core, plan: plan, store: sessionPresentationStore,
+      timerStore: cookingTimerStore, plannedStartStore: plannedStartStore
     )
+    let sessionModel = cooking.model
     organizationHistory = core.organizationHistory
     modelContainer = core.modelContainer
     libraryModel = core.libraryModel
@@ -68,8 +73,9 @@ struct PreparedApp {
       model: core.libraryModel, safariPreferences: preferences, locale: locale)
     cookingSessionRepository = core.cookingSessionRepository
     cookingSessions = core.cookingSessions
-    cookingTimers = timers
+    cookingTimers = cooking.timers
     plannedCooks = core.plannedCooks
+    self.plannedStartDelivery = cooking.plannedStarts
     smartFolders = core.smartFolders
     recipeRepository = core.recipeRepository
     self.ownerID = core.ownerID
@@ -117,39 +123,50 @@ struct PreparedApp {
 }
 
 @MainActor
+private struct PreparedCookingPresentation {
+  let model: CookingSessionPresentationModel
+  let timers: CookingTimers
+  let plannedStarts: PlannedCookStartDelivery
+}
+
+@MainActor
 private func prepareCookingPresentation(
-  core: PreparedCore, store: any CookingSessionPresentationStoring, inMemory: Bool
-) -> (CookingSessionPresentationModel, CookingTimers) {
+  core: PreparedCore, plan: AppLaunchPlan, store: (any CookingSessionPresentationStoring)?,
+  timerStore: (any CookingTimerStoring)?, plannedStartStore: (any PlannedCookStartStoring)?
+) -> PreparedCookingPresentation {
+  let localWorkRoot = plan.store.isInMemory
+    ? FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    : URL.applicationSupportDirectory
+  let scope = LocalCookingWorkScope(ownerID: core.ownerID,
+    storeID: plan.store.personalCloudContainerIdentifier ?? "local", kitchenID: core.kitchenID, baseURL: localWorkRoot)
+  let plannedStarts = PlannedCookStartDelivery(service: core.plannedCooks,
+    store: plannedStartStore ?? (plan.store.isInMemory
+      ? VolatilePlannedCookStartStore()
+      : FilePlannedCookStartStore(url: scope.plannedStartFile)))
   let model = CookingSessionPresentationModel(
-    sessions: core.cookingSessions, store: store, navigation: core.libraryModel.navigation,
-    photoStore: makeSessionPhotoStagingStore(kitchenID: core.kitchenID, inMemory: inMemory)
+    sessions: core.cookingSessions, store: store ?? (plan.store.isInMemory
+      ? VolatileCookingSessionPresentationStore()
+      : DefaultsCookingSessionPresentationStore(namespace: scope.defaultsNamespace)),
+    navigation: core.libraryModel.navigation,
+    photoStore: SessionPhotoStagingStore(directory: scope.photoDirectory)
   )
   let repository = core.cookingSessionRepository
   core.organizationHistory.installSessions(model, repository: repository)
-  let timers = CookingTimers.applicationStore(inMemory: inMemory)
+  let timers = timerStore.map { CookingTimers(store: $0, alerts: InertCookingTimerAlerts()) }
+    ?? CookingTimers.applicationStore(inMemory: plan.store.isInMemory, scope: scope)
+  core.libraryModel.installPrepareForResetHandler {
+    try core.organizationHistory.prepareForReset()
+    try timers.resetForKitchenReset()
+    try model.delivery.prepareForKitchenReset()
+    try plannedStarts.reset()
+  }
   let smartFolders = core.smartFolders
   core.libraryModel.installResetPresentationHandler {
     repository.refreshFromPersistentStore()
     model.resetAfterKitchenReset()
-    timers.clear()
     smartFolders.refresh()
   }
-  return (model, timers)
-}
-
-@MainActor
-private func makeSessionPhotoStagingStore(kitchenID: Kitchen.ID, inMemory: Bool) -> SessionPhotoStagingStore? {
-  let root: URL?
-  if inMemory {
-    root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-  } else {
-    root = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
-      appropriateFor: nil, create: true)
-  }
-  guard let root else { return nil }
-  let folder = root.appendingPathComponent("CookingSessionPhotoStaging", isDirectory: true)
-    .appendingPathComponent(kitchenID.rawValue.uuidString, isDirectory: true)
-  return SessionPhotoStagingStore(directory: folder)
+  return PreparedCookingPresentation(model: model, timers: timers, plannedStarts: plannedStarts)
 }
 
 @MainActor

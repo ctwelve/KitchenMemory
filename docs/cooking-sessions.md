@@ -102,6 +102,12 @@ identity clears. Any exact Entry draft remains separately local for explicit
 continuation, confirmed copy, or discard. The outbox is not synchronized and
 does not imply that another device has received the evidence.
 
+The current Session, Entry drafts, pending commands and waiting Starts,
+history publication, visits, and reading preferences share one device-local
+namespace per Kitchen Owner, store, and Kitchen. Relaunch and local reset use
+that same scope. Earlier unscoped values remain in place for manual recovery
+after their original ownership is established.
+
 Delivery distinguishes domain acceptance, terminal retirement without acceptance,
 pending failure, and a Start waiting for unavailable pinned components. Logic
 checks for a retained root before component prerequisites. A Start that reaches

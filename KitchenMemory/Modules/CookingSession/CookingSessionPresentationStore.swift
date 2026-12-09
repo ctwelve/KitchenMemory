@@ -180,27 +180,33 @@ final class DefaultsCookingSessionPresentationStore: CookingSessionPresentationS
   static let sessionVisitsKey = "cookingSessions.sessionVisits"
 
   let defaults: UserDefaults
+  private let namespace: String?
   private let encoder = PropertyListEncoder()
   private let decoder = PropertyListDecoder()
 
-  init(defaults: UserDefaults = .standard) {
+  init(defaults: UserDefaults = .standard, namespace: String? = nil) {
     self.defaults = defaults
+    self.namespace = namespace
+  }
+
+  func storageKey(_ key: String) -> String {
+    namespace.map { "\($0).\(key)" } ?? key
   }
 
   var currentSessionID: CookingSession.ID? {
     get {
-      guard let value = defaults.string(forKey: Self.currentSessionIDKey),
+      guard let value = defaults.string(forKey: storageKey(Self.currentSessionIDKey)),
             let identifier = UUID(uuidString: value) else { return nil }
       return CookingSession.ID(rawValue: identifier)
     }
     set {
-      defaults.set(newValue?.rawValue.uuidString, forKey: Self.currentSessionIDKey)
+      defaults.set(newValue?.rawValue.uuidString, forKey: storageKey(Self.currentSessionIDKey))
     }
   }
 
   var deliveryState: CookingSessionDeliveryState {
     get {
-      guard let data = defaults.data(forKey: Self.pendingCommandKey) else { return .init() }
+      guard let data = defaults.data(forKey: storageKey(Self.pendingCommandKey)) else { return .init() }
       if let state = try? decoder.decode(CookingSessionDeliveryState.self, from: data) {
         return state
       }
@@ -214,63 +220,70 @@ final class DefaultsCookingSessionPresentationStore: CookingSessionPresentationS
       } ?? .init()
     }
     set {
+      let key = storageKey(Self.pendingCommandKey)
       guard !newValue.pendingCommands.isEmpty || !newValue.waitingComponentStarts.isEmpty else {
-        defaults.removeObject(forKey: Self.pendingCommandKey)
+        defaults.removeObject(forKey: key)
         return
       }
       guard let data = try? encoder.encode(newValue) else {
         preconditionFailure("Pending Cooking Session commands must remain encodable")
       }
-      defaults.set(data, forKey: Self.pendingCommandKey)
+      defaults.set(data, forKey: key)
     }
   }
 
   var entryDrafts: [CookingSessionEntryDraft] {
     get {
-      guard let data = defaults.data(forKey: Self.entryDraftsKey) else { return [] }
+      guard let data = defaults.data(forKey: storageKey(Self.entryDraftsKey)) else { return [] }
       return (try? decoder.decode([CookingSessionEntryDraft].self, from: data)) ?? []
     }
     set {
+      let key = storageKey(Self.entryDraftsKey)
       guard !newValue.isEmpty else {
-        defaults.removeObject(forKey: Self.entryDraftsKey)
+        defaults.removeObject(forKey: key)
         return
       }
       guard let data = try? encoder.encode(newValue) else {
         preconditionFailure("Cooking Session Entry drafts must remain encodable")
       }
-      defaults.set(data, forKey: Self.entryDraftsKey)
+      defaults.set(data, forKey: key)
     }
   }
 
   var pendingHistoryPublication: CookingSessionHistoryPublication? {
     get {
-      defaults.data(forKey: Self.pendingHistoryPublicationKey).flatMap {
+      defaults.data(forKey: storageKey(Self.pendingHistoryPublicationKey)).flatMap {
         try? decoder.decode(CookingSessionHistoryPublication.self, from: $0)
       }
     }
     set {
-      guard let newValue else { defaults.removeObject(forKey: Self.pendingHistoryPublicationKey); return }
+      let key = storageKey(Self.pendingHistoryPublicationKey)
+      guard let newValue else {
+        defaults.removeObject(forKey: key)
+        return
+      }
       guard let data = try? encoder.encode(newValue) else {
         preconditionFailure("Cooking Session history publication must remain encodable")
       }
-      defaults.set(data, forKey: Self.pendingHistoryPublicationKey)
+      defaults.set(data, forKey: key)
     }
   }
 
   var sessionVisits: [CookingSessionVisit] {
     get {
-      guard let data = defaults.data(forKey: Self.sessionVisitsKey) else { return [] }
+      guard let data = defaults.data(forKey: storageKey(Self.sessionVisitsKey)) else { return [] }
       return (try? decoder.decode([CookingSessionVisit].self, from: data)) ?? []
     }
     set {
+      let key = storageKey(Self.sessionVisitsKey)
       guard !newValue.isEmpty else {
-        defaults.removeObject(forKey: Self.sessionVisitsKey)
+        defaults.removeObject(forKey: key)
         return
       }
       guard let data = try? encoder.encode(newValue) else {
         preconditionFailure("Cooking Session visits must remain encodable")
       }
-      defaults.set(data, forKey: Self.sessionVisitsKey)
+      defaults.set(data, forKey: key)
     }
   }
 }

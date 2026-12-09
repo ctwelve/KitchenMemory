@@ -8,8 +8,8 @@ import SwiftUI
 struct RecipeSessionReferencesSection: View {
   let draft: RecipeEditingDraft
   @Environment(\.recipeSessionObservations) private var context
+  @Environment(\.organizationHistory) private var history
   @State private var problem: LocalizedStringResource?
-  @State private var incorporated: Set<SessionPhoto.ID> = []
 
   var body: some View {
     if let context, !draft.finishedSessionReferences.isEmpty {
@@ -20,14 +20,15 @@ struct RecipeSessionReferencesSection: View {
             SessionObservationEntryLabel(entry: entry, snapshot: group.snapshot)
           }
           ForEach(group.photos) { photo in
+            let incorporated = draft.containsGalleryPhoto(from: photo)
             VStack(alignment: .leading, spacing: 8) {
               SessionObservationPhotoLabel(photo: photo.photo, snapshot: group.snapshot,
                 sessionID: group.source.sessionID, sessions: context.sessions, retainedJPEG: photo.jpeg)
               Button(.sessionObservationAddPhoto, systemImage: "photo.badge.plus") {
                 incorporate(photo, from: group.id, context: context)
               }
-              .disabled(draft.pendingSave != nil || incorporated.contains(photo.id))
-              if incorporated.contains(photo.id) { Text(.sessionObservationPhotoAdded).foregroundStyle(.secondary) }
+              .disabled(draft.pendingSave != nil || incorporated)
+              if incorporated { Text(.sessionObservationPhotoAdded).foregroundStyle(.secondary) }
             }
           }
         }
@@ -48,13 +49,23 @@ struct RecipeSessionReferencesSection: View {
   private func incorporate(
     _ photo: RecipeSessionPhotoReference, from closure: SessionClosure.ID, context: RecipeSessionObservationEnvironment
   ) {
-    do {
-      try context.library.drafts.incorporateSessionPhoto(photo.id, from: closure, in: draft.id, using: context.sessions)
-      incorporated.insert(photo.id)
-    } catch RecipeSessionObservationError.photoBytesUnavailable {
-      problem = .sessionObservationWaitingPhoto
-    } catch {
+    guard let history else {
       problem = .sessionObservationSaveFailed
+      return
+    }
+    history.enqueueDraftWork {
+      do {
+        let result = try await history.incorporateSessionPhoto(photo.id, from: closure, in: draft.id,
+          using: context.sessions)
+        switch result {
+        case .accepted, .unchanged: break
+        case .retentionFailed, .needsConfirmation: problem = .sessionObservationSaveFailed
+        }
+      } catch RecipeSessionObservationError.photoBytesUnavailable {
+        problem = .sessionObservationWaitingPhoto
+      } catch {
+        problem = .sessionObservationSaveFailed
+      }
     }
   }
 }
