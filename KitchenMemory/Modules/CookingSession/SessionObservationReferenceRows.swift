@@ -2,7 +2,6 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
-import CoreData
 import KitchenKit
 import SwiftUI
 
@@ -29,6 +28,7 @@ struct SessionObservationPhotoLabel: View {
   let sessionID: CookingSession.ID
   let sessions: CookingSessions
   var retainedJPEG: Data?
+  @Environment(\.storeRefresh) private var storeRefresh
   @Environment(\.locale) private var locale
   @State private var loadedJPEG: Data?
 
@@ -55,8 +55,7 @@ struct SessionObservationPhotoLabel: View {
         }
       }
     }
-    .task { load() }
-    .onReceive(NotificationCenter.default.publisher(for: .NSPersistentStoreRemoteChange)) { _ in load() }
+    .task(id: storeRefresh?.revision) { load() }
   }
 
   private func load() {

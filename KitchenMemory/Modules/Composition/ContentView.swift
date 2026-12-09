@@ -149,6 +149,7 @@ struct ContentView: View {
     .modifier(LibraryMenuBridge(
       actions: libraryActions, isAvailable: activeSheet == nil && planningSheet == nil && !isShowingResetConfirmation
     ))
+    .environment(\.storeRefresh, preparedApp?.storeRefresh)
   }
 
   private var shellPresentation: AppShellPresentation {

@@ -31,6 +31,7 @@ struct PreparedApp {
   let ownerID: KitchenOwner.ID
   let locale: Locale
   let sessionModel: CookingSessionPresentationModel
+  let storeRefresh: AppStoreRefresh
   let persistentStoreChangeObserver: PersistentStoreChangeObserver?
   let personalCloudStatusMonitor: PersonalCloudStatusMonitor?
   let cloudSyncSettings: CloudSyncSettings?
@@ -74,6 +75,8 @@ struct PreparedApp {
     self.ownerID = core.ownerID
     self.locale = core.locale
     self.sessionModel = sessionModel
+    let storeRefresh = AppStoreRefresh(core: core, sessionModel: sessionModel)
+    self.storeRefresh = storeRefresh
     cloudSyncSettings = plan.offersCloudSyncSetting
       ? CloudSyncSettings(
         preference: preferences,
@@ -84,8 +87,7 @@ struct PreparedApp {
     self.recordsMaintenance = recordsMaintenance
     persistentStoreChangeObserver = makePersistentStoreChangeObserver(
       plan: plan,
-      core: core,
-      sessionModel: sessionModel,
+      refresh: storeRefresh,
       afterRefresh: { recordsMaintenance.opportunity() }
     )
     let personalCloudStatusMonitor = makePersonalCloudStatusMonitor(
@@ -102,16 +104,7 @@ struct PreparedApp {
   /// store changed; the retained notification observer uses the same helpers.
   /// Failed ownership reconciliation leaves the current presentation intact.
   func reloadAfterExternalStoreChange() {
-    guard (try? reconcileKitchenOwnership(repository: recipeRepository, ownerID: ownerID, locale: locale)) != nil else {
-      return
-    }
-    performExternalStoreRefresh(
-      libraryModel: libraryModel,
-      sessionRepository: cookingSessionRepository,
-      sessionModel: sessionModel
-    )
-    smartFolders.refresh()
-    organizationHistory.requestReconciliation()
+    storeRefresh.perform()
   }
 
   static var preview: PreparedApp {

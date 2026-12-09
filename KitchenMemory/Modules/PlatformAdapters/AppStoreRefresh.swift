@@ -4,6 +4,33 @@
 
 import Foundation
 import KitchenKit
+import Observation
+
+/// One ownership-reconciled refresh for live notifications and explicit invalidation.
+@MainActor
+@Observable
+final class AppStoreRefresh {
+  private(set) var revision = 0
+  private let core: PreparedCore
+  private let sessionModel: CookingSessionPresentationModel
+
+  init(core: PreparedCore, sessionModel: CookingSessionPresentationModel) {
+    self.core = core
+    self.sessionModel = sessionModel
+  }
+
+  @discardableResult
+  func perform() -> Bool {
+    guard (try? reconcileKitchenOwnership(repository: core.recipeRepository,
+      ownerID: core.ownerID, locale: core.locale)) != nil else { return false }
+    performExternalStoreRefresh(libraryModel: core.libraryModel,
+      sessionRepository: core.cookingSessionRepository, sessionModel: sessionModel)
+    core.smartFolders.refresh()
+    core.organizationHistory.requestReconciliation()
+    revision &+= 1
+    return true
+  }
+}
 
 /// Connects managed-store invalidation to the prepared graph for personal-cloud launches.
 ///
@@ -14,24 +41,13 @@ import KitchenKit
 @MainActor
 func makePersistentStoreChangeObserver(
   plan: AppLaunchPlan,
-  core: PreparedCore,
-  sessionModel: CookingSessionPresentationModel,
+  refresh: AppStoreRefresh,
+  notificationCenter: NotificationCenter = .default,
   afterRefresh: @escaping () -> Void = {}
 ) -> PersistentStoreChangeObserver? {
   guard plan.store.personalCloudContainerIdentifier != nil else { return nil }
-  return PersistentStoreChangeObserver {
-    guard (try? reconcileKitchenOwnership(
-      repository: core.recipeRepository,
-      ownerID: core.ownerID,
-      locale: core.locale
-    )) != nil else { return }
-    performExternalStoreRefresh(
-      libraryModel: core.libraryModel,
-      sessionRepository: core.cookingSessionRepository,
-      sessionModel: sessionModel
-    )
-    core.organizationHistory.requestReconciliation()
-    afterRefresh()
+  return PersistentStoreChangeObserver(notificationCenter: notificationCenter) {
+    if refresh.perform() { afterRefresh() }
   }
 }
 

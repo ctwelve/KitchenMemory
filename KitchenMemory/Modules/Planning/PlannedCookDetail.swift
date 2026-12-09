@@ -2,13 +2,13 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
-import CoreData
 import KitchenKit
 import SwiftUI
 
 struct PlannedCookDetail: View {
   let service: PlannedCooks
   @Environment(\.organizationHistory) private var history
+  @Environment(\.storeRefresh) private var storeRefresh
   let id: PlannedCook.ID
   let changed: () -> Void
   let openSession: (CookingSession.ID) -> Bool
@@ -50,7 +50,7 @@ struct PlannedCookDetail: View {
       }
     }
     .task(id: history?.planningRevision) { refresh() }
-    .onReceive(NotificationCenter.default.publisher(for: .NSPersistentStoreRemoteChange)) { _ in refresh() }
+    .onChange(of: storeRefresh?.revision) { _, _ in refresh() }
     .alert(PlanningString.problem, isPresented: $failed) { Button(.actionDone) {} }
     .alert(.sessionComponentStartPlanChanged, isPresented: $startSelectionChanged) {
       Button(.actionDone) { refresh() }
