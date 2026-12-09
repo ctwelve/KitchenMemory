@@ -153,6 +153,10 @@ final class KitchenRecordStore {
   }
 
   private func rehomeSessionRecords(to destinationID: UUID) throws {
+    for record in try context.fetch(FetchDescriptor<SessionPhotoPayloadRecord>())
+    where record.kitchenID != destinationID {
+      record.kitchenID = destinationID
+    }
     for record in try context.fetch(FetchDescriptor<CookingSessionRecord>())
     where record.kitchenID != destinationID {
       record.kitchenID = destinationID

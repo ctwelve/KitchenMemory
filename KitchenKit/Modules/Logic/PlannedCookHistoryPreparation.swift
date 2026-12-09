@@ -33,6 +33,21 @@ extension PlannedCooks {
             let edit = try prepareExistingPlan(.change(change), context: existing, first: first)
       else { return nil }
       prepared = edit
+    case let .purchase(_, displayed, kind):
+      guard let existing = try historyContext(id: id, retained: retained),
+            let current = existing.plan.shopping.first(where: { $0.id == displayed.id }),
+            current.ingredient.samePlanningRequirement(as: displayed.ingredient),
+            current.requested == displayed.requested, current.outstanding == displayed.outstanding,
+            current.purchasesNeedReview == displayed.purchasesNeedReview,
+            let edit = try prepareExistingPlan(.change(.purchase(displayed.id, kind)), context: existing, first: first)
+      else { return nil }
+      prepared = edit
+    case let .delete(consent):
+      guard let existing = try historyContext(id: id, retained: retained),
+            consent == PlannedCookDeletionConsent(plan: existing.plan),
+            let edit = try prepareExistingPlan(.change(.delete), context: existing, first: first)
+      else { return nil }
+      prepared = edit
     }
     let stamp = PlannedCookHistoryStamp(group: request.id, timeline: timeline, forward: true)
     return (PlannedCookOperation(id: first, planID: id, recipeID: prepared.recipeID, parents: prepared.parents,

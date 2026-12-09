@@ -115,6 +115,21 @@ public final class PlannedCooks {
       .map { classify(id: $0.key, operations: $0.value) }
   }
 
+  /// Resolves a Session's Planning context from retained link evidence.
+  /// An absent link leaves the original Plan unknown.
+  public func originalPlan(for sessionID: CookingSession.ID) throws -> PlannedCookSessionContext? {
+    let candidates = try repository.operations(in: kitchenID).filter { _, evidence in
+      evidence.contains { operation in
+        if case let .link(link) = operation.value { return link.id == sessionID }
+        return false
+      }
+    }
+    guard let (id, evidence) = candidates.first else { return nil }
+    guard candidates.count == 1, case let .available(plan) = classify(id: id, operations: evidence),
+          !plan.isDeleted, plan.sessionIDs.contains(sessionID) else { return .unavailable }
+    return .available(id)
+  }
+
   /// Maintained revisions available for an explicitly chosen Recipe, including retained deleted content.
   public func recipeRevisions(for id: Recipe.ID) throws -> [RecipeRevision] {
     switch try recipeRepository.recipeAuthority(id: id) {

@@ -199,7 +199,9 @@ struct PlannedCookProjection {
   ) -> [PlannedCookIngredient] {
     let choices = choiceEvidence.compactMap(\.choice)
     let choicesByIngredient = Dictionary(grouping: choices, by: \.ingredient.id)
-    let known = Dictionary(choices.map { ($0.ingredient.id, $0.ingredient) } +
+    let previous = previousRequirements(requirements, before: selectedPins)
+    let earlierRows = previous.compactMap { id, rows in rows.first.map { (id, $0) } }
+    let known = Dictionary(earlierRows + choices.map { ($0.ingredient.id, $0.ingredient) } +
       operations.compactMap { operation -> (RecipeIngredient.ID, RecipeIngredient)? in
         if case let .purchase(row, _, _) = operation.value { return (row.id, row) }
         return nil
@@ -228,8 +230,38 @@ struct PlannedCookProjection {
       return PlannedCookIngredient(
         ingredient: row, choices: live.filter { liveIDs.contains($0.id) },
         previousChoices: values.filter { contexts.contains($0.id) && !liveIDs.contains($0.id) },
+        previousRequirements: previous[row.id, default: []],
         isRemoved: removed, participatesInRequirements: participates && !removed
       )
+    }
+  }
+
+  private func previousRequirements(
+    _ requirements: PlannedCookRequirements, before selectedPins: [Operation]
+  ) -> [RecipeIngredient.ID: [RecipeIngredient]] {
+    let selected = selectedPins.map(\.id)
+    let ancestors = Set(graph.reachableNodes(from: selected)).subtracting(selected)
+    let priorPins = pins.filter { ancestors.contains($0.id) }
+    let rowsByPin = Dictionary(uniqueKeysWithValues: priorPins.compactMap { pin in
+      pin.requirements.map { previous in
+        (pin.id, Dictionary(uniqueKeysWithValues: previous.ingredients.map { ($0.id, $0) }))
+      }
+    })
+    let currentRows = Dictionary(uniqueKeysWithValues: requirements.ingredients.map { ($0.id, $0) })
+    let priorIDs = Set(rowsByPin.values.flatMap(\.keys))
+    return priorIDs.reduce(into: [:]) { result, id in
+      let differing = priorPins.filter { pin in
+        let previous = rowsByPin[pin.id]?[id]
+        if let current = currentRows[id] { return previous?.samePlanningRequirement(as: current) != true }
+        return previous != nil
+      }
+      var previousRows: [RecipeIngredient] = []
+      for pin in maximal(differing) {
+        if let previous = rowsByPin[pin.id]?[id], !previousRows.contains(previous) {
+          previousRows.append(previous)
+        }
+      }
+      result[id] = previousRows
     }
   }
 

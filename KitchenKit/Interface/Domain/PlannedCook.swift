@@ -107,6 +107,8 @@ public struct PlannedCookIngredient: Equatable, Identifiable, Sendable {
   public let ingredient: RecipeIngredient
   public let choices: [PlannedCookChoice]
   public let previousChoices: [PlannedCookChoice]
+  /// Most recent differing requirements from the Plan's pinned history, even when they were unchecked.
+  public let previousRequirements: [RecipeIngredient]
   public let isRemoved: Bool
   /// False for an unchosen option; its earlier decisions and purchases remain visible.
   public let participatesInRequirements: Bool
@@ -117,9 +119,10 @@ public struct PlannedCookIngredient: Equatable, Identifiable, Sendable {
     return choices.allSatisfy { $0.decision == first } ? first : nil
   }
 
-  /// A difference against prior reviewed, exact requirements when all such comparisons agree.
+  /// A difference against prior exact requirements when all such comparisons agree.
   public var requirementDifference: PlannedCookQuantityDifference? {
-    let differences = previousChoices.map { ingredient.planningDifference(from: $0.ingredient) }
+    guard !isRemoved else { return nil }
+    let differences = previousRequirements.map { ingredient.planningDifference(from: $0) }
     guard let first = differences.first, differences.allSatisfy({ $0 == first }) else { return nil }
     return first
   }
@@ -133,7 +136,7 @@ public enum PlannedCookQuantityDifference: Equatable, Sendable {
 
 /// A retained purchase and its current correction state. A corrected-away purchase
 /// remains part of plan history. Overlaps or conflicting corrections do not satisfy shopping.
-public struct PlannedCookPurchase: Equatable, Identifiable, Sendable {
+public struct PlannedCookPurchase: Codable, Equatable, Identifiable, Sendable {
   public let id: PlannedCookOperation.ID
   public let ingredient: RecipeIngredient
   public let original: PlannedCookPurchaseKind
@@ -161,8 +164,8 @@ public struct PlannedCookPurchaseOverlap: Equatable, Identifiable, Sendable {
 }
 
 /// One outstanding contribution, never merged with a request from another ingredient or Plan.
-public struct PlannedCookShoppingRequest: Equatable, Identifiable, Sendable {
-  public enum Amount: Equatable, Sendable {
+public struct PlannedCookShoppingRequest: Codable, Equatable, Identifiable, Sendable {
+  public enum Amount: Codable, Equatable, Sendable {
     case ingredientRequirement
     case exact(PlannedCookMeasure)
     case wording(String)
@@ -244,4 +247,10 @@ public enum PlannedCookRead: Equatable, Sendable {
   case available(PlannedCook)
   case unavailable(PlannedCook.ID)
   case recovery(PlannedCook.ID)
+}
+
+/// Whether a Session's retained Plan link can be opened in Planning.
+public enum PlannedCookSessionContext: Equatable, Sendable {
+  case available(PlannedCook.ID)
+  case unavailable
 }

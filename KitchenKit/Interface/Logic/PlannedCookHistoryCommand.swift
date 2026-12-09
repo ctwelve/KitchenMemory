@@ -9,12 +9,18 @@ import UndoKit
 public enum PlannedCookHistoryCommand: Codable, Sendable {
   case create(PlannedCook.ID, PlannedCookSelection, PlannedCookDay?)
   case change(PlannedCook.ID, PlannedCookChange)
+  /// Records a purchase against the shopping contribution the cook saw.
+  case purchase(PlannedCook.ID, request: PlannedCookShoppingRequest, kind: PlannedCookPurchaseKind)
+  /// Deletes a Plan after the cook saw its purchases and Session links.
+  case delete(PlannedCookDeletionConsent)
   case requirements(PlannedCook.ID, PlannedCookSelection)
   case planAgain(source: PlannedCook.ID, id: PlannedCook.ID)
 
   var planID: PlannedCook.ID {
     switch self {
-    case let .create(id, _, _), let .change(id, _), let .requirements(id, _), let .planAgain(_, id): id
+    case let .create(id, _, _), let .change(id, _), let .requirements(id, _),
+         let .purchase(id, _, _), let .planAgain(_, id): id
+    case let .delete(consent): consent.planID
     }
   }
 
@@ -23,6 +29,8 @@ public enum PlannedCookHistoryCommand: Codable, Sendable {
     case .create: .create
     case .planAgain: .planAgain
     case .requirements: .requirements
+    case .purchase: .purchase
+    case .delete: .delete
     case let .change(_, change):
       switch change {
       case .readiness: .readiness
@@ -35,6 +43,19 @@ public enum PlannedCookHistoryCommand: Codable, Sendable {
       case .restore, .acceptOverlappingPurchases: nil
       }
     }
+  }
+}
+
+/// The protected planning records shown when the cook requests deletion.
+public struct PlannedCookDeletionConsent: Codable, Equatable, Sendable {
+  let planID: PlannedCook.ID
+  let purchases: [PlannedCookPurchase]
+  let sessionLinks: [PlannedCookSessionLink]
+
+  public init(plan: PlannedCook) {
+    planID = plan.id
+    purchases = plan.purchases
+    sessionLinks = plan.sessionLinks
   }
 }
 
