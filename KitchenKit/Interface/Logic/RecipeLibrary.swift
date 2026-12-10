@@ -86,25 +86,24 @@ public struct RecipeLibrary {
   /// so that condition is represented in the returned contents rather than
   /// making the whole library unreadable.
   public func load() throws -> RecipeLibraryContents {
+    let contents: RecipeLibraryRead
     if let reader = repository as? any RecipeLibraryReading {
-      let contents = try reader.readLibrary(in: kitchenID)
-      return RecipeLibraryContents(
-        recipes: contents.recipes, samplePresence: samplePresence(for: contents.recipes),
-        reconciliations: contents.reconciliations, deletedRecipes: contents.deletedRecipes,
-        recoveryRecipes: contents.recoveryRecipes
+      contents = try reader.readLibrary(in: kitchenID)
+    } else {
+      contents = try RecipeLibraryRead(
+        recipes: repository.recipes(in: kitchenID),
+        reconciliations: repository.reconciliations(in: kitchenID),
+        deletedRecipes: repository.deletedRecipes(in: kitchenID),
+        recoveryRecipes: repository.recoveryRecipes(in: kitchenID)
       )
     }
-    let recipes = try repository.recipes(in: kitchenID)
+    let installed = Set(contents.recipes.map(\.id))
+    let presence = try? sampleInstaller.presence(in: kitchenID, installedRecipeIDs: installed)
     return RecipeLibraryContents(
-      recipes: recipes, samplePresence: samplePresence(for: recipes),
-      reconciliations: try repository.reconciliations(in: kitchenID),
-      deletedRecipes: try repository.deletedRecipes(in: kitchenID),
-      recoveryRecipes: try repository.recoveryRecipes(in: kitchenID)
+      recipes: contents.recipes, samplePresence: presence ?? .unavailable,
+      reconciliations: contents.reconciliations, deletedRecipes: contents.deletedRecipes,
+      recoveryRecipes: contents.recoveryRecipes
     )
-  }
-
-  private func samplePresence(for recipes: [StoredRecipe]) -> SampleRecipePresence {
-    (try? sampleInstaller.presence(in: kitchenID, installedRecipeIDs: Set(recipes.map(\.id)))) ?? .unavailable
   }
 
   /// Prepares and locally accepts a new Recipe and its initial selected Revision.
