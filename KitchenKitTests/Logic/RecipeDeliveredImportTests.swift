@@ -8,22 +8,95 @@ import XCTest
 
 @MainActor
 final class RecipeDeliveredImportTests: XCTestCase {
+  func testLegacyReceiptsRecognizeTheirOriginalRequest() throws {
+    let fixture = try makeFixture()
+    let directory = fixture.store.url.deletingLastPathComponent()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    // Receipts written by the app-owned fingerprint path, with their candidates already discarded.
+    try Data("""
+      {"version":1,"drafts":[],"deliveries":[
+        {"id":"EEEEEEEE-EEEE-EEEE-EEEE-EEEEEEEEEEEE","draftIDs":["11111111-1111-1111-1111-111111111111"],
+         "fingerprint":"8c7b3fdccf36f2d07c8556839fd2f8dac89cab55f9750926a991585e22df65fa"},
+        {"id":"FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF","draftIDs":["22222222-2222-2222-2222-222222222222"],
+         "fingerprint":"848c2b4473e5d8a73896d388dcb6b7c4a2ad2b0b46b7bc808b657f480bc9a3bb"}
+      ]}
+      """.utf8).write(to: fixture.store.url)
+    let url = try XCTUnwrap(URL(string: "https://example.com/soup?portion=2"))
+    let folder = Folder.ID(rawValue: try XCTUnwrap(UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA")))
+    let tagA = Tag.ID(rawValue: try XCTUnwrap(UUID(uuidString: "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB")))
+    let tagB = Tag.ID(rawValue: try XCTUnwrap(UUID(uuidString: "CCCCCCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC")))
+    let drafts = RecipeDrafts(library: fixture.library, store: fixture.store)
+    for (uuid, origin) in [
+      ("EEEEEEEE-EEEE-EEEE-EEEE-EEEEEEEEEEEE", RecipeURLImportRequest.Origin.shortcut),
+      ("FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF", .safari),
+    ] {
+      let id = try XCTUnwrap(UUID(uuidString: uuid))
+      let request = RecipeURLImportRequest(id: id, url: url, automaticSave: true,
+        organization: .init(folderID: folder, tagIDs: [tagB, tagA]), origin: origin)
+      let existing = try XCTUnwrap(drafts.deliveredImport(request))
+      XCTAssertEqual(existing.id, id)
+      XCTAssertEqual(try drafts.retainDeliveredImport(request, options: [complete]).draftIDs, existing.draftIDs)
+    }
+    XCTAssertTrue(drafts.drafts.isEmpty)
+  }
+
+  func testRequestRequiresTheSameInputsAndIgnoresTagOrderAcrossRelaunch() throws {
+    let fixture = try makeFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.store.url.deletingLastPathComponent()) }
+    let id = UUID()
+    let url = try XCTUnwrap(URL(string: "https://example.com/soup"))
+    let folder = Folder.ID()
+    let tagA = Tag.ID()
+    let tagB = Tag.ID()
+    let organization = PendingRecipeOrganization(folderID: folder, tagIDs: [tagA, tagB])
+    let request = RecipeURLImportRequest(id: id, url: url, automaticSave: true, organization: organization)
+    let same = RecipeURLImportRequest(id: id, url: url, automaticSave: true,
+      organization: .init(folderID: folder, tagIDs: [tagB, tagA]))
+    let differentURL = try XCTUnwrap(URL(string: "https://example.com/stew"))
+    let changes = [
+      RecipeURLImportRequest(id: id, url: differentURL, automaticSave: true, organization: organization),
+      RecipeURLImportRequest(id: id, url: url, automaticSave: false, organization: organization),
+      RecipeURLImportRequest(id: id, url: url, automaticSave: true,
+        organization: .init(folderID: Folder.ID(), tagIDs: [tagA, tagB])),
+      RecipeURLImportRequest(id: id, url: url, automaticSave: true,
+        organization: .init(folderID: folder, tagIDs: [tagA])),
+      RecipeURLImportRequest(id: id, url: url, automaticSave: true, organization: organization, origin: .safari),
+    ]
+
+    let first = RecipeDrafts(library: fixture.library, store: fixture.store)
+    let retained = try first.retainDeliveredImport(request, options: [complete])
+    let reopened = RecipeDrafts(library: fixture.library, store: fixture.store)
+    for drafts in [first, reopened] {
+      XCTAssertEqual(try drafts.retainDeliveredImport(same, options: [option]).draftIDs, retained.draftIDs)
+      for changed in changes {
+        XCTAssertThrowsError(try drafts.deliveredImport(changed)) {
+          XCTAssertEqual($0 as? RecipeImportDelivery.Failure, .conflictingRequest)
+        }
+        XCTAssertThrowsError(try drafts.publishDeliveredImport(changed)) {
+          XCTAssertEqual($0 as? RecipeImportDelivery.Failure, .conflictingRequest)
+        }
+      }
+      XCTAssertEqual(drafts.drafts.map(\.id), retained.draftIDs)
+    }
+    XCTAssertTrue(try fixture.library.load().recipes.isEmpty)
+  }
+
   func testReviewIdentitySurvivesDiscardAndRelaunchButNewRequestCanStageTheSameCandidate() throws {
     let fixture = try makeFixture()
     defer { try? FileManager.default.removeItem(at: fixture.store.url.deletingLastPathComponent()) }
-    let request = UUID()
+    let request = try makeRequest(automaticSave: false)
     let first = RecipeDrafts(library: fixture.library, store: fixture.store)
-    let retained = try first.retainDeliveredImport(id: request, fingerprint: "first", options: [option, option])
+    let retained = try first.retainDeliveredImport(request, options: [option, option])
     let draftID = try XCTUnwrap(retained.draftIDs.first)
     XCTAssertEqual(retained.draftIDs, [draftID])
     XCTAssertTrue(first.discard(draftID))
 
     let reopened = RecipeDrafts(library: fixture.library, store: fixture.store)
-    let retry = try reopened.retainDeliveredImport(id: request, fingerprint: "first", options: [option])
+    let retry = try reopened.retainDeliveredImport(request, options: [option])
     XCTAssertEqual(retry.draftIDs, [draftID])
     XCTAssertTrue(reopened.drafts.isEmpty)
-    XCTAssertThrowsError(try reopened.deliveredImport(id: request, fingerprint: "different"))
-    let new = try reopened.retainDeliveredImport(id: UUID(), fingerprint: "first", options: [option])
+    let new = try reopened.retainDeliveredImport(makeRequest(automaticSave: false), options: [option])
     XCTAssertNotEqual(new.draftIDs, retry.draftIDs)
     XCTAssertEqual(reopened.drafts.count, 1)
     XCTAssertTrue(try fixture.library.load().recipes.isEmpty)
@@ -32,16 +105,37 @@ final class RecipeDeliveredImportTests: XCTestCase {
   func testAutomaticPublicationReusesAStableRecipeAcrossRetryAndRelaunch() throws {
     let fixture = try makeFixture()
     defer { try? FileManager.default.removeItem(at: fixture.store.url.deletingLastPathComponent()) }
-    let request = UUID()
+    let request = try makeRequest()
     let first = RecipeDrafts(library: fixture.library, store: fixture.store)
-    _ = try first.retainDeliveredImport(id: request, fingerprint: "automatic", options: [complete])
-    let recipeID = try XCTUnwrap(first.publishDeliveredImport(id: request, fingerprint: "automatic"))
+    _ = try first.retainDeliveredImport(request, options: [complete])
+    let recipeID = try XCTUnwrap(first.publishDeliveredImport(request))
     XCTAssertTrue(first.drafts.isEmpty)
 
     let reopened = RecipeDrafts(library: fixture.library, store: fixture.store)
-    let retry = try reopened.publishDeliveredImport(id: request, fingerprint: "automatic")
+    let retry = try reopened.publishDeliveredImport(request)
     XCTAssertEqual(retry, recipeID)
     XCTAssertEqual(try fixture.library.load().recipes.map(\.id), [recipeID])
+  }
+
+  func testReviewOnlyAndAmbiguousRequestsDoNotAutomaticallySaveCompleteCandidates() throws {
+    let fixture = try makeFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.store.url.deletingLastPathComponent()) }
+    let drafts = RecipeDrafts(library: fixture.library, store: fixture.store)
+
+    let review = try makeRequest(automaticSave: false)
+    let reviewReceipt = try drafts.retainDeliveredImport(review, options: [complete])
+    XCTAssertNil(try drafts.publishDeliveredImport(review))
+
+    let ambiguous = try makeRequest()
+    let second = RecipeImportOption(id: .init(blockIndex: 1, objectIndex: 0), draft: complete.draft, concerns: [])
+    let ambiguousReceipt = try drafts.retainDeliveredImport(ambiguous, options: [complete, second])
+    XCTAssertEqual(ambiguousReceipt.draftIDs.count, 2)
+    XCTAssertNil(try drafts.publishDeliveredImport(ambiguous))
+
+    let reopened = RecipeDrafts(library: fixture.library, store: fixture.store)
+    XCTAssertEqual(reopened.drafts.filter(\.isImportCandidate).map(\.id),
+      reviewReceipt.draftIDs + ambiguousReceipt.draftIDs)
+    XCTAssertTrue(try fixture.library.load().recipes.isEmpty)
   }
 
   func testSuggestedImportFolderIsCreatedOnlyWithEligibleSaveAndRetriedByIdentity() throws {
@@ -49,24 +143,24 @@ final class RecipeDeliveredImportTests: XCTestCase {
     defer { try? FileManager.default.removeItem(at: fixture.store.url.deletingLastPathComponent()) }
     let drafts = RecipeDrafts(library: fixture.library, store: fixture.store)
     let destination = RecipeImportDestination.suggestedFolder("Imported from Safari")
-    let incomplete = UUID()
-    _ = try drafts.retainDeliveredImport(id: incomplete, fingerprint: "incomplete", options: [option])
-    XCTAssertNil(try drafts.publishDeliveredImport(id: incomplete, fingerprint: "incomplete", destination: destination))
+    let incomplete = try makeRequest(origin: .safari)
+    _ = try drafts.retainDeliveredImport(incomplete, options: [option])
+    XCTAssertNil(try drafts.publishDeliveredImport(incomplete, destination: destination))
     XCTAssertTrue(try fixture.organization.load(in: fixture.kitchenID).folders.folders.isEmpty)
 
-    let request = UUID()
-    _ = try drafts.retainDeliveredImport(id: request, fingerprint: "complete", options: [complete])
+    let request = try makeRequest(origin: .safari)
+    _ = try drafts.retainDeliveredImport(request, options: [complete])
     let saved = try XCTUnwrap(drafts.publishDeliveredImport(
-      id: request, fingerprint: "complete", destination: destination))
+      request, destination: destination))
     let folders = try fixture.organization.load(in: fixture.kitchenID).folders
     let created = try XCTUnwrap(folders.folders.first)
     XCTAssertEqual(folders.folders.map(\.name), ["Imported from Safari"])
     XCTAssertEqual(folders.primaryFolder(for: saved), created.id)
     let reopened = RecipeDrafts(library: fixture.library, store: fixture.store)
-    XCTAssertEqual(try reopened.publishDeliveredImport(id: request, fingerprint: "complete",
+    XCTAssertEqual(try reopened.publishDeliveredImport(request,
       destination: .suggestedFolder("Another name")), saved)
-    XCTAssertEqual(reopened.importDeliveryReference(request)?.placement, .folder(created.id))
-    XCTAssertEqual(reopened.importDeliveryReference(request)?.usedSuggestedFolder, true)
+    XCTAssertEqual(reopened.importDeliveryReference(request.id)?.placement, .folder(created.id))
+    XCTAssertEqual(reopened.importDeliveryReference(request.id)?.usedSuggestedFolder, true)
     XCTAssertEqual(try fixture.organization.load(in: fixture.kitchenID).folders.folders.map(\.id), [created.id])
   }
 
@@ -91,17 +185,17 @@ final class RecipeDeliveredImportTests: XCTestCase {
     XCTAssertEqual(fixture.library.currentImportPlacement(.folder(chosen)), .folder(survivor))
 
     try fixture.updateOrganization(.delete(id: survivor))
-    let request = UUID()
+    let request = try makeRequest(origin: .safari)
     let unfiled = try save(drafts, to: chosen, request: request)
     XCTAssertNil(try fixture.folders().primaryFolder(for: unfiled))
-    XCTAssertEqual(drafts.importDeliveryReference(request)?.placement, .destinationUnavailable)
+    XCTAssertEqual(drafts.importDeliveryReference(request.id)?.placement, .destinationUnavailable)
     XCTAssertEqual(fixture.library.currentImportPlacement(.folder(chosen)), .destinationUnavailable)
     XCTAssertEqual(fixture.library.currentImportPlacement(.unfiled), .unfiled)
     XCTAssertNil(fixture.library.currentImportPlacement(nil))
     let reopened = RecipeDrafts(library: fixture.library, store: fixture.store)
-    XCTAssertEqual(try reopened.publishDeliveredImport(id: request, fingerprint: "selected-folder",
+    XCTAssertEqual(try reopened.publishDeliveredImport(request,
       destination: .unfiled), unfiled)
-    XCTAssertEqual(reopened.importDeliveryReference(request)?.placement, .destinationUnavailable)
+    XCTAssertEqual(reopened.importDeliveryReference(request.id)?.placement, .destinationUnavailable)
     XCTAssertEqual(Set(try fixture.library.load().recipes.map(\.id)), [renamed, merged, unfiled])
   }
 
@@ -124,11 +218,11 @@ final class RecipeDeliveredImportTests: XCTestCase {
     XCTAssertNil(try fixture.folders().primaryFolder(for: command.recipe.id))
     XCTAssertTrue(try fixture.library.load().recipes.isEmpty)
 
-    let request = UUID()
-    _ = try drafts.retainDeliveredImport(id: request, fingerprint: "suggested-root", options: [complete])
-    let saved = try XCTUnwrap(drafts.publishDeliveredImport(id: request, fingerprint: "suggested-root",
+    let request = try makeRequest(origin: .safari)
+    _ = try drafts.retainDeliveredImport(request, options: [complete])
+    let saved = try XCTUnwrap(drafts.publishDeliveredImport(request,
       destination: .suggestedFolder("Imported from Safari")))
-    XCTAssertEqual(drafts.importDeliveryReference(request)?.placement, .folder(root))
+    XCTAssertEqual(drafts.importDeliveryReference(request.id)?.placement, .folder(root))
     XCTAssertEqual(try fixture.folders().primaryFolder(for: saved), root)
     XCTAssertEqual(Set(try fixture.folders().folders.map(\.id)), [parent, nested, root])
   }
@@ -152,54 +246,78 @@ final class RecipeDeliveredImportTests: XCTestCase {
   func testFailedCandidateAndPublicationWritesLeaveOneRecoverableRequest() throws {
     let fixture = try makeFixture()
     defer { try? FileManager.default.removeItem(at: fixture.store.url.deletingLastPathComponent()) }
-    let request = UUID()
+    let request = try makeRequest(origin: .safari)
+    let destination = RecipeImportDestination.suggestedFolder("Imported from Safari")
     let store = InterruptibleAuthoringStore(base: fixture.store)
     let drafts = RecipeDrafts(library: fixture.library, store: store)
     store.interruption = .anyWrite
-    XCTAssertThrowsError(try drafts.retainDeliveredImport(id: request, fingerprint: "a", options: [complete]))
-    XCTAssertNil(drafts.importDeliveryReference(request))
+    XCTAssertThrowsError(try drafts.retainDeliveredImport(request, options: [complete]))
+    XCTAssertNil(drafts.importDeliveryReference(request.id))
     XCTAssertTrue(drafts.drafts.isEmpty)
     store.interruption = nil
-    let receipt = try drafts.retainDeliveredImport(id: request, fingerprint: "a", options: [complete])
+    let receipt = try drafts.retainDeliveredImport(request, options: [complete])
     store.interruption = .anyWrite
-    XCTAssertThrowsError(try drafts.publishDeliveredImport(id: request, fingerprint: "a"))
-    XCTAssertEqual(drafts.importDeliveryReference(request)?.draftIDs, receipt.draftIDs)
-    XCTAssertNil(drafts.importDeliveryReference(request)?.recipeID)
+    XCTAssertThrowsError(try drafts.publishDeliveredImport(request, destination: destination))
+    XCTAssertEqual(drafts.importDeliveryReference(request.id)?.draftIDs, receipt.draftIDs)
+    XCTAssertNil(drafts.importDeliveryReference(request.id)?.recipeID)
     XCTAssertTrue(try XCTUnwrap(drafts.drafts.first).isImportCandidate)
     XCTAssertTrue(try fixture.library.load().recipes.isEmpty)
 
-    store.interruption = .cleanup
-    let id = try XCTUnwrap(drafts.publishDeliveredImport(id: request, fingerprint: "a"))
-    let reopened = RecipeDrafts(library: fixture.library, store: store)
-    XCTAssertEqual(reopened.drafts.first?.pendingSave?.recipe.id, id)
-    store.interruption = .anyWrite
-    XCTAssertThrowsError(try reopened.publishDeliveredImport(id: request, fingerprint: "a"))
     store.interruption = nil
-    XCTAssertEqual(try reopened.publishDeliveredImport(id: request, fingerprint: "a"), id)
-    XCTAssertTrue(reopened.drafts.isEmpty)
-    XCTAssertEqual(try fixture.library.load().recipes.map(\.id), [id])
+    fixture.organization.interruptsAcceptance = true
+    XCTAssertThrowsError(try drafts.publishDeliveredImport(request, destination: destination)) {
+      XCTAssertEqual($0 as? RecipeImportDelivery.Failure, .publicationFailed)
+    }
+    let frozen = try XCTUnwrap(drafts.drafts.first?.pendingSave)
+    let batch = try XCTUnwrap(drafts.drafts.first?.pendingOrganization)
+    let receiptPlacement = try XCTUnwrap(drafts.importDeliveryReference(request.id)?.placement)
+    XCTAssertTrue(try fixture.library.load().recipes.isEmpty)
+    XCTAssertTrue(try fixture.folders().folders.isEmpty)
+
+    let reopened = RecipeDrafts(library: fixture.library, store: store)
+    XCTAssertEqual(reopened.drafts.first?.pendingSave, frozen)
+    XCTAssertEqual(reopened.drafts.first?.pendingOrganization, batch)
+    XCTAssertEqual(reopened.importDeliveryReference(request.id)?.placement, receiptPlacement)
+    fixture.organization.interruptsAcceptance = false
+    store.interruption = .cleanup
+    XCTAssertEqual(try reopened.publishDeliveredImport(request, destination: .unfiled), frozen.recipe.id)
+    let folder = try XCTUnwrap(fixture.folders().primaryFolder(for: frozen.recipe.id))
+    XCTAssertEqual(reopened.importDeliveryReference(request.id)?.placement, .folder(folder))
+
+    let retryCleanup = RecipeDrafts(library: fixture.library, store: store)
+    store.interruption = nil
+    XCTAssertEqual(try retryCleanup.publishDeliveredImport(request, destination: .unfiled), frozen.recipe.id)
+    XCTAssertTrue(retryCleanup.drafts.isEmpty)
+    XCTAssertEqual(try fixture.library.load().recipes.map(\.revision.id), [frozen.revision.id])
   }
 
   func testSourceConcernsAndUnreadableStorageWithholdAutomaticPublication() throws {
     let fixture = try makeFixture()
     defer { try? FileManager.default.removeItem(at: fixture.store.url.deletingLastPathComponent()) }
-    let request = UUID()
+    let request = try makeRequest()
     let drafts = RecipeDrafts(library: fixture.library, store: fixture.store)
     let flagged = RecipeImportOption(id: complete.id, draft: complete.draft, concerns: [.missingTitle])
-    _ = try drafts.retainDeliveredImport(id: request, fingerprint: "a", options: [flagged])
-    XCTAssertNil(try drafts.publishDeliveredImport(id: request, fingerprint: "a"))
+    _ = try drafts.retainDeliveredImport(request, options: [flagged])
+    XCTAssertNil(try drafts.publishDeliveredImport(request))
     XCTAssertTrue(try XCTUnwrap(drafts.drafts.first).isImportCandidate)
     for concern in [RecipeImportConcern.missingIngredients, .missingInstructions] {
-      let another = UUID()
+      let another = try makeRequest()
       let option = RecipeImportOption(id: complete.id, draft: complete.draft, concerns: [concern])
-      _ = try drafts.retainDeliveredImport(id: another, fingerprint: "b", options: [option])
-      XCTAssertNil(try drafts.publishDeliveredImport(id: another, fingerprint: "b"))
+      _ = try drafts.retainDeliveredImport(another, options: [option])
+      XCTAssertNil(try drafts.publishDeliveredImport(another))
     }
     try Data("unreadable".utf8).write(to: fixture.store.url)
     let unreadable = RecipeDrafts(library: fixture.library, store: fixture.store)
-    XCTAssertNil(unreadable.importDeliveryReference(request))
-    XCTAssertThrowsError(try unreadable.publishDeliveredImport(id: request, fingerprint: "a"))
+    XCTAssertNil(unreadable.importDeliveryReference(request.id))
+    XCTAssertThrowsError(try unreadable.publishDeliveredImport(request))
     XCTAssertTrue(try fixture.library.load().recipes.isEmpty)
+  }
+
+  private func makeRequest(
+    automaticSave: Bool = true, origin: RecipeURLImportRequest.Origin = .shortcut
+  ) throws -> RecipeURLImportRequest {
+    RecipeURLImportRequest(id: UUID(), url: try XCTUnwrap(URL(string: "https://example.com/soup")),
+      automaticSave: automaticSave, origin: origin)
   }
 
   private var complete: RecipeImportOption {
@@ -212,16 +330,17 @@ final class RecipeDeliveredImportTests: XCTestCase {
     RecipeImportOption(id: .init(blockIndex: 0, objectIndex: 0), draft: RecipeDraft(title: "Soup"), concerns: [])
   }
 
-  private func save(_ drafts: RecipeDrafts, to id: Folder.ID, request: UUID = UUID()) throws -> Recipe.ID {
-    _ = try drafts.retainDeliveredImport(id: request, fingerprint: "selected-folder", options: [complete])
+  private func save(_ drafts: RecipeDrafts, to id: Folder.ID, request: RecipeURLImportRequest? = nil) throws -> Recipe.ID {
+    let request = try request ?? makeRequest(origin: .safari)
+    _ = try drafts.retainDeliveredImport(request, options: [complete])
     return try XCTUnwrap(drafts.publishDeliveredImport(
-      id: request, fingerprint: "selected-folder", destination: .folder(id)))
+      request, destination: .folder(id)))
   }
 
   private func makeFixture() throws -> DeliveredImportFixture {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
     let repository = CoreDataRecipeRepository(modelContainer: container)
-    let organization = CoreDataRecipeOrganizationRepository(modelContainer: container)
+    let organization = InterruptibleImportOrganization(base: .init(modelContainer: container))
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let library = RecipeLibrary(kitchenID: kitchen.id, repository: repository, samples: DeliveredImportSamples(),
@@ -239,7 +358,7 @@ private struct DeliveredImportFixture {
   let library: RecipeLibrary
   let store: FileRecipeEditingStore
   let kitchenID: Kitchen.ID
-  let organization: CoreDataRecipeOrganizationRepository
+  let organization: InterruptibleImportOrganization
 
   func folders() throws -> FolderLibrary { try organization.load(in: kitchenID).folders }
 
@@ -251,6 +370,21 @@ private struct DeliveredImportFixture {
 @MainActor
 private struct DeliveredImportSamples: SampleRecipeProviding {
   func recipes(in kitchenID: Kitchen.ID) throws -> [StoredRecipe] { [] }
+}
+
+@MainActor
+private final class InterruptibleImportOrganization: RecipeOrganizationRepository {
+  let base: CoreDataRecipeOrganizationRepository
+  var interruptsAcceptance = false
+
+  init(base: CoreDataRecipeOrganizationRepository) { self.base = base }
+
+  func load(in kitchenID: Kitchen.ID) throws -> RecipeOrganization { try base.load(in: kitchenID) }
+
+  func accept(_ command: RecipeOrganizationCommand, firstSave: RecipeSaveCommand?) throws {
+    if interruptsAcceptance { throw CocoaError(.fileWriteNoPermission) }
+    try base.accept(command, firstSave: firstSave)
+  }
 }
 
 @MainActor

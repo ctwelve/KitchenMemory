@@ -2,7 +2,6 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
-import CryptoKit
 import Foundation
 import KitchenKit
 
@@ -109,7 +108,7 @@ final class RecipeIntegrationActions {
   /// The platform adapter supplies one durable request ID per deliberate Safari action.
   func importSafariURL(id: UUID, url: URL) async throws -> SafariRecipeImportResult {
     let owner = try requireOwnerEpoch()
-    let request = RecipeURLImportRequest(id: id, url: url, automaticSave: true, isSafariDelivery: true)
+    let request = RecipeURLImportRequest(id: id, url: url, automaticSave: true, origin: .safari)
     let result = try await importURL(request)
     try requireOwner(owner)
     guard case .saved = result else { return SafariRecipeImportResult(result: result, placement: nil) }
@@ -125,18 +124,16 @@ final class RecipeIntegrationActions {
   private func performImport(_ request: RecipeURLImportRequest, owner: UInt64) async throws -> RecipeURLImportResult {
     try requireOwner(owner)
     try Task.checkCancellation()
-    let fingerprint = request.fingerprint
     let drafts = model.drafts
-    try await admit(request, fingerprint: fingerprint, owner: owner)
+    try await admit(request, owner: owner)
     try requireOwner(owner)
     try Task.checkCancellation()
     let reference = RecipeIntegrationReference.imported(request.id)
     if request.automaticSave {
       do {
-        let preference = request.isSafariDelivery ? safariPreferences?.safariImportPreference ?? .suggested : nil
+        let preference = request.origin == .safari ? safariPreferences?.safariImportPreference ?? .suggested : nil
         if let recipeID = try drafts.publishDeliveredImport(
-          id: request.id, fingerprint: fingerprint, organization: request.organization,
-          destination: preference?.destination(suggestedName: suggestedSafariFolder)
+          request, destination: preference?.destination(suggestedName: suggestedSafariFolder)
         ) {
           if preference == .suggested, let receipt = drafts.importDeliveryReference(request.id),
              receipt.usedSuggestedFolder == true, case let .folder(id)? = receipt.placement {
@@ -157,16 +154,16 @@ final class RecipeIntegrationActions {
     return .review(reference)
   }
 
-  private func admit(_ request: RecipeURLImportRequest, fingerprint: String, owner: UInt64) async throws {
+  private func admit(_ request: RecipeURLImportRequest, owner: UInt64) async throws {
     let drafts = model.drafts
     let epoch = drafts.deliveryEpoch
     do {
-      guard try drafts.deliveredImport(id: request.id, fingerprint: fingerprint) == nil else { return }
+      guard try drafts.deliveredImport(request) == nil else { return }
       let options = try await fetch(request.url)
       try requireOwner(owner)
       guard epoch == drafts.deliveryEpoch else { throw RecipeIntegrationFailure.importUnavailable }
       try Task.checkCancellation()
-      _ = try drafts.retainDeliveredImport(id: request.id, fingerprint: fingerprint, options: options)
+      _ = try drafts.retainDeliveredImport(request, options: options)
     } catch let failure as RecipeImportServiceError {
       throw RecipeIntegrationFailure(importing: failure)
     } catch let failure as RecipeImportDelivery.Failure {
@@ -194,15 +191,5 @@ private extension RecipeIntegrationFailure {
     case .unsupportedPage: .unsupportedPage
     case .networkFailure: .network
     }
-  }
-}
-
-private extension RecipeURLImportRequest {
-  var fingerprint: String {
-    var fields = [url.absoluteString, String(automaticSave), organization.folderID?.rawValue.uuidString ?? ""]
-      + organization.tagIDs.map { $0.rawValue.uuidString }.sorted()
-    if isSafariDelivery { fields.append("safari") }
-    let parts = fields.map { "\($0.utf8.count):\($0)" }.joined()
-    return SHA256.hash(data: Data(parts.utf8)).map { String(format: "%02x", $0) }.joined()
   }
 }

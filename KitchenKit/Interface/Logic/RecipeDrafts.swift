@@ -238,12 +238,12 @@ extension RecipeDrafts {
   }
 
   /// Reads a retained external request before fetching or staging its source again.
-  public func deliveredImport(id: UUID, fingerprint: String) throws -> RecipeImportDelivery? {
+  public func deliveredImport(_ request: RecipeURLImportRequest) throws -> RecipeImportDelivery? {
     guard storageIsAvailable, store is any DeliveredRecipeImportStoring else {
       throw RecipeImportDelivery.Failure.storageUnavailable
     }
-    let existing = importDeliveries[id]
-    guard existing == nil || existing?.fingerprint == fingerprint else {
+    let existing = importDeliveries[request.id]
+    guard existing == nil || existing?.fingerprint == request.fingerprint else {
       throw RecipeImportDelivery.Failure.conflictingRequest
     }
     return existing
@@ -252,21 +252,22 @@ extension RecipeDrafts {
   /// Retains source candidates and the external request together in one atomic local write.
   /// Reusing an admitted request does not recreate candidates already saved or discarded.
   public func retainDeliveredImport(
-    id: UUID, fingerprint: String, options: [RecipeImportOption]
+    _ request: RecipeURLImportRequest, options: [RecipeImportOption]
   ) throws -> RecipeImportDelivery {
-    if let existing = try deliveredImport(id: id, fingerprint: fingerprint) { return existing }
+    if let existing = try deliveredImport(request) { return existing }
     guard !options.isEmpty else { throw RecipeImportServiceError.noRecipeCandidates }
     var seen: Set<RecipeImportOption.Identifier> = []
     let candidates = options.filter { seen.insert($0.id).inserted }.map {
       RecipeEditingDraft(draft: $0.draft, concerns: $0.concerns, phase: .importCandidate)
     }
-    let receipt = RecipeImportDelivery(id: id, fingerprint: fingerprint, draftIDs: candidates.map(\.id))
+    let receipt = RecipeImportDelivery(
+      id: request.id, fingerprint: request.fingerprint, draftIDs: candidates.map(\.id))
     candidates.forEach(observe)
     drafts.append(contentsOf: candidates)
-    importDeliveries[id] = receipt
+    importDeliveries[request.id] = receipt
     guard persist() else {
       drafts.removeLast(candidates.count)
-      importDeliveries.removeValue(forKey: id)
+      importDeliveries.removeValue(forKey: request.id)
       throw RecipeImportDelivery.Failure.storageUnavailable
     }
     return receipt
