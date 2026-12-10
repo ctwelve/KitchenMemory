@@ -93,6 +93,9 @@ struct LibraryDetailRouter: View {
             .disabled(!actions.canPerform(.recipeHistory))
           }
           ToolbarItem(placement: .secondaryAction) {
+            RecipeExportButton(model: libraryModel, recipe: selectedRecipe)
+          }
+          ToolbarItem(placement: .secondaryAction) {
             Button(PlanningString.planThisRecipe, systemImage: "calendar.badge.plus") { planRecipe(selectedRecipe) }
           }
           ToolbarItem(placement: .primaryAction) {

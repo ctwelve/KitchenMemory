@@ -5,7 +5,6 @@ strict: false
 included:
   - KitchenMemory
   - KitchenKit
-  - KitchenKitTests
   - KitchenMemoryTests
   - KitchenMemoryUITests
 

@@ -6,10 +6,12 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
-This inventory covers third-party source packages and executable build tools
+This inventory covers KitchenKit, third-party source packages and executable build tools
 resolved by the committed Xcode workspace, plus pinned GitHub Actions. The machine-readable source of truth
 is [`SBOM.spdx.json`](SBOM.spdx.json); `Package.resolved` remains the resolver's
-pin record. CI rejects disagreement among those files and the application's
+pin record for SwiftPM dependencies. The KitchenKit gitlink records the private
+package revision. CI compares it with its checkout and SPDX entry, and checks
+that its dependency pins agree with the workspace. CI rejects disagreement among those files and the application's
 committed marketing version.
 
 Kitchen Memory does not download executable code or optional modules at runtime.
@@ -21,6 +23,7 @@ package inventory.
 
 | Component | Version | License | Purpose |
 | --- | --- | --- | --- |
+| [KitchenKit](https://github.com/ctwelve/KitchenKit) | [Pinned commit](SBOM.spdx.json) | MIT | Shared Recipe, planning and cooking rules, model and repository adapters |
 | [UndoKit](https://github.com/Folio-Suite/UndoKit) | 0.2.2 | MIT | Device-local [Undo and Redo](docs/undokit-integration.md) for Recipes, organization, planning and cooking |
 | [Defaults](https://github.com/sindresorhus/Defaults) | 9.0.9 | MIT | Typed application preferences, observation and scoped iCloud key-value sync |
 | [swift-collections](https://github.com/apple/swift-collections) | 1.7.0 | Apache-2.0 WITH Swift-exception | `DequeModule` for the ordered Cooking Session outbox, stack-safe causal-graph worklists, and Logic dependency discovery; `OrderedCollections` for first-seen identity coalescing; `HeapModule` for ready organization receipts |
@@ -59,24 +62,17 @@ modules including InternalCollectionsUtilities and SpanPreview. This is a
 source-import convenience; the SBOM inventories the swift-collections package
 regardless of which products are selected. Dead-code stripping remains enabled,
 but build-graph membership does not establish which code survives in a shipping
-binary. KitchenKit is an ordinary dynamic framework, embedded and signed by the app. Package types
-remain implementation details behind KitchenMemory-owned presentation, Domain,
-Logic, and repository interfaces. Swift Async Algorithms is not present in the
-graph. `KitchenKitTests` also links Collections: optimized `@testable`
-access emits references to its internal storage metadata, which is not exported
-by the ordinary dynamic KitchenKit framework.
+binary. KitchenKit is a dynamic Swift package product. The app links it
+directly, as do hosted tests. The app embeds one copy and the resource bundles.
+The package owns Algorithms, Collections and UndoKit. App code uses Collections
+and UndoKit directly and declares both. The unhosted package tests additionally
+use Algorithms and UndoKit. Defaults remains an app dependency.
 
-The Xcode 26.6 investigation found that Xcode did not propagate swift-algorithms' transitive `_NumericsShims` C
-module-map search path when an Xcode framework target imports `Algorithms`.
-Every KitchenKit configuration therefore adds the DerivedData-relative
-`swift-numerics/Sources/_NumericsShims/include` path for both standard build and
-ArchiveIntermediates layouts. Normal builds place BUILD_DIR two levels below
-DerivedData; archives place it five levels below. The ordinary path alone fails
-when archiving; the additional archive path resolves the same pinned C headers.
-Use Xcode's standard SourcePackages location for these builds. A pristine control
-build fails without the module-map path and passes with it. Kitchen Memory neither imports nor
-directly links `RealModule`; retain it pending a clean build and archive comparison; remove it when Xcode or the
-resolved packages propagate the transitive module map correctly.
+SwiftPM supplies the transitive Numerics C module map for package clients, the
+app and both archive layouts. No Xcode header search path overrides are needed.
+Probes invoking `swiftc` outside SwiftPM pass the resolved module map explicitly.
+When Xcode extracts a shared Collections framework, the standalone signed tools
+embed that generated product alongside KitchenKit and UndoKit.
 
 Binary distributions must reproduce the Apache 2.0 license, the applicable
 Swift project copyright attribution, and the Runtime Library Exception alongside
@@ -111,7 +107,7 @@ resource, signing and toolchain checks.
 | [SwiftLintPlugins](https://github.com/SimplyDanny/SwiftLintPlugins) | 0.65.1 | MIT | Direct SwiftPM build-tool plugin used by Xcode targets |
 | [SwiftLintBinary](https://github.com/realm/SwiftLint) | 0.65.1 | MIT | Executable artifact selected by SwiftLintPlugins; SHA-256 pinned in the SBOM |
 | [swift-syntax](https://github.com/swiftlang/swift-syntax) | 604.0.0 | Apache-2.0 | Resolved transitive dependency of Defaults' macro targets; not linked because `DefaultsMacros` is unused |
-| [swift-numerics](https://github.com/apple/swift-numerics) | 1.1.1 | Apache-2.0 WITH Swift-exception | `RealModule` transitive source dependency of Algorithms; KitchenKit sees only its C module-map search path for Xcode compatibility |
+| [swift-numerics](https://github.com/apple/swift-numerics) | 1.1.1 | Apache-2.0 WITH Swift-exception | `RealModule` transitive source dependency of Algorithms |
 
 The CI tooling is also pinned and inventoried: [actions/checkout 7.0.1](https://github.com/actions/checkout/releases/tag/v7.0.1)
 and [actions/upload-artifact 7.0.1](https://github.com/actions/upload-artifact/releases/tag/v7.0.1),

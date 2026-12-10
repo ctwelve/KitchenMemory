@@ -4,7 +4,7 @@
 
 import CoreGraphics
 import Foundation
-@testable import KitchenKit
+import KitchenKit
 @testable import KitchenMemory
 import SwiftUI
 import XCTest
@@ -12,7 +12,7 @@ import XCTest
 @MainActor
 final class NativeIngredientPasteTests: XCTestCase {
   func testLocaleChangeUpdatesTheExistingNativeAccessibilityLabel() async throws {
-    let draft = RecipeEditingDraft(draft: RecipeDraft())
+    let draft = try makeIngredientEditingDraft(RecipeDraft())
     let host = try IngredientPasteHost(draft: draft)
     defer { host.close() }
     let text = try host.textView()
@@ -30,10 +30,11 @@ final class NativeIngredientPasteTests: XCTestCase {
     let second = RecipeRevision(recipeID: recipeID, revisionNumber: 2, title: "Stew", ingredientSections: [
       IngredientSection(ingredients: [IngredientLineParser.parse("1 tsp salt")]),
     ])
-    var comparison = try RecipeReconciliation(kitchenID: Kitchen.ID(), revisions: [first, second],
+    let comparison = try RecipeReconciliation(kitchenID: Kitchen.ID(), revisions: [first, second],
                                               observedSelectionIDs: [])
-    try comparison.chooseRevision(first.id)
-    let draft = RecipeEditingDraft(draft: RecipeDraft(revision: first), reconciliation: comparison)
+    let drafts = try AppRuntime.testing(.init(library: .empty)).libraryModel.drafts
+    let draft = try drafts.beginReconciliation(comparison)
+    try draft.chooseRevision(first.id)
     let host = try IngredientPasteHost(draft: draft)
     defer { host.close() }
     let old = try host.textView()
@@ -50,7 +51,7 @@ final class NativeIngredientPasteTests: XCTestCase {
 
   func testNativeTextUndoAndRedoPreserveLaterPrecisionAndIdentity() async throws {
     let salt = IngredientLineParser.parse("1 tsp salt")
-    let draft = RecipeEditingDraft(draft: RecipeDraft(ingredientSections: [IngredientSection(ingredients: [salt])]))
+    let draft = try makeIngredientEditingDraft(RecipeDraft(ingredientSections: [IngredientSection(ingredients: [salt])]))
     let host = try IngredientPasteHost(draft: draft)
     defer { host.close() }
     let text = try host.textView()
@@ -82,7 +83,7 @@ final class NativeIngredientPasteTests: XCTestCase {
   }
 
   func testSingleLineIngredientPasteInterpretsWithoutLeavingTheLine() async throws {
-    let draft = RecipeEditingDraft(draft: RecipeDraft())
+    let draft = try makeIngredientEditingDraft(RecipeDraft())
     var document: RecipeIngredientTextDraft { draft.session.ingredientText! }
     let host = try IngredientPasteHost(draft: draft)
     defer { host.close() }
@@ -98,7 +99,7 @@ final class NativeIngredientPasteTests: XCTestCase {
   }
 
   func testSingleLineHeadingPasteRetainsSectionIdentityThroughNativeUndoAndRedo() async throws {
-    let draft = RecipeEditingDraft(draft: RecipeDraft())
+    let draft = try makeIngredientEditingDraft(RecipeDraft())
     var document: RecipeIngredientTextDraft { draft.session.ingredientText! }
     let host = try IngredientPasteHost(draft: draft)
     defer { host.close() }
@@ -126,7 +127,7 @@ final class NativeIngredientPasteTests: XCTestCase {
   }
 
   func testTypingKeepsTheActiveLineUninterpretedUntilFocusLeaves() throws {
-    let draft = RecipeEditingDraft(draft: RecipeDraft())
+    let draft = try makeIngredientEditingDraft(RecipeDraft())
     var document: RecipeIngredientTextDraft { draft.session.ingredientText! }
     let host = try IngredientPasteHost(draft: draft)
     defer { host.close() }
@@ -149,7 +150,7 @@ final class NativeIngredientPasteTests: XCTestCase {
 
   func testAddingSectionAppendsToNativeTextAndDraft() throws {
     let flour = IngredientLineParser.parse("2 cups flour")
-    let draft = RecipeEditingDraft(draft: RecipeDraft(ingredientSections: [IngredientSection(ingredients: [flour])]))
+    let draft = try makeIngredientEditingDraft(RecipeDraft(ingredientSections: [IngredientSection(ingredients: [flour])]))
     var document: RecipeIngredientTextDraft { draft.session.ingredientText! }
     let actions = IngredientTextActions()
     let host = try IngredientPasteHost(draft: draft, actions: actions)

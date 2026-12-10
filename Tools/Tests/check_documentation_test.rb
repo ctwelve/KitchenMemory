@@ -128,7 +128,7 @@ class DocumentationContractTest < Minitest::Test
 
   def test_target_and_schema_changes_need_documentation
     with_topology do |root, docs|
-      mutate(root, "KitchenMemory.xcodeproj/project.pbxproj") { |text| text.sub("name = KitchenKit;", "name = NewCore;") }
+      mutate(root, "KitchenMemory.xcodeproj/project.pbxproj") { |text| text.sub("name = KitchenMemoryTests;", "name = NewCore;") }
       mutate(root, "KitchenKit/Resources/Persistence/KitchenMemory.xcdatamodeld/.xccurrentversion") do |text|
         text.sub(/KitchenMemoryV\d+\.xcdatamodel/, "KitchenMemoryV999.xcdatamodel")
       end

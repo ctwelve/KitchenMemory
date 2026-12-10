@@ -6,6 +6,7 @@
 # SPDX-License-Identifier: MIT
 
 require "json"
+require "open3"
 require_relative "check-release-version"
 
 module KitchenMemory
@@ -94,6 +95,21 @@ module KitchenMemory
       raise ContractError, error.message
     end
 
+    def validate_kitchenkit(index_entry:, checkout:, inventory:, package_pins:, app_pins:)
+      revision = index_entry[/\A160000 ([0-9a-f]{40}) 0\tKitchenKit$/, 1]
+      raise ContractError, "KitchenKit must be a pinned submodule" unless revision
+
+      assert_equal("KitchenKit checkout", checkout, revision)
+      package = inventory.fetch("packages").find { |item| item["SPDXID"] == "SPDXRef-Package-KitchenKit" }
+      raise ContractError, "missing KitchenKit package in the SBOM" unless package
+
+      assert_equal("KitchenKit version", package["versionInfo"], revision)
+      assert_equal("KitchenKit source", package["downloadLocation"], "https://github.com/ctwelve/KitchenKit")
+      assert_equal("KitchenKit checksum", package["checksums"], [{"algorithm" => "SHA1", "checksumValue" => revision}])
+      assert_equal("KitchenKit license", package["licenseDeclared"], "MIT")
+      assert_equal("KitchenKit dependency pins outside the app graph", package_pins - app_pins, [])
+    end
+
     def resolved_identity(package)
       reference = package.fetch("externalRefs", []).find do |entry|
         entry["referenceType"] == RESOLVED_IDENTITY_REFERENCE
@@ -136,6 +152,16 @@ if __FILE__ == $PROGRAM_NAME
       resolved_contents: File.read(resolved_path),
       sbom_contents: File.read(File.join(root, "SBOM.spdx.json")),
       project_contents: File.read(File.join(root, "KitchenMemory.xcodeproj", "project.pbxproj"))
+    )
+    entry, status = Open3.capture2("git", "-C", root, "ls-files", "--stage", "--", "KitchenKit")
+    abort "Cannot read KitchenKit gitlink" unless status.success?
+    checkout, status = Open3.capture2("git", "-C", File.join(root, "KitchenKit"), "rev-parse", "HEAD")
+    abort "Initialize the KitchenKit submodule first" unless status.success?
+    KitchenMemory::SoftwareInventory.validate_kitchenkit(
+      index_entry: entry, checkout: checkout.strip,
+      inventory: JSON.parse(File.read(File.join(root, "SBOM.spdx.json"))),
+      package_pins: JSON.parse(File.read(File.join(root, "KitchenKit/Package.resolved"))).fetch("pins"),
+      app_pins: JSON.parse(File.read(resolved_path)).fetch("pins")
     )
     puts "Validated Kitchen Memory #{result[:marketing_version]} software inventory: " \
          "#{result[:package_count]} components, " \

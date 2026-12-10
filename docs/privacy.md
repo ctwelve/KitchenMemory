@@ -62,3 +62,20 @@ evidence that the current binary has the same behavior.
 The [dependency inventory](../DEPENDENCIES.md#03-source-review) records the
 reviewed manifests, including Defaults and UndoKit. Recheck the actual signed
 product and its embedded resources before distribution.
+
+## Exporting a Recipe
+
+Export writes one ZIP to a destination the cook chooses. The version 1
+`recipe.json` describes the selected current Recipe and Revision, their IDs,
+authored ingredients and steps, quantities, yield, timings, component pins,
+source attribution and claim wording, basis and review state. A pin identifies
+another Revision without including its contents. Names, free text and images
+may identify people. Review the copy before sharing it.
+
+Each media entry names a normalized JPEG or records why it was omitted
+(`missing`, `invalid` or `bundledAsset`). Source URLs, captured documents,
+original image metadata, other Revisions, organization, Session history,
+working state and merge evidence are excluded. The manifest lists omissions.
+The app checks owner, selection and durable Revision before and after making
+the copy. It discards interrupted work and removes its private temporary
+directory. No upload, full-library backup or reimport is part of this action.

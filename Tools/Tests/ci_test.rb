@@ -24,7 +24,7 @@ class CITest < Minitest::Test
 
   def test_core_has_exact_coverage_and_consumer_checks_after_tests
     jobs = commands('core')
-    assert_equal %w[test coverage interface], jobs.map(&:first)
+    assert_equal %w[test coverage companion interface], jobs.map(&:first)
     assert_includes jobs.first.last, 'test'
     refute_includes jobs.first.last, 'test-without-building'
     result = jobs.first.last[jobs.first.last.index('-resultBundlePath') + 1]
@@ -34,6 +34,7 @@ class CITest < Minitest::Test
   end
 
   def test_daily_build_checks_production_without_archiving
+    assert_equal %w[production export], commands('mac-build').map(&:first)
     jobs = commands('ios-build')
     assert_equal %w[production], jobs.map(&:first)
     assert_includes jobs.last.last, 'Production'
@@ -42,6 +43,21 @@ class CITest < Minitest::Test
 
   def workflow(name)
     YAML.load_file(File.expand_path("../../.github/workflows/#{name}.yml", __dir__))
+  end
+
+  def test_only_xcode_jobs_initialize_the_private_dependency
+    workflow('development').fetch('jobs').each_value do |job|
+      checkout = job.fetch('steps').find { |step| step.fetch('uses', '').start_with?('actions/checkout@') }
+      settings = checkout.fetch('with')
+      assert_equal false, settings.fetch('persist-credentials')
+      if job['runs-on'] == 'xcode-27'
+        assert_equal true, settings.fetch('submodules')
+        assert_equal '${{ secrets.KITCHENKIT_READ_TOKEN }}', settings.fetch('token')
+      else
+        refute settings.key?('token')
+        refute settings.key?('submodules')
+      end
+    end
   end
 
   def test_every_stack_base_and_merge_queue_receive_checks

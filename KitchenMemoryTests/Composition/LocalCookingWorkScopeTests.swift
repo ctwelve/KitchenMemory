@@ -3,33 +3,25 @@
 // SPDX-License-Identifier: MIT
 
 import Foundation
-@testable import KitchenKit
+import KitchenKit
 import CoreData
 @testable import KitchenMemory
 import XCTest
 
 @MainActor
 final class LocalCookingWorkScopeTests: XCTestCase {
-  func testSyncTransportKeepsTheSameDurableWorkAndResetScope() throws {
+  func testURLAndContainerKeepTheSameDurableWorkAndResetScope() throws {
     let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: root) }
-    // Inspect both launch configurations without opening the person's default library.
-    let local = try KitchenMemorySchema.makeConfiguration(
-      inMemory: false, storeURL: nil, synchronization: .localOnly)
-    let cloud = try KitchenMemorySchema.makeConfiguration(
-      inMemory: false, storeURL: nil, synchronization: .personalCloud(containerIdentifier: "iCloud.scope-regression"))
-    let defaultURL = try XCTUnwrap(local.url)
-    XCTAssertEqual(defaultURL, cloud.url, "Transport changes do not select a different library file")
-    // Scope reads a durable store UUID. Relocate both descriptions and open only the local store.
-    local.url = root.appending(path: defaultURL.lastPathComponent)
-    cloud.url = root.appending(path: try XCTUnwrap(cloud.url).lastPathComponent)
-    let container = try KitchenMemorySchema.loadContainer(description: local)
-    let cloudURL = try XCTUnwrap(cloud.url)
+    // The package tests check that changing transport preserves the store URL.
+    // Exercise both host identifiers against the same disposable durable store.
+    let url = root.appending(path: "KitchenMemory.sqlite")
+    let container = try KitchenMemorySchema.makeContainer(storeURL: url)
     let owner = KitchenOwner.ID(rawValue: "test-owner")
     let kitchen = Kitchen.ID()
     let first = try LocalCookingWorkScope(ownerID: owner,
-      storeID: LocalCookingWorkScope.storeIdentity(for: [cloudURL]), kitchenID: kitchen, baseURL: root)
+      storeID: LocalCookingWorkScope.storeIdentity(for: [url]), kitchenID: kitchen, baseURL: root)
     let second = try LocalCookingWorkScope(ownerID: owner,
       storeID: LocalCookingWorkScope.storeIdentity(for: container, inMemory: false), kitchenID: kitchen, baseURL: root)
     XCTAssertEqual(first.photoDirectory, second.photoDirectory)

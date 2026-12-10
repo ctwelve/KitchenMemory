@@ -32,7 +32,7 @@ module KitchenMemory
     def commands(lane, output, destination:, identity: nil)
       raise "Unknown CI lane: #{lane}" unless LANES.include?(lane)
       framework = lane == 'core'
-      scheme = framework ? 'KitchenKit' : 'KitchenMemory'
+      scheme = framework ? 'KitchenKitCoverage' : 'KitchenMemory'
       derived = File.join(output, 'DerivedData')
       common = ['xcodebuild', '-project', 'KitchenMemory.xcodeproj', '-scheme', scheme,
                 '-destination', destination, '-derivedDataPath', derived,
@@ -41,9 +41,11 @@ module KitchenMemory
         return [['analyze', common + ['analyze', '-configuration', 'Testing', 'CODE_SIGNING_ALLOWED=NO']]]
       end
       if lane.end_with?('-build')
-        return [
-          ['production', common + ['build', '-configuration', 'Production', 'CODE_SIGNING_ALLOWED=NO']]
-        ]
+        jobs = [['production', common + ['build', '-configuration', 'Production', 'CODE_SIGNING_ALLOWED=NO']]]
+        if lane == 'mac-build'
+          jobs << ['export', ['bash', 'Tools/RecipeExportAcceptance/check.sh', File.join(derived, 'Build/Products/Production')]]
+        end
+        return jobs
       end
       if lane == 'mac-tests'
         raise 'A dedicated development signing identity is required for hosted macOS tests' if identity.to_s.empty?
@@ -68,6 +70,7 @@ module KitchenMemory
         # executed lines. Keep both in one fresh result bundle.
         jobs = [['test', testing + ['test', '-resultBundlePath', result] + signing]]
         jobs << ['coverage', ['sh', 'Tools/check-core-framework-coverage.sh', result]]
+        jobs << ['companion', ['bash', 'KitchenKit/Examples/verify-client.sh']]
         jobs << ['interface', [RbConfig.ruby, 'Tools/check-ingredient-authoring-interface.rb', File.join(derived, 'Build/Products/Debug')]]
       end
       jobs

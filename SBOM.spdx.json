@@ -3,9 +3,9 @@
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
   "name": "Kitchen Memory 0.3.18 source dependency inventory",
-  "documentNamespace": "https://github.com/ctwelve/KitchenMemory/sbom/0.3.18/2026-10-19-undokit-qualification",
+  "documentNamespace": "https://github.com/ctwelve/KitchenMemory/sbom/0.3.18/2026-12-10-kitchenkit-b4b5434e7e7c",
   "creationInfo": {
-    "created": "2026-10-19T22:00:00Z",
+    "created": "2026-12-10T19:57:34Z",
     "creators": [
       "Organization: Kitchen Memory contributors"
     ]
@@ -29,6 +29,30 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:github/ctwelve/KitchenMemory@0.3.18"
+        }
+      ]
+    },
+    {
+      "name": "KitchenKit",
+      "SPDXID": "SPDXRef-Package-KitchenKit",
+      "versionInfo": "b4b5434e7e7c0c73c51df518c17703fa3f3abb9a",
+      "downloadLocation": "https://github.com/ctwelve/KitchenKit",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "b4b5434e7e7c0c73c51df518c17703fa3f3abb9a"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright 2026 the Kitchen Memory contributors",
+      "primaryPackagePurpose": "LIBRARY",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:github/ctwelve/KitchenKit@b4b5434e7e7c0c73c51df518c17703fa3f3abb9a"
         }
       ]
     },
@@ -318,6 +342,21 @@
       "relatedSpdxElement": "SPDXRef-Package-KitchenMemory"
     },
     {
+      "spdxElementId": "SPDXRef-Package-KitchenKit",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-swift-collections"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-KitchenKit",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-UndoKit"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-KitchenMemory",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-KitchenKit"
+    },
+    {
       "spdxElementId": "SPDXRef-Package-KitchenMemory",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-Defaults"
@@ -329,7 +368,7 @@
       "comment": "KitchenKit and KitchenMemory use UndoKit for device-local Recipe, organization, planning and Cooking Session history."
     },
     {
-      "spdxElementId": "SPDXRef-Package-KitchenMemory",
+      "spdxElementId": "SPDXRef-Package-KitchenKit",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-swift-algorithms",
       "comment": "KitchenKit uses Algorithms for immutable Recipe row coalescing, stable uniqueness, bounded maintenance page selection, and first-valid import yield selection."

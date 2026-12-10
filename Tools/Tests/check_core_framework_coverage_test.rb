@@ -13,7 +13,7 @@ require "json"
 class CoreFrameworkCoverageTest < Minitest::Test
   # Exercise the shell gate with controlled Xcode reports, not native execution.
   # Every source must still appear in the expected target's build log.
-  def with_report(covered: 10, missing_adapter: false)
+  def with_report(covered: 10, missing_adapter: false, omit_library: false, wrong_target: false)
     Dir.mktmpdir("coverage-contract") do |root|
       paths = %w[
         KitchenKit/Interface/Persistence/Cloud/PersonalCloudStatusMonitor.swift
@@ -21,10 +21,11 @@ class CoreFrameworkCoverageTest < Minitest::Test
         KitchenKit/Interface/Persistence/Cloud/CloudKitKitchenOwnerIDResolver.swift
         KitchenKit/Modules/Logic/PrivatePhotoJPEGEncoder.swift
         KitchenKit/Modules/Domain/Business.swift
-        KitchenKitTests/Test.swift
+        KitchenKit/Libraries/KitchenEvidence/Interface/Graph.swift
+        KitchenKit/Tests/Test.swift
         Configurations/Testing.xcconfig
         KitchenMemory.xcodeproj/project.pbxproj
-        KitchenMemory.xcodeproj/xcshareddata/xcschemes/KitchenKit.xcscheme
+        KitchenMemory.xcodeproj/xcshareddata/xcschemes/KitchenKitCoverage.xcscheme
         KitchenMemory.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
       ]
       paths.each do |relative|
@@ -35,21 +36,31 @@ class CoreFrameworkCoverageTest < Minitest::Test
       end
       FileUtils.mkdir_p(File.join(root, "Tools"))
       FileUtils.cp(File.expand_path("../check-core-framework-coverage.sh", __dir__), File.join(root, "Tools"))
-      sources = paths.first(5)
+      FileUtils.cp(File.expand_path("../check-package-coverage.rb", __dir__), File.join(root, "Tools"))
+      %w[ProfileData/Mac/Coverage.profdata Products/Debug/PackageFrameworks/KitchenKit.framework/KitchenKit].each do |file|
+        path = File.join(root, "DerivedData/Build", file)
+        FileUtils.mkdir_p(File.dirname(path))
+        FileUtils.touch(path)
+      end
+      sources = paths.first(6)
       report = sources.each_with_index.map do |path, index|
-        count = index == 4 ? covered : 0
-        "#{index} /runner/repository/#{path} 1 #{count * 10}.00% (#{count}/10)"
-      end.join("\n")
-      File.write(File.join(root, "report"), report)
+        count = index == 4 ? covered : (index == 5 ? 10 : 0)
+        {filename: "/runner/repository/#{path}", summary: {lines: {count: 10, covered: count}}}
+      end
+      report.pop if omit_library
+      File.write(File.join(root, "report"), JSON.generate({data: [{files: report}]}))
       File.write(File.join(root, "build"), JSON.generate({
-        commandDetails: sources.map { |path| "/runner/repository/#{path} (in target 'KitchenKit' from project 'KitchenMemory')" }.join(" ")
+        commandDetails: sources.map do |path|
+          target = !wrong_target && path.include?("/Libraries/") ? "KitchenEvidence" : "KitchenKit"
+          "/runner/repository/#{path} (in target '#{target}' from project 'KitchenKit')"
+        end.join(" ")
       }))
       File.write(File.join(root, "xcrun"), <<~SH)
         #!/bin/sh
         case "$1 $2 $3" in
           'xcresulttool get build-results') echo '{"startTime":2}' ;;
           'xcresulttool get log') cat '#{root}/build' ;;
-          'xccov view --report') cat '#{root}/report' ;;
+          'llvm-cov export '*) cat '#{root}/report' ;;
           *) exit 99 ;;
         esac
       SH
@@ -64,7 +75,18 @@ class CoreFrameworkCoverageTest < Minitest::Test
   def test_moved_and_split_runtime_adapters_preserve_the_existing_exclusion
     with_report do |out, err, status|
       assert status.success?, err
-      assert_includes out, "10/10 business-logic executable lines covered (40 runtime-adapter lines excluded)"
+      assert_includes out, "20/20 business-logic executable lines covered (40 runtime-adapter lines excluded)"
+    end
+  end
+
+  def test_private_target_requires_both_compilation_and_measured_lines
+    with_report(omit_library: true) do |_out, err, status|
+      refute status.success?
+      assert_includes err, "no executable lines for KitchenEvidence"
+    end
+    with_report(wrong_target: true) do |_out, err, status|
+      refute status.success?
+      assert_includes err, "KitchenEvidence did not compile"
     end
   end
 

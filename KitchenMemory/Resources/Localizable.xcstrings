@@ -4817,6 +4817,38 @@
         "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Editar legenda"}}
       }
     },
+    "recipe.export.action" : {
+      "comment" : "Save a ZIP copy of the selected Recipe.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de-DE" : {"stringUnit" : {"state" : "translated", "value" : "Rezept exportieren …"}},
+        "en-GB" : {"stringUnit" : {"state" : "translated", "value" : "Export Recipe…"}},
+        "en-US" : {"stringUnit" : {"state" : "translated", "value" : "Export Recipe…"}},
+        "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "Exportar receta…"}},
+        "es-MX" : {"stringUnit" : {"state" : "translated", "value" : "Exportar receta…"}},
+        "fr-CA" : {"stringUnit" : {"state" : "translated", "value" : "Exporter la recette…"}},
+        "fr-FR" : {"stringUnit" : {"state" : "translated", "value" : "Exporter la recette…"}},
+        "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "Esporta ricetta…"}},
+        "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "レシピを書き出す…"}},
+        "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Exportar receita…"}}
+      }
+    },
+    "recipe.export.failure" : {
+      "comment" : "The selected Recipe could not be exported.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de-DE" : {"stringUnit" : {"state" : "translated", "value" : "Das Rezept konnte nicht exportiert werden."}},
+        "en-GB" : {"stringUnit" : {"state" : "translated", "value" : "Couldn’t export the recipe."}},
+        "en-US" : {"stringUnit" : {"state" : "translated", "value" : "Couldn’t export the recipe."}},
+        "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "No se pudo exportar la receta."}},
+        "es-MX" : {"stringUnit" : {"state" : "translated", "value" : "No se pudo exportar la receta."}},
+        "fr-CA" : {"stringUnit" : {"state" : "translated", "value" : "Impossible d’exporter la recette."}},
+        "fr-FR" : {"stringUnit" : {"state" : "translated", "value" : "Impossible d’exporter la recette."}},
+        "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "Impossibile esportare la ricetta."}},
+        "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "レシピを書き出せませんでした。"}},
+        "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Não foi possível exportar a receita."}}
+      }
+    },
     "session.photos.export" : {
       "comment" : "Kitchen Memory session photos export.",
       "extractionState" : "manual",

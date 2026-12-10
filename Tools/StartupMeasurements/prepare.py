@@ -18,13 +18,21 @@ out = args.output.resolve()
 if out.exists() or not str(out).startswith('/private/tmp/KitchenMemoryStartup-'):
     parser.error('output must be a new /private/tmp/KitchenMemoryStartup-* directory')
 sha = subprocess.check_output(['git', 'rev-parse', args.ref], cwd=root, text=True).strip()
-archive = subprocess.check_output(['git', 'archive', sha], cwd=root)
+
+def extract(repo, revision, destination):
+    archive = subprocess.check_output(['git', 'archive', revision], cwd=repo)
+    with tarfile.open(fileobj=io.BytesIO(archive)) as bundle:
+        for member in bundle.getmembers():
+            if Path(member.name).is_absolute() or '..' in Path(member.name).parts or member.issym() or member.islnk():
+                raise RuntimeError('Unsafe archive member')
+        bundle.extractall(destination)
+
+
 out.mkdir(parents=True)
-with tarfile.open(fileobj=io.BytesIO(archive)) as bundle:
-    for member in bundle.getmembers():
-        if Path(member.name).is_absolute() or '..' in Path(member.name).parts or member.issym() or member.islnk():
-            raise RuntimeError('Unsafe archive member')
-    bundle.extractall(out)
+extract(root, sha, out)
+entry = subprocess.check_output(['git', 'ls-tree', sha, 'KitchenKit'], cwd=root, text=True).split()
+if entry[:2] == ['160000', 'commit']:
+    extract(root / 'KitchenKit', entry[2], out / 'KitchenKit')
 
 def replace(path, before, after, count=1):
     file = out / path

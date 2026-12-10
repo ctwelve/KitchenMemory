@@ -75,6 +75,7 @@ final class RecipeLibraryModel {
   private(set) var pendingSamplePack: SamplePackCommand?
   private(set) var samplePresence: SampleRecipePresence = .unavailable
   var synchronizationEvidenceIsStale = false
+  @ObservationIgnored var exportOwnerMatches: @MainActor () throws -> Bool = { false }
   @ObservationIgnored var authoringOwnerEpoch: @MainActor () -> UInt64? = { 0 }
   private(set) var personalCloudStatus: PersonalCloudStatus = .notConfigured
 

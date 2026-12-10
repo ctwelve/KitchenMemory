@@ -57,6 +57,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
+          token: ${{ secrets.KITCHENKIT_READ_TOKEN }}
       - run: /usr/bin/ruby Tools/check-repository.rb
 
   build:
@@ -77,6 +79,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
+          token: ${{ secrets.KITCHENKIT_READ_TOKEN }}
       - name: Validate pinned dependencies before executing package plugins
         run: /usr/bin/ruby Tools/check-software-inventory.rb
       - name: Record environment
@@ -108,6 +112,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
+          token: ${{ secrets.KITCHENKIT_READ_TOKEN }}
       - name: Validate pinned dependencies before executing package plugins
         run: /usr/bin/ruby Tools/check-software-inventory.rb
       - name: Record environment
@@ -137,6 +143,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
+          token: ${{ secrets.KITCHENKIT_READ_TOKEN }}
       - name: Validate pinned dependencies before executing package plugins
         run: /usr/bin/ruby Tools/check-software-inventory.rb
       - name: Record environment
@@ -172,6 +180,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
+          token: ${{ secrets.KITCHENKIT_READ_TOKEN }}
       - run: ruby Tools/check-software-inventory.rb
       - env:
           CI_LANE: ${{ matrix.platform }}-analyze
@@ -191,6 +201,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
+          token: ${{ secrets.KITCHENKIT_READ_TOKEN }}
       - name: Validate pinned dependencies before executing package plugins
         run: /usr/bin/ruby Tools/check-software-inventory.rb
       - name: Record environment
