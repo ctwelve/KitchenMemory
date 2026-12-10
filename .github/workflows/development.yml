@@ -130,7 +130,7 @@ jobs:
   ios-tests:
     needs: decision
     if: needs.decision.outputs.mode == 'full'
-    name: iOS — App and UI tests
+    name: iOS — App tests
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -143,7 +143,7 @@ jobs:
         run: |
           mkdir -p build
           { sw_vers; xcodebuild -version; git rev-parse HEAD; } | tee build/environment.log
-      - name: Run app and UI tests on the iPhone simulator
+      - name: Run app tests on the iPhone simulator
         run: /usr/bin/ruby Tools/ci.rb ios-tests build/ci
       - name: Retain diagnostics
         if: always()
@@ -179,7 +179,7 @@ jobs:
 
   mac-tests:
     needs: decision
-    name: macOS — App and UI tests
+    name: macOS — App tests
     # A fork cannot receive the CI signing identity. The aggregate fails closed.
     if: needs.decision.outputs.mode == 'full' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: xcode-27
@@ -202,7 +202,7 @@ jobs:
           CI_CERTIFICATE_P12_BASE64: ${{ secrets.CI_CERTIFICATE_P12_BASE64 }}
           CI_CERTIFICATE_PASSWORD: ${{ secrets.CI_CERTIFICATE_PASSWORD }}
         run: /usr/bin/ruby Tools/ci-signing.rb import
-      - name: Run app and UI tests
+      - name: Run app tests
         run: /usr/bin/ruby Tools/ci.rb mac-tests build/ci
       - name: Remove temporary signing identity
         if: always()

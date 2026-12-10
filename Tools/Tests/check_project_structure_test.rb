@@ -304,6 +304,7 @@ class CheckProjectStructureTest < Minitest::Test
                 "name" => target_name
               }
             }
+            entry["enabled"] = false if filename == "KitchenMemory.xctestplan" && target_name == "KitchenMemoryUITests"
             entry["parallelizable"] = true if policy.fetch(:parallel_targets).include?(target_name)
             entry
           end,
@@ -952,6 +953,24 @@ class CheckProjectStructureTest < Minitest::Test
 
     assert_includes error.message, "shared schemes"
     assert_includes error.message, "unexpected: Obsolete"
+  end
+
+  def test_only_development_ui_tests_may_be_disabled
+    [
+      ["KitchenMemory.xctestplan", "KitchenMemoryUITests", false],
+      ["KitchenMemory.xctestplan", "KitchenMemoryTests", true],
+      ["KitchenMemoryCloud.xctestplan", "KitchenMemoryUITests", true]
+    ].each do |filename, name, expected|
+      fixture = Fixture.new
+      plan = JSON.parse(fixture.plans.fetch(filename))
+      entry = plan.fetch("testTargets").find { |target| target.dig("target", "name") == name }
+      expected ? entry["enabled"] = false : entry.delete("enabled")
+      fixture.plans[filename] = JSON.generate(plan)
+
+      error = assert_contract_error { validate(fixture) }
+
+      assert_includes error.message, "#{filename} target #{name} must remain #{expected ? 'enabled' : 'disabled'}"
+    end
   end
 
   def test_rejects_platform_plan_without_ui_smoke_target

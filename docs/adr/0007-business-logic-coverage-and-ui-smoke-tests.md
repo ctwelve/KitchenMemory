@@ -14,12 +14,16 @@ Amended by [ADR 0012](0012-consolidate-business-code-in-kitchenkit.md) and
 [ADR 0013](0013-unified-native-multiplatform-app-target.md): the
 coverage-versus-UI investment policy remains, but `KitchenKitTests` is now one
 unhosted target and `KitchenMemoryTests` is one multiplatform hosted target.
-Each shared scheme builds only its primary product and references one checked-in
+Originally, each shared scheme built only its primary product and referenced one checked-in
 test plan; the plan is the sole owner of test-target membership.
-`KitchenMemory.xctestplan` runs hosted tests plus the shared top-level UI target on
+`KitchenMemory.xctestplan` ran hosted tests plus the shared top-level UI target on
 both native destinations, while `KitchenKit.xctestplan` runs the unhosted
 framework suite. Both originally used `Testing` as the default Test configuration. Names
 below record historical topology where applicable, not the live project contract.
+
+Amended on 2026-12-09 for feature development. GitHub and the default local
+application plan run hosted tests with the shared UI target disabled. The
+Cloud release plan continues to run UI smoke tests on both platforms.
 
 Amended on 2026-10-21 for [saved-Recipe undo #237](https://github.com/ctwelve/KitchenMemory/issues/237):
 the unhosted KitchenKit Test action uses `Debug`, with the test plan's package
