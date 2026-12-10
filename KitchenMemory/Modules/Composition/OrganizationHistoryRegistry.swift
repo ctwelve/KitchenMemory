@@ -301,14 +301,17 @@ extension OrganizationHistoryRegistry {
     return !retiredSceneIDs.contains(sceneID)
   }
 
-  private func makeSceneHistory(_ sceneID: UUID, ownerAdmission: HistoryOwnerAdmission) -> RecipeOrganizationHistory {
+  private func makeSceneHistory(_ sceneID: UUID, ownerAdmission: HistoryOwnerAdmission,
+                                replaying: Bool = false) -> RecipeOrganizationHistory {
     RecipeOrganizationHistory(repository: repository, drafts: libraryModel?.drafts,
       plannedCooks: plannedCooks, smartFolders: smartFolders?.service,
       photoStaging: sessionModel?.delivery.photoStore, sessionAdmission: { [weak self] id in
         guard let self else { return false }
-        if let delivery = sessionModel?.delivery { return delivery.admitsHistory(for: id, in: sceneID) }
+        if !replaying, let delivery = sessionModel?.delivery {
+          return delivery.admitsHistory(for: id, in: sceneID)
+        }
         guard let pending = try? pendingSessionHistory() else { return false }
-        return !pending.contains { $0.key != sceneID && $0.value == id }
+        return !SessionHistoryEvidence.available(pending).blocks(id, excluding: sceneID)
       }, ownerAdmission: ownerAdmission)
   }
 
@@ -345,7 +348,8 @@ extension OrganizationHistoryRegistry {
     recoveringSessionHistory = true
     defer { recoveringSessionHistory = false }
     do {
-      let sceneIDs = discardRejected ? rejectedSessionScenes : Set(try pendingSessionHistory().keys)
+      let pendingScenes = Set(try pendingSessionHistory().keys)
+      let sceneIDs = discardRejected ? pendingScenes.intersection(rejectedSessionScenes) : pendingScenes
       for sceneID in sceneIDs {
         guard recovery.isAdmitted else { return }
         try await recoverScene(sceneID, discardRejected: discardRejected)
@@ -363,7 +367,9 @@ extension OrganizationHistoryRegistry {
     let admission = ownerAdmission(for: nil)
     await presentations[sceneID]?.disconnect()
     guard await admission.waitUntilAdmitted() else { return }
-    let history = makeSceneHistory(sceneID, ownerAdmission: admission)
+    // The frozen record precedes the FIFO and approved photos that wait on it.
+    // Recheck scope and competing scenes, without applying new-command ordering to this replay.
+    let history = makeSceneHistory(sceneID, ownerAdmission: admission, replaying: true)
     let scope = RecipeOrganizationHistoryScope(ownerID: ownerID, storeID: storeID,
       kitchenID: kitchenID, logicalSceneID: sceneID)
     let url = directory.appendingPathComponent(generation.uuidString).appendingPathComponent(sceneID.uuidString)
@@ -371,6 +377,7 @@ extension OrganizationHistoryRegistry {
     do {
       try await history.open(scope: scope, historyURL: url)
       guard await admission.waitUntilAdmitted() else { await history.close(); return }
+      _ = try pendingSessionHistory()
       var recoveryResult: HistorySubmissionResult?
       if discardRejected { try await history.discardRejectedCompensation() } else {
         recoveryResult = try await history.retryPending()

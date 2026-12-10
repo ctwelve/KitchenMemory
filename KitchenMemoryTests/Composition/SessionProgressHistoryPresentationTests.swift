@@ -22,7 +22,12 @@ final class SessionProgressHistoryPresentationTests: XCTestCase {
     try await verifyDisposedRecovery(rejectedInverse: false, disposed: false)
   }
 
-  private func verifyDisposedRecovery(rejectedInverse: Bool, disposed: Bool = true) async throws {
+  func testFrozenHistorySettlesBeforeAQueuedCommandForTheSameSession() async throws {
+    try await verifyDisposedRecovery(rejectedInverse: false, queuedOutcome: true)
+  }
+
+  private func verifyDisposedRecovery(rejectedInverse: Bool, disposed: Bool = true,
+                                      queuedOutcome: Bool = false) async throws {
     let app = try AppRuntime.testing()
     app.libraryModel.loadIfNeeded()
     let recipe = try XCTUnwrap(app.libraryModel.recipes.first)
@@ -57,8 +62,13 @@ final class SessionProgressHistoryPresentationTests: XCTestCase {
 
     let restored = try OrganizationHistoryRegistry(repository: boundary, organization: organization,
       ownerID: app.ownerID, storeID: "test", kitchenID: recipe.recipe.kitchenID, directory: directory)
-    let relaunched = CookingSessionPresentationModel(sessions: app.cookingSessions,
-      store: VolatileCookingSessionPresentationStore())
+    let store = VolatileCookingSessionPresentationStore()
+    if queuedOutcome {
+      store.deliveryState = .init(pendingCommands: [
+        .setOutcome(factID: .init(), sessionID: session.id, authoredAt: Date(), outcome: .coarse(.okay)),
+      ])
+    }
+    let relaunched = CookingSessionPresentationModel(sessions: app.cookingSessions, store: store)
     restored.installSessions(relaunched, repository: app.cookingSessionRepository)
     XCTAssertEqual(relaunched.delivery.checkHistory(), .available([sceneID: session.id]))
     XCTAssertFalse(relaunched.start(from: recipe), "No scene has opened, but its durable pending barrier still applies")
@@ -70,7 +80,9 @@ final class SessionProgressHistoryPresentationTests: XCTestCase {
       await restored.recoverRetainedSessionHistory(discardRejected: true)
     }
     await assertRecoveredAvailability(resumed, model: relaunched, disposed: disposed)
-    XCTAssertEqual(try app.cookingSessionRepository.evidence(id: session.id)?.facts.count, rejectedInverse ? 2 : 1)
+    XCTAssertTrue(relaunched.pendingCommands.isEmpty)
+    XCTAssertEqual(try app.cookingSessionRepository.evidence(id: session.id)?.facts.count,
+                   rejectedInverse || queuedOutcome ? 2 : 1)
     let sidecar = directory.appendingPathComponent(restored.generation.uuidString)
       .appendingPathComponent(sceneID.uuidString).appendingPathComponent("History.sqlite.organization-pending.json")
     try assertUnreadableRecoveryIsPreserved(at: sidecar, model: relaunched, recipe: recipe)
