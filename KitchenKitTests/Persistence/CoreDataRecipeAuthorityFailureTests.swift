@@ -4,7 +4,7 @@
 
 @testable import KitchenKit
 import Foundation
-import SwiftData
+import CoreData
 import XCTest
 
 // The matrix keeps all persistence-bound authority failure modes beside one shared fixture.
@@ -12,12 +12,12 @@ import XCTest
 
 @MainActor
 // swiftlint:disable:next type_body_length
-final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
+final class CoreDataRecipeAuthorityFailureTests: XCTestCase {
   // This one scenario asserts each rejected Selection shape and the unchanged durable result.
   // swiftlint:disable:next function_body_length
   func testSelectionValidationAndCollisionLeaveAcceptedChoiceIntact() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let command = makeCommand(kitchenID: kitchen.id, number: 1)
@@ -68,14 +68,14 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
       )
     }
     XCTAssertEqual(
-      try ModelContext(container).fetchCount(FetchDescriptor<RecipeSelectionRecord>()),
+      try container.newSiblingContext().count(for: RecipeSelectionRecord.request()),
       2
     )
   }
 
   func testCompatibilitySaveUsesProjectedRevisionAndSelectionHeads() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let first = makeCommand(kitchenID: kitchen.id, number: 1)
@@ -102,8 +102,8 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
     try repository.save(recipe: thirdRecipe, revision: thirdRevision)
     try repository.save(recipe: thirdRecipe, revision: thirdRevision)
 
-    let context = ModelContext(container)
-    let save = try XCTUnwrap(try context.fetch(FetchDescriptor<RecipeSaveRecord>())
+    let context = container.newSiblingContext()
+    let save = try XCTUnwrap(try context.fetch(RecipeSaveRecord.request())
       .first { $0.id == thirdRevision.id.rawValue })
     XCTAssertEqual(
       try RecipeIdentifierSetCodec.decode(
@@ -111,7 +111,7 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
       ),
       [first.revision.id.rawValue]
     )
-    let selection = try XCTUnwrap(try context.fetch(FetchDescriptor<RecipeSelectionRecord>())
+    let selection = try XCTUnwrap(try context.fetch(RecipeSelectionRecord.request())
       .first { $0.id == thirdRevision.id.rawValue })
     XCTAssertEqual(
       try RecipeIdentifierSetCodec.decode(
@@ -124,32 +124,32 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
 
   func testRepositoryMapsDeletionAndRestoration() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let command = makeCommand(kitchenID: kitchen.id, number: 1)
     try repository.save(command)
     let deletionID = UUID()
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     context.insert(RecipeDeletionRecord(
       id: deletionID, recipeID: command.recipe.id.rawValue,
       kitchenID: kitchen.id.rawValue, deletedAt: Date()
     ))
     try context.save()
-    let deletedReader = SwiftDataRecipeRepository(modelContainer: container)
+    let deletedReader = CoreDataRecipeRepository(modelContainer: container)
     guard case .deleted = try deletedReader.recipeAuthority(id: command.recipe.id) else {
       XCTFail("Expected deleted authority")
       return
     }
     XCTAssertNil(try deletedReader.recipe(id: command.recipe.id))
 
-    let restorationContext = ModelContext(container)
+    let restorationContext = container.newSiblingContext()
     restorationContext.insert(RecipeDeletionResolutionRecord(
       id: UUID(), deletionID: deletionID, recipeID: command.recipe.id.rawValue,
       kitchenID: kitchen.id.rawValue, restoredAt: Date()
     ))
     try restorationContext.save()
-    let restoredReader = SwiftDataRecipeRepository(modelContainer: container)
+    let restoredReader = CoreDataRecipeRepository(modelContainer: container)
     guard case .available = try restoredReader.recipeAuthority(id: command.recipe.id) else {
       XCTFail("Expected restored authority")
       return
@@ -158,7 +158,7 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
 
   func testRepositoryMapsPruneAndCorruption() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let command = makeCommand(kitchenID: kitchen.id, number: 1)
@@ -167,7 +167,7 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
     let frontier = RecipeAuthorityFrontierCodec.encode(RecipeAuthorityFrontier(
       revisionHeads: [], selectionHeads: [], deletionIDs: [], restorationIDs: []
     ))
-    let pruneContext = ModelContext(container)
+    let pruneContext = container.newSiblingContext()
     pruneContext.insert(RecipePruneRecord(
       id: UUID(), kitchenID: kitchen.id.rawValue, recipeID: prunedRecipeID.rawValue,
       prunedAt: Date(), antiResurrectionUntil: Date().addingTimeInterval(1),
@@ -175,17 +175,17 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
       frontierDigest: frontier.digest
     ))
     try pruneContext.save()
-    let pruneReader = SwiftDataRecipeRepository(modelContainer: container)
+    let pruneReader = CoreDataRecipeRepository(modelContainer: container)
     XCTAssertEqual(try pruneReader.recipeAuthority(id: prunedRecipeID), .pruned)
     XCTAssertNil(try pruneReader.recipe(id: prunedRecipeID))
 
-    let corruptContext = ModelContext(container)
-    let save = try XCTUnwrap(try corruptContext.fetch(FetchDescriptor<RecipeSaveRecord>())
+    let corruptContext = container.newSiblingContext()
+    let save = try XCTUnwrap(try corruptContext.fetch(RecipeSaveRecord.request())
       .first { $0.recipeID == command.recipe.id.rawValue })
     save.parentRevisionIDsData = Data([0])
     try corruptContext.save()
     XCTAssertThrowsError(
-      try SwiftDataRecipeRepository(modelContainer: container).recipe(id: command.recipe.id)
+      try CoreDataRecipeRepository(modelContainer: container).recipe(id: command.recipe.id)
     ) { error in
       XCTAssertEqual(
         error as? KitchenMemoryPersistenceError,
@@ -196,11 +196,11 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
 
   func testPartialScopedEvidenceRemainsVisibleAndPayloadNeedsNoCompatibilityRow() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let partialRecipeID = Recipe.ID()
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     context.insert(RecipeSelectionRecord(
       id: UUID(), kitchenID: kitchen.id.rawValue, recipeID: partialRecipeID.rawValue,
       selectedRevisionID: UUID(), selectedAt: Date(), frontierFormatVersion: 1,
@@ -228,8 +228,8 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
 
     let command = makeCommand(kitchenID: kitchen.id, number: 1)
     try repository.save(command)
-    let cleanup = ModelContext(container)
-    for record in try cleanup.fetch(FetchDescriptor<RecipeRecord>())
+    let cleanup = container.newSiblingContext()
+    for record in try cleanup.fetch(RecipeRecord.request())
     where record.id == command.recipe.id.rawValue {
       cleanup.delete(record)
     }
@@ -240,7 +240,7 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
 
   func testConflictingPhysicalChildRowsBecomePayloadRecovery() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let recipeID = Recipe.ID()
@@ -258,7 +258,7 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
       )
     )
     try repository.save(command)
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     context.insert(RecipeMediaRecord(
       id: mediaID.rawValue, revisionID: revision.id.rawValue, sortIndex: 0,
       role: RecipeMedia.Role.hero.rawValue, assetName: "conflict", accessibilityLabel: nil
@@ -273,19 +273,19 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
 
   func testMissingAuthoritativeRevisionMapsToLegacyMissingRevisionFailure() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let command = makeCommand(kitchenID: kitchen.id, number: 1)
     try repository.save(command)
-    let context = ModelContext(container)
-    for record in try context.fetch(FetchDescriptor<RecipeRevisionRecord>()) {
+    let context = container.newSiblingContext()
+    for record in try context.fetch(RecipeRevisionRecord.request()) {
       context.delete(record)
     }
     try context.save()
 
     XCTAssertThrowsError(
-      try SwiftDataRecipeRepository(modelContainer: container).recipe(id: command.recipe.id)
+      try CoreDataRecipeRepository(modelContainer: container).recipe(id: command.recipe.id)
     ) { error in
       XCTAssertEqual(error as? KitchenMemoryPersistenceError, .missingCurrentRevision)
     }
@@ -293,7 +293,7 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
 
   func testSaveRejectsDuplicateManifestIdentity() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let mediaID = RecipeMedia.ID()
@@ -324,7 +324,7 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
 
   func testSaveRejectsChangedImmutablePayloadAndSelfParent() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let original = makeCommand(kitchenID: kitchen.id, number: 1)
@@ -363,7 +363,7 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
 
   func testProjectionGroupsCrossRecipeSaveIdentityCollisions() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let first = makeCommand(kitchenID: kitchen.id, number: 1)
@@ -371,8 +371,8 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
     try repository.save(first)
     try repository.save(second)
 
-    let context = ModelContext(container)
-    let accepted = try XCTUnwrap(try context.fetch(FetchDescriptor<RecipeSaveRecord>())
+    let context = container.newSiblingContext()
+    let accepted = try XCTUnwrap(try context.fetch(RecipeSaveRecord.request())
       .first { $0.id == first.id.rawValue })
     context.insert(RecipeSaveRecord(
       id: accepted.id, kitchenID: kitchen.id.rawValue, recipeID: second.recipe.id.rawValue,
@@ -387,14 +387,14 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
     try context.save()
 
     XCTAssertEqual(
-      try SwiftDataRecipeRepository(modelContainer: container).recipeAuthority(id: first.recipe.id),
+      try CoreDataRecipeRepository(modelContainer: container).recipeAuthority(id: first.recipe.id),
       .recovery(.commandCollision(first.id.rawValue))
     )
   }
 
   func testProjectionGroupsCrossRecipeSelectionIdentityCollisions() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let first = makeCommand(kitchenID: kitchen.id, number: 1)
@@ -402,8 +402,8 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
     try repository.save(first)
     try repository.save(second)
 
-    let context = ModelContext(container)
-    let accepted = try XCTUnwrap(try context.fetch(FetchDescriptor<RecipeSelectionRecord>())
+    let context = container.newSiblingContext()
+    let accepted = try XCTUnwrap(try context.fetch(RecipeSelectionRecord.request())
       .first { $0.id == first.selection.id.rawValue })
     context.insert(RecipeSelectionRecord(
       id: accepted.id, kitchenID: kitchen.id.rawValue, recipeID: second.recipe.id.rawValue,
@@ -414,20 +414,20 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
     try context.save()
 
     XCTAssertEqual(
-      try SwiftDataRecipeRepository(modelContainer: container).recipeAuthority(id: first.recipe.id),
+      try CoreDataRecipeRepository(modelContainer: container).recipeAuthority(id: first.recipe.id),
       .recovery(.commandCollision(first.selection.id.rawValue))
     )
   }
 
   func testProjectionGroupsCrossRecipeRevisionIdentityCollisions() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let command = makeCommand(kitchenID: kitchen.id, number: 1)
     try repository.save(command)
 
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     context.insert(makeRevisionRecord(
       id: command.revision.id.rawValue,
       recipeID: Recipe.ID(),
@@ -436,14 +436,14 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
     try context.save()
 
     XCTAssertEqual(
-      try SwiftDataRecipeRepository(modelContainer: container).recipeAuthority(id: command.recipe.id),
+      try CoreDataRecipeRepository(modelContainer: container).recipeAuthority(id: command.recipe.id),
       .recovery(.crossOwnership)
     )
   }
 
   func testProjectionLoadsCrossRecipeParentReferenceForOwnershipRecovery() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let first = makeCommand(kitchenID: kitchen.id, number: 1)
@@ -451,8 +451,8 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
     try repository.save(first)
     try repository.save(foreign)
 
-    let context = ModelContext(container)
-    let save = try XCTUnwrap(try context.fetch(FetchDescriptor<RecipeSaveRecord>())
+    let context = container.newSiblingContext()
+    let save = try XCTUnwrap(try context.fetch(RecipeSaveRecord.request())
       .first { $0.id == first.id.rawValue })
     save.parentRevisionIDsData = RecipeIdentifierSetCodec.encode([
       foreign.revision.id.rawValue,
@@ -460,14 +460,14 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
     try context.save()
 
     XCTAssertEqual(
-      try SwiftDataRecipeRepository(modelContainer: container).recipeAuthority(id: first.recipe.id),
+      try CoreDataRecipeRepository(modelContainer: container).recipeAuthority(id: first.recipe.id),
       .recovery(.crossOwnership)
     )
   }
 
   func testProjectionLoadsCrossRecipeObservedSelectionForOwnershipRecovery() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let first = makeCommand(kitchenID: kitchen.id, number: 1)
@@ -475,8 +475,8 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
     try repository.save(first)
     try repository.save(foreign)
 
-    let context = ModelContext(container)
-    let selection = try XCTUnwrap(try context.fetch(FetchDescriptor<RecipeSelectionRecord>())
+    let context = container.newSiblingContext()
+    let selection = try XCTUnwrap(try context.fetch(RecipeSelectionRecord.request())
       .first { $0.id == first.selection.id.rawValue })
     selection.observedSelectionIDsData = RecipeIdentifierSetCodec.encode([
       foreign.selection.id.rawValue,
@@ -484,25 +484,25 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
     try context.save()
 
     XCTAssertEqual(
-      try SwiftDataRecipeRepository(modelContainer: container).recipeAuthority(id: first.recipe.id),
+      try CoreDataRecipeRepository(modelContainer: container).recipeAuthority(id: first.recipe.id),
       .recovery(.crossOwnership)
     )
   }
 
   func testCompatibilitySaveReportsCorruptAcceptedAuthority() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let command = makeCommand(kitchenID: kitchen.id, number: 1)
     try repository.save(command)
-    let context = ModelContext(container)
-    let save = try XCTUnwrap(try context.fetch(FetchDescriptor<RecipeSaveRecord>()).first)
+    let context = container.newSiblingContext()
+    let save = try XCTUnwrap(try context.fetch(RecipeSaveRecord.request()).first)
     save.parentRevisionIDsData = Data([0])
     try context.save()
 
     XCTAssertThrowsError(
-      try SwiftDataRecipeRepository(modelContainer: container)
+      try CoreDataRecipeRepository(modelContainer: container)
         .save(recipe: command.recipe, revision: command.revision)
     ) { error in
       XCTAssertEqual(
@@ -514,21 +514,21 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
 
   func testCompatibilitySaveReportsCorruptSelectionHeads() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let first = makeCommand(kitchenID: kitchen.id, number: 1)
     try repository.save(first)
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     let selection = try XCTUnwrap(
-      try context.fetch(FetchDescriptor<RecipeSelectionRecord>()).first
+      try context.fetch(RecipeSelectionRecord.request()).first
     )
     selection.observedSelectionIDsData = Data([0])
     try context.save()
     let next = makeCommand(kitchenID: kitchen.id, recipeID: first.recipe.id, number: 2)
 
     XCTAssertThrowsError(
-      try SwiftDataRecipeRepository(modelContainer: container)
+      try CoreDataRecipeRepository(modelContainer: container)
         .save(recipe: next.recipe, revision: next.revision)
     ) { error in
       XCTAssertEqual(
@@ -540,7 +540,7 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
 
   func testCompatibilitySaveSortsAllMaximalSelectionHeads() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let first = makeCommand(kitchenID: kitchen.id, number: 1)
@@ -561,8 +561,8 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
     let next = makeCommand(kitchenID: kitchen.id, recipeID: first.recipe.id, number: 2)
     try repository.save(recipe: next.recipe, revision: next.revision)
 
-    let context = ModelContext(container)
-    let selection = try XCTUnwrap(try context.fetch(FetchDescriptor<RecipeSelectionRecord>())
+    let context = container.newSiblingContext()
+    let selection = try XCTUnwrap(try context.fetch(RecipeSelectionRecord.request())
       .first { $0.id == next.revision.id.rawValue })
     XCTAssertEqual(
       try RecipeIdentifierSetCodec.decode(
@@ -575,10 +575,10 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
 
   func testLegacyRowsReportMissingCrossOwnedAndTieBrokenRevisionEvidence() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
 
     let missingID = Recipe.ID()
     context.insert(RecipeRecord(
@@ -611,7 +611,7 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
     context.insert(later)
     try context.save()
 
-    let reader = SwiftDataRecipeRepository(modelContainer: container)
+    let reader = CoreDataRecipeRepository(modelContainer: container)
     XCTAssertThrowsError(try reader.recipe(id: missingID)) { error in
       XCTAssertEqual(error as? KitchenMemoryPersistenceError, .missingCurrentRevision)
     }
@@ -624,7 +624,7 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
 
   func testReplacementRemovesRetainedPruneEvidence() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let command = makeCommand(kitchenID: kitchen.id, number: 1)
@@ -632,7 +632,7 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
     let frontier = RecipeAuthorityFrontierCodec.encode(RecipeAuthorityFrontier(
       revisionHeads: [], selectionHeads: [], deletionIDs: [], restorationIDs: []
     ))
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     context.insert(RecipePruneRecord(
       id: UUID(), kitchenID: kitchen.id.rawValue, recipeID: command.recipe.id.rawValue,
       prunedAt: Date(), antiResurrectionUntil: Date().addingTimeInterval(1),
@@ -644,7 +644,7 @@ final class SwiftDataRecipeAuthorityFailureTests: XCTestCase {
     try repository.replaceRecipes(in: kitchen.id, with: [])
 
     XCTAssertEqual(
-      try ModelContext(container).fetchCount(FetchDescriptor<RecipePruneRecord>()),
+      try container.newSiblingContext().count(for: RecipePruneRecord.request()),
       0
     )
   }

@@ -27,7 +27,7 @@ final class ExternalStoreProjectionRefreshTests: XCTestCase {
     let observer = try XCTUnwrap(makePersistentStoreChangeObserver(plan: notificationPlan,
       refresh: refresh, notificationCenter: center, afterRefresh: { refreshed.fulfill() }))
     let writer = SmartFolders(kitchenID: core.kitchenID,
-      repository: SwiftDataSmartFolderRepository(modelContainer: core.modelContainer))
+      repository: CoreDataSmartFolderRepository(modelContainer: core.modelContainer))
     let id = SmartFolder.ID()
     let definition = try SmartFolderDefinition(name: "Dinner", query: SmartFolderQuery(locale: .current))
     try writer.perform(.create(id, definition))

@@ -22,7 +22,7 @@ final class RecipeLibraryTests: XCTestCase {
 
   func testPreparedSaveCanBeRetainedAndReplayedWithoutReauthoringItsContent() throws {
     let kitchen = Kitchen(name: "Home")
-    let repository: any RecipeRepository = SwiftDataRecipeRepository(
+    let repository: any RecipeRepository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     try repository.save(kitchen)
@@ -102,7 +102,7 @@ final class RecipeLibraryTests: XCTestCase {
 
   func testCreatesAndRevisesThroughOneLibraryInterface() throws {
     let kitchen = Kitchen(name: "Home")
-    let repository: any RecipeRepository = SwiftDataRecipeRepository(
+    let repository: any RecipeRepository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     try repository.save(kitchen)
@@ -183,7 +183,7 @@ final class RecipeLibraryTests: XCTestCase {
 
   func testLibraryDispositionCommandsRetainScopeAndObservedFrontier() throws {
     let kitchen = Kitchen(name: "Home")
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     try repository.save(kitchen)

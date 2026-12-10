@@ -5,7 +5,7 @@
 import Foundation
 @testable import KitchenKit
 @testable import KitchenMemory
-import SwiftData
+import CoreData
 import XCTest
 
 @MainActor
@@ -100,7 +100,7 @@ final class WaitingComponentStartDeliveryTests: XCTestCase {
 private extension WaitingComponentStartDeliveryTests {
   @MainActor struct Fixture {
     let defaults: UserDefaults
-    let recipes: SwiftDataRecipeRepository
+    let recipes: CoreDataRecipeRepository
     let evidence = InMemoryCookingSessionRepository()
     let cooking: CookingSessions
     let child: StoredRecipe
@@ -112,7 +112,7 @@ private extension WaitingComponentStartDeliveryTests {
       self.defaults = defaults
       let kitchen = Kitchen(name: "Test Kitchen")
       let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-      recipes = SwiftDataRecipeRepository(modelContainer: container)
+      recipes = CoreDataRecipeRepository(modelContainer: container)
       cooking = CookingSessions(kitchenID: kitchen.id, recipeRepository: recipes, sessionRepository: evidence)
       child = Self.recipe("Stock", in: kitchen)
       link = RecipeComponentLink(recipeID: child.id, revisionID: child.revision.id,
@@ -121,9 +121,9 @@ private extension WaitingComponentStartDeliveryTests {
       other = Self.recipe("Salad", in: kitchen, instructions: [.init(steps: [.init(text: "Prepare")])])
       try recipes.create(kitchen, with: [child, other])
       try recipes.save(recipe: parent.recipe, revision: parent.revision)
-      let syncContext = ModelContext(container)
+      let syncContext = container.newSiblingContext()
       let revisionID = child.revision.id.rawValue
-      let missingPayload = try XCTUnwrap(syncContext.fetch(FetchDescriptor<RecipeRevisionRecord>())
+      let missingPayload = try XCTUnwrap(syncContext.fetch(RecipeRevisionRecord.request())
         .first { $0.id == revisionID })
       syncContext.delete(missingPayload)
       try syncContext.save()

@@ -27,7 +27,7 @@ final class CookingSessionExternalRefreshTests: XCTestCase {
       snapshotData: snapshot.data,
       snapshotDigest: snapshot.digest
     )
-    let externalWriter = SwiftDataCookingSessionRepository(
+    let externalWriter = CoreDataCookingSessionRepository(
       modelContainer: preparedApp.modelContainer
     )
     try externalWriter.append(.start(root))

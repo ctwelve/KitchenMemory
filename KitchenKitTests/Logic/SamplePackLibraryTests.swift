@@ -10,12 +10,12 @@ final class SamplePackLibraryTests: XCTestCase {
   func testResetDoesNotRestoreDisabledSamplesAfterManualDeletion() throws {
     let kitchen = Kitchen(name: "Samples")
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     try repository.save(kitchen)
     let library = RecipeLibrary(kitchenID: kitchen.id, repository: repository,
       samples: LibrarySampleProvider(), importer: RecipeImportService(),
-      resetRepository: SwiftDataKitchenResetRepository(modelContainer: container),
-      samplePackRepository: SwiftDataSamplePackRepository(modelContainer: container),
+      resetRepository: CoreDataKitchenResetRepository(modelContainer: container),
+      samplePackRepository: CoreDataSamplePackRepository(modelContainer: container),
       sampleFolderName: "Sample Pack", sampleTagName: "samples")
     try library.installSamples()
     // Edited samples survive disabling the pack and are then deleted manually.
@@ -37,10 +37,10 @@ final class SamplePackLibraryTests: XCTestCase {
   func testExplicitSampleRequestsFreezeRemovalAndValidateTheirKitchen() throws {
     let kitchen = Kitchen(name: "Samples")
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     try repository.save(kitchen)
     let samples = LibrarySampleProvider()
-    let pack = SwiftDataSamplePackRepository(modelContainer: container)
+    let pack = CoreDataSamplePackRepository(modelContainer: container)
     let library = RecipeLibrary(kitchenID: kitchen.id, repository: repository,
       samples: samples, importer: RecipeImportService(), samplePackRepository: pack,
       sampleFolderName: "Examples", sampleTagName: "examples")

@@ -4,18 +4,18 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import XCTest
 
 @MainActor
 final class RecipeRetentionEvidenceTests: XCTestCase {
   func testUnknownOrRecentDeletionDatesKeepPayloadRecoverable() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Kitchen")
     try repository.save(kitchen)
     let recipe = try RecipeEditor(repository: repository).create(in: kitchen.id, from: RecipeDraft(title: "Soup"))
-    let replica = ModelContext(container)
+    let replica = container.newSiblingContext()
     replica.insert(RecipeDeletionRecord(id: UUID(), recipeID: recipe.id.rawValue, kitchenID: kitchen.id.rawValue))
     try replica.save()
     XCTAssertTrue(try repository.maintainDeletedRecipes(in: kitchen.id, at: Date.distantFuture).prunedRecipeIDs.isEmpty)
@@ -25,7 +25,7 @@ final class RecipeRetentionEvidenceTests: XCTestCase {
 
   func testSharedSectionDependencyCannotBeRemovedWithDeletedRecipe() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Kitchen")
     try repository.save(kitchen)
     let editor = RecipeEditor(repository: repository)
@@ -40,17 +40,17 @@ final class RecipeRetentionEvidenceTests: XCTestCase {
   }
   func testManifestBeforeSharedSectionPayloadStillRetainsItsDependency() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Kitchen")
     try repository.save(kitchen)
     let editor = RecipeEditor(repository: repository)
     let sections = [IngredientSection(ingredients: [RecipeIngredient(originalText: "salt")])]
     let source = try editor.create(in: kitchen.id, from: RecipeDraft(title: "Soup", ingredientSections: sections))
     let retained = try editor.create(in: kitchen.id, from: RecipeDraft(title: "Stew", ingredientSections: sections))
-    let replica = ModelContext(container)
+    let replica = container.newSiblingContext()
     let retainedRevision = retained.revision.id.rawValue
-    for row in try replica.fetch(FetchDescriptor<IngredientSectionRecord>(
-      predicate: #Predicate { $0.revisionID == retainedRevision }
+    for row in try replica.fetch(IngredientSectionRecord.request(
+      predicate: NSPredicate(format: "revisionID == %@", retainedRevision as NSUUID)
     )) { replica.delete(row) }
     try replica.save()
     let now = Date(timeIntervalSince1970: 1_700_000_000)
@@ -62,7 +62,7 @@ final class RecipeRetentionEvidenceTests: XCTestCase {
   }
 
   func testLateChildOnlyDeliveryKeepsTombstoneAndOffersRecovery() throws {
-    let deliveries: [(ModelContext, StoredRecipe) -> Void] = [
+    let deliveries: [(NSManagedObjectContext, StoredRecipe) -> Void] = [
       { $0.insert(RecipeImagePayloadRecord(revisionID: $1.revision.id.rawValue,
                                            mediaID: UUID(), imageData: Data([1, 2]))) },
       { $0.insert(RecipeMediaRecord(id: UUID(), revisionID: $1.revision.id.rawValue, sortIndex: 0, role: "hero",
@@ -80,9 +80,9 @@ final class RecipeRetentionEvidenceTests: XCTestCase {
     for delivery in deliveries { try assertLatePayloadRequiresRecovery(delivery) }
   }
 
-  private func assertLatePayloadRequiresRecovery(_ delivery: (ModelContext, StoredRecipe) -> Void) throws {
+  private func assertLatePayloadRequiresRecovery(_ delivery: (NSManagedObjectContext, StoredRecipe) -> Void) throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Kitchen")
     try repository.save(kitchen)
     let recipe = try RecipeEditor(repository: repository).create(in: kitchen.id, from: RecipeDraft(title: "Soup"))
@@ -90,7 +90,7 @@ final class RecipeRetentionEvidenceTests: XCTestCase {
     try repository.delete(RecipeDeleteCommand(kitchenID: kitchen.id, recipeID: recipe.id,
                                               deletedAt: now.addingTimeInterval(-31 * 86_400)))
     _ = try repository.maintainDeletedRecipes(in: kitchen.id, at: now)
-    let replica = ModelContext(container)
+    let replica = container.newSiblingContext()
     delivery(replica, recipe)
     try replica.save()
     XCTAssertEqual(try repository.recipeAuthority(id: recipe.id), .recovery(.lateEvidenceAfterPrune))
@@ -101,7 +101,7 @@ final class RecipeRetentionEvidenceTests: XCTestCase {
   }
 
   func testBatchExpirationAndRestorationHistoryRemainDeterministic() throws {
-    let repository = SwiftDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
+    let repository = CoreDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
     let kitchen = Kitchen(name: "Kitchen")
     try repository.save(kitchen)
     let now = Date(timeIntervalSince1970: 1_700_000_000)
@@ -126,13 +126,13 @@ final class RecipeRetentionEvidenceTests: XCTestCase {
 
   func testUnownedSharedInstructionSectionBlocksPruningUntilItsOwnershipIsKnown() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Kitchen")
     try repository.save(kitchen)
     let section = InstructionSection(steps: [InstructionStep(text: "Stir")])
     let recipe = try RecipeEditor(repository: repository).create(in: kitchen.id,
       from: RecipeDraft(title: "Soup", instructionSections: [section]))
-    let replica = ModelContext(container)
+    let replica = container.newSiblingContext()
     replica.insert(InstructionSectionRecord(id: section.id.rawValue, revisionID: UUID(), sortIndex: 0, title: nil))
     try replica.save()
     let now = Date(timeIntervalSince1970: 1_700_000_000)
@@ -144,13 +144,13 @@ final class RecipeRetentionEvidenceTests: XCTestCase {
 
   func testUnownedSharedIngredientSectionBlocksPruningUntilItsOwnershipIsKnown() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Kitchen")
     try repository.save(kitchen)
     let section = IngredientSection(ingredients: [RecipeIngredient(originalText: "salt")])
     let recipe = try RecipeEditor(repository: repository).create(in: kitchen.id,
       from: RecipeDraft(title: "Soup", ingredientSections: [section]))
-    let replica = ModelContext(container)
+    let replica = container.newSiblingContext()
     replica.insert(IngredientSectionRecord(id: section.id.rawValue, revisionID: UUID(), sortIndex: 0, title: nil))
     try replica.save()
     let now = Date(timeIntervalSince1970: 1_700_000_000)

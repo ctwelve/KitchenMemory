@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 final class RecipeRevisionOwnershipTests: XCTestCase {
   func testSaveCannotMoveAnExistingRevisionToAnotherRecipe() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let kitchen = Kitchen(name: "Home")
@@ -32,7 +32,7 @@ final class RecipeRevisionOwnershipTests: XCTestCase {
   }
 
   func testReplaceCannotStealARevisionOrPartiallyClearDestination() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let home = Kitchen(name: "Home")

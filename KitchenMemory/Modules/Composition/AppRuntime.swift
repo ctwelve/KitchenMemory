@@ -4,7 +4,7 @@
 
 import Foundation
 import KitchenKit
-import SwiftData
+import CoreData
 
 enum AppLaunchPlanError: Error, Equatable {
   case cloudKitContainerIdentifierMissing
@@ -279,13 +279,13 @@ enum AppRuntime {
 struct PreparedCore {
   let kitchenID: Kitchen.ID
   let organizationHistory: OrganizationHistoryRegistry
-  let modelContainer: ModelContainer
+  let modelContainer: NSPersistentContainer
   let libraryModel: RecipeLibraryModel
-  let cookingSessionRepository: SwiftDataCookingSessionRepository
+  let cookingSessionRepository: CoreDataCookingSessionRepository
   let cookingSessions: CookingSessions
   let plannedCooks: PlannedCooks
   let smartFolders: SmartFolderCatalog
-  let recipeRepository: SwiftDataRecipeRepository
+  let recipeRepository: CoreDataRecipeRepository
   let ownerID: KitchenOwner.ID
   let locale: Locale
 
@@ -301,7 +301,7 @@ struct PreparedCore {
       inMemory: plan.store.isInMemory,
       synchronization: plan.store.synchronization
     )
-    recipeRepository = SwiftDataRecipeRepository(modelContainer: modelContainer)
+    recipeRepository = CoreDataRecipeRepository(modelContainer: modelContainer)
     self.ownerID = ownerID
     self.locale = locale
     let preparedKitchen = try KitchenBootstrapService(repository: recipeRepository)
@@ -313,9 +313,9 @@ struct PreparedCore {
       repository: recipeRepository,
       samples: samples,
       importer: RecipeImportService(),
-      resetRepository: SwiftDataKitchenResetRepository(modelContainer: modelContainer),
-      organizationRepository: SwiftDataRecipeOrganizationRepository(modelContainer: modelContainer),
-      samplePackRepository: SwiftDataSamplePackRepository(modelContainer: modelContainer),
+      resetRepository: CoreDataKitchenResetRepository(modelContainer: modelContainer),
+      organizationRepository: CoreDataRecipeOrganizationRepository(modelContainer: modelContainer),
+      samplePackRepository: CoreDataSamplePackRepository(modelContainer: modelContainer),
       sampleFolderName: LocalizedStringResource.settingsSamplesFolderName.localized(for: locale),
       sampleTagName: LocalizedStringResource.settingsSamplesTagName.localized(for: locale)
     )
@@ -338,7 +338,7 @@ struct PreparedCore {
     organizationHistory = organization.history
     organizationHistory.libraryModel = libraryModel
     libraryModel.installPrepareForResetHandler { [organizationHistory] in try organizationHistory.prepareForReset() }
-    cookingSessionRepository = SwiftDataCookingSessionRepository(modelContainer: modelContainer)
+    cookingSessionRepository = CoreDataCookingSessionRepository(modelContainer: modelContainer)
     (plannedCooks, smartFolders) = preparePlanningAndSearch(kitchenID, recipes: recipeRepository, in: modelContainer)
     organizationHistory.plannedCooks = plannedCooks
     organizationHistory.smartFolders = smartFolders
@@ -352,11 +352,11 @@ struct PreparedCore {
 
 @MainActor
 private func preparePlanningAndSearch(
-  _ kitchenID: Kitchen.ID, recipes: SwiftDataRecipeRepository, in container: ModelContainer
+  _ kitchenID: Kitchen.ID, recipes: CoreDataRecipeRepository, in container: NSPersistentContainer
 ) -> (PlannedCooks, SmartFolderCatalog) {
   let plans = PlannedCooks(kitchenID: kitchenID, recipeRepository: recipes,
-    repository: SwiftDataPlannedCookRepository(modelContainer: container))
+    repository: CoreDataPlannedCookRepository(modelContainer: container))
   let searches = SmartFolderCatalog(service: SmartFolders(kitchenID: kitchenID,
-    repository: SwiftDataSmartFolderRepository(modelContainer: container)))
+    repository: CoreDataSmartFolderRepository(modelContainer: container)))
   return (plans, searches)
 }

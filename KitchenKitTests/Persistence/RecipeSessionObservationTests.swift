@@ -4,7 +4,7 @@
 
 import Foundation
 import KitchenKit
-import SwiftData
+import CoreData
 import Testing
 
 @MainActor
@@ -84,7 +84,7 @@ struct RecipeSessionObservationTests {
     let intention = attachment.intention
     let source = try #require(try fixture.sessionRepository.evidence(id: finished.id))
     let peerModel = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let peerStore = SwiftDataCookingSessionRepository(modelContainer: peerModel)
+    let peerStore = CoreDataCookingSessionRepository(modelContainer: peerModel)
     for root in source.roots { try peerStore.append(.start(root)) }
     for fact in source.facts { try peerStore.append(.activity(fact)) }
     for closure in source.closures { try peerStore.append(.finish(closure)) }
@@ -125,8 +125,8 @@ struct RecipeSessionObservationTests {
     let finished = try fixture.finishEntry("Observation preserved")
     let availableSession = try #require(try fixture.sessionRepository.evidence(id: finished.id))
     let peerModel = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let peerStore = SwiftDataCookingSessionRepository(modelContainer: peerModel)
-    let recipes = SwiftDataRecipeRepository(modelContainer: peerModel)
+    let peerStore = CoreDataCookingSessionRepository(modelContainer: peerModel)
+    let recipes = CoreDataRecipeRepository(modelContainer: peerModel)
     let kitchen = Kitchen(id: fixture.base.kitchenID, name: "Peer")
     try recipes.save(kitchen)
     let current = RecipeRevision(recipeID: fixture.original.id, revisionNumber: 2, title: "Only newer version")
@@ -241,7 +241,7 @@ struct ObservationFixture {
   let base: HistoryFixture
   let original: StoredRecipe
   let sessions: CookingSessions
-  let sessionRepository: SwiftDataCookingSessionRepository
+  let sessionRepository: CoreDataCookingSessionRepository
 
   init() throws {
     var content = RecipeDraft(title: "Cooked soup", ingredientLines: ["4 onions"])
@@ -250,14 +250,14 @@ struct ObservationFixture {
                                      unitText: "bowls", originalText: "2 bowls")
     base = try HistoryFixture(draft: content)
     original = try #require(try base.recipes.recipe(id: base.recipeID))
-    sessionRepository = SwiftDataCookingSessionRepository(modelContainer: base.container)
+    sessionRepository = CoreDataCookingSessionRepository(modelContainer: base.container)
     sessions = CookingSessions(kitchenID: base.kitchenID, recipeRepository: base.recipes,
                                sessionRepository: sessionRepository)
   }
 
-  var recipes: SwiftDataRecipeRepository { base.recipes }
+  var recipes: CoreDataRecipeRepository { base.recipes }
 
-  func drafts(using replacement: SwiftDataRecipeRepository? = nil) -> RecipeDrafts {
+  func drafts(using replacement: CoreDataRecipeRepository? = nil) -> RecipeDrafts {
     let library = RecipeLibrary(kitchenID: base.kitchenID, repository: replacement ?? recipes,
       samples: NoObservationSamples(),
       importer: RecipeImportService(), sampleFolderName: "Samples", sampleTagName: "Sample")
@@ -267,11 +267,11 @@ struct ObservationFixture {
 
   func remove() { base.removeFiles() }
 
-  func observationPeer(for id: CookingSession.ID) throws -> (CookingSessions, SwiftDataRecipeRepository) {
+  func observationPeer(for id: CookingSession.ID) throws -> (CookingSessions, CoreDataRecipeRepository) {
     let material = try #require(try sessionRepository.evidence(id: id))
     let model = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let store = SwiftDataCookingSessionRepository(modelContainer: model)
-    let peerRecipes = SwiftDataRecipeRepository(modelContainer: model)
+    let store = CoreDataCookingSessionRepository(modelContainer: model)
+    let peerRecipes = CoreDataRecipeRepository(modelContainer: model)
     try peerRecipes.save(.init(id: base.kitchenID, name: "Peer"))
     for root in material.roots { try store.append(.start(root)) }
     for fact in material.facts { try store.append(.activity(fact)) }

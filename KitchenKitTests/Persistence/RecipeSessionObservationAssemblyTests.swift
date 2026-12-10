@@ -4,7 +4,7 @@
 
 import Foundation
 import KitchenKit
-import SwiftData
+import CoreData
 import Testing
 
 @MainActor

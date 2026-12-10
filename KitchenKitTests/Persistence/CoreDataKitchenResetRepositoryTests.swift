@@ -4,14 +4,14 @@
 
 @testable import KitchenKit
 import Foundation
-import SwiftData
+import CoreData
 import XCTest
 
 @MainActor
-final class SwiftDataKitchenResetRepositoryTests: XCTestCase {
+final class CoreDataKitchenResetRepositoryTests: XCTestCase {
   func testResetAtomicallyLeavesOnlySamplesAndPreservesAnotherKitchen() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
     let target = Kitchen(name: "Home")
     let other = Kitchen(name: "Cabin")
     try recipes.save(target)
@@ -21,52 +21,52 @@ final class SwiftDataKitchenResetRepositoryTests: XCTestCase {
     let sample = storedRecipe(kitchenID: target.id, title: "Sample")
     try recipes.save(recipe: userRecipe.recipe, revision: userRecipe.revision)
     try recipes.save(recipe: otherRecipe.recipe, revision: otherRecipe.revision)
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     insertSessionFamilies(kitchenID: target.id.rawValue, marker: 1, context: context)
     insertSessionFamilies(kitchenID: other.id.rawValue, marker: 2, context: context)
     insertRecipeDispositionResidue(userRecipe, kitchenID: target.id, context: context)
     try context.save()
 
-    try SwiftDataKitchenResetRepository(modelContainer: container)
+    try CoreDataKitchenResetRepository(modelContainer: container)
       .reset(kitchenID: target.id, to: [sample])
 
-    let reloadedRecipes = SwiftDataRecipeRepository(modelContainer: container)
+    let reloadedRecipes = CoreDataRecipeRepository(modelContainer: container)
     XCTAssertEqual(try reloadedRecipes.recipes(in: target.id), [sample])
     XCTAssertEqual(try reloadedRecipes.recipes(in: other.id), [otherRecipe])
-    let verification = ModelContext(container)
+    let verification = container.newSiblingContext()
     assertSessionCounts(verification, kitchenID: target.id.rawValue, expected: 0)
     assertSessionCounts(verification, kitchenID: other.id.rawValue, expected: 1)
     assertAuthorityRemoved(userRecipe, from: verification)
     assertRevisionGraphRemoved(userRecipe.revision, from: verification)
-    XCTAssertEqual(try verification.fetch(FetchDescriptor<RecipeSaveRecord>())
+    XCTAssertEqual(try verification.fetch(RecipeSaveRecord.request())
       .filter { $0.kitchenID == target.id.rawValue }.map(\.recipeID), [sample.id.rawValue])
   }
 
   func testFailedResetLeavesRecipeAndSessionGraphsUntouchedAcrossRelaunch() throws {
     try withStore { storeURL in
       let writable = try KitchenMemorySchema.makeContainer(storeURL: storeURL)
-      let recipes = SwiftDataRecipeRepository(modelContainer: writable)
+      let recipes = CoreDataRecipeRepository(modelContainer: writable)
       let kitchen = Kitchen(name: "Home")
       let original = storedRecipe(kitchenID: kitchen.id, title: "Original")
       let sample = storedRecipe(kitchenID: kitchen.id, title: "Sample")
       try recipes.save(kitchen)
       try recipes.save(recipe: original.recipe, revision: original.revision)
-      let context = ModelContext(writable)
+      let context = writable.newSiblingContext()
       insertSessionFamilies(kitchenID: kitchen.id.rawValue, marker: 1, context: context)
       try context.save()
 
-      let readOnly = try readOnlyContainer(storeURL: storeURL)
+      let readOnly = try DurableFixtureStore.readOnlyContainer(at: storeURL)
       XCTAssertThrowsError(
-        try SwiftDataKitchenResetRepository(modelContainer: readOnly)
+        try CoreDataKitchenResetRepository(modelContainer: readOnly)
           .reset(kitchenID: kitchen.id, to: [sample])
       )
 
       let reopened = try KitchenMemorySchema.makeContainer(storeURL: storeURL)
       XCTAssertEqual(
-        try SwiftDataRecipeRepository(modelContainer: reopened).recipes(in: kitchen.id),
+        try CoreDataRecipeRepository(modelContainer: reopened).recipes(in: kitchen.id),
         [original]
       )
-      assertSessionCounts(ModelContext(reopened), kitchenID: kitchen.id.rawValue, expected: 1)
+      assertSessionCounts(reopened.newSiblingContext(), kitchenID: kitchen.id.rawValue, expected: 1)
     }
   }
 
@@ -102,7 +102,7 @@ final class SwiftDataKitchenResetRepositoryTests: XCTestCase {
   private func insertRecipeDispositionResidue(
     _ recipe: StoredRecipe,
     kitchenID: Kitchen.ID,
-    context: ModelContext
+    context: NSManagedObjectContext
   ) {
     let deletionID = UUID()
     context.insert(RecipeDeletionRecord(
@@ -143,48 +143,48 @@ final class SwiftDataKitchenResetRepositoryTests: XCTestCase {
 
   private func assertAuthorityRemoved(
     _ recipe: StoredRecipe,
-    from context: ModelContext,
+    from context: NSManagedObjectContext,
     file: StaticString = #filePath,
     line: UInt = #line
   ) {
-    XCTAssertFalse(try context.fetch(FetchDescriptor<RecipeDeletionRecord>())
+    XCTAssertFalse(try context.fetch(RecipeDeletionRecord.request())
       .contains { $0.recipeID == recipe.id.rawValue }, file: file, line: line)
-    XCTAssertFalse(try context.fetch(FetchDescriptor<RecipeSaveRecord>())
+    XCTAssertFalse(try context.fetch(RecipeSaveRecord.request())
       .contains { $0.recipeID == recipe.id.rawValue }, file: file, line: line)
-    XCTAssertFalse(try context.fetch(FetchDescriptor<RecipeSelectionRecord>())
+    XCTAssertFalse(try context.fetch(RecipeSelectionRecord.request())
       .contains { $0.recipeID == recipe.id.rawValue }, file: file, line: line)
-    XCTAssertFalse(try context.fetch(FetchDescriptor<RecipeDeletionResolutionRecord>())
+    XCTAssertFalse(try context.fetch(RecipeDeletionResolutionRecord.request())
       .contains { $0.recipeID == recipe.id.rawValue }, file: file, line: line)
-    XCTAssertFalse(try context.fetch(FetchDescriptor<RecipePruneRecord>())
+    XCTAssertFalse(try context.fetch(RecipePruneRecord.request())
       .contains { $0.recipeID == recipe.id.rawValue }, file: file, line: line)
   }
 
   private func assertRevisionGraphRemoved(
     _ revision: RecipeRevision,
-    from context: ModelContext,
+    from context: NSManagedObjectContext,
     file: StaticString = #filePath,
     line: UInt = #line
   ) {
-    XCTAssertFalse(try context.fetch(FetchDescriptor<RecipeRevisionRecord>())
+    XCTAssertFalse(try context.fetch(RecipeRevisionRecord.request())
       .contains { $0.id == revision.id.rawValue }, file: file, line: line)
-    XCTAssertFalse(try context.fetch(FetchDescriptor<RecipeMediaRecord>())
+    XCTAssertFalse(try context.fetch(RecipeMediaRecord.request())
       .contains { $0.revisionID == revision.id.rawValue }, file: file, line: line)
-    XCTAssertFalse(try context.fetch(FetchDescriptor<EquipmentRecord>())
+    XCTAssertFalse(try context.fetch(EquipmentRecord.request())
       .contains { $0.revisionID == revision.id.rawValue }, file: file, line: line)
-    XCTAssertFalse(try context.fetch(FetchDescriptor<IngredientSectionRecord>())
+    XCTAssertFalse(try context.fetch(IngredientSectionRecord.request())
       .contains { $0.revisionID == revision.id.rawValue }, file: file, line: line)
     let ingredientIDs = Set(revision.ingredientSections.flatMap(\.ingredients).map { $0.id.rawValue })
-    XCTAssertFalse(try context.fetch(FetchDescriptor<RecipeIngredientRecord>())
+    XCTAssertFalse(try context.fetch(RecipeIngredientRecord.request())
       .contains { ingredientIDs.contains($0.id) }, file: file, line: line)
-    XCTAssertFalse(try context.fetch(FetchDescriptor<InstructionSectionRecord>())
+    XCTAssertFalse(try context.fetch(InstructionSectionRecord.request())
       .contains { $0.revisionID == revision.id.rawValue }, file: file, line: line)
     let stepIDs = Set(revision.instructionSections.flatMap(\.steps).map { $0.id.rawValue })
-    XCTAssertFalse(try context.fetch(FetchDescriptor<InstructionStepRecord>())
+    XCTAssertFalse(try context.fetch(InstructionStepRecord.request())
       .contains { stepIDs.contains($0.id) }, file: file, line: line)
   }
 
   // Placeholder values are sufficient: reset owns physical removal, not projection.
-  private func insertSessionFamilies(kitchenID: UUID, marker: Int, context: ModelContext) {
+  private func insertSessionFamilies(kitchenID: UUID, marker: Int, context: NSManagedObjectContext) {
     let sessionID = UUID()
     context.insert(CookingSessionRecord(
       id: sessionID, kitchenID: kitchenID, recipeID: UUID(), recipeRevisionID: UUID(),
@@ -216,49 +216,32 @@ final class SwiftDataKitchenResetRepositoryTests: XCTestCase {
   }
 
   private func assertSessionCounts(
-    _ context: ModelContext,
+    _ context: NSManagedObjectContext,
     kitchenID: UUID,
     expected: Int,
     file: StaticString = #filePath,
     line: UInt = #line
   ) {
     XCTAssertEqual(
-      try context.fetch(FetchDescriptor<CookingSessionRecord>()).filter { $0.kitchenID == kitchenID }.count,
+      try context.fetch(CookingSessionRecord.request()).filter { $0.kitchenID == kitchenID }.count,
       expected, file: file, line: line
     )
     XCTAssertEqual(
-      try context.fetch(FetchDescriptor<SessionFactRecord>()).filter { $0.kitchenID == kitchenID }.count,
+      try context.fetch(SessionFactRecord.request()).filter { $0.kitchenID == kitchenID }.count,
       expected, file: file, line: line
     )
     XCTAssertEqual(
-      try context.fetch(FetchDescriptor<SessionClosureRecord>()).filter { $0.kitchenID == kitchenID }.count,
+      try context.fetch(SessionClosureRecord.request()).filter { $0.kitchenID == kitchenID }.count,
       expected, file: file, line: line
     )
     XCTAssertEqual(
-      try context.fetch(FetchDescriptor<SessionDeletionRecord>()).filter { $0.kitchenID == kitchenID }.count,
+      try context.fetch(SessionDeletionRecord.request()).filter { $0.kitchenID == kitchenID }.count,
       expected, file: file, line: line
     )
     XCTAssertEqual(
-      try context.fetch(FetchDescriptor<SessionDeletionResolutionRecord>())
+      try context.fetch(SessionDeletionResolutionRecord.request())
         .filter { $0.kitchenID == kitchenID }.count,
       expected, file: file, line: line
-    )
-  }
-
-  private func readOnlyContainer(storeURL: URL) throws -> ModelContainer {
-    let schema = Schema(versionedSchema: CurrentKitchenMemorySchema.self)
-    return try ModelContainer(
-      for: schema,
-      migrationPlan: KitchenMemoryMigrationPlan.self,
-      configurations: [
-        ModelConfiguration(
-          "KitchenMemoryResetReadOnly",
-          schema: schema,
-          url: storeURL,
-          allowsSave: false,
-          cloudKitDatabase: .none,
-        ),
-      ],
     )
   }
 
@@ -272,26 +255,26 @@ final class SwiftDataKitchenResetRepositoryTests: XCTestCase {
   }
 }
 
-extension SwiftDataKitchenResetRepositoryTests {
+extension CoreDataKitchenResetRepositoryTests {
   func testResetRemovesPayloadReachableOnlyFromRestorationEvidence() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     let residue = storedRecipe(kitchenID: kitchen.id, title: "Residue", withChildren: true)
     let sample = storedRecipe(kitchenID: kitchen.id, title: "Sample")
     try recipes.save(kitchen)
     try recipes.save(recipe: residue.recipe, revision: residue.revision)
 
-    let context = ModelContext(container)
-    for record in try context.fetch(FetchDescriptor<RecipeRecord>())
+    let context = container.newSiblingContext()
+    for record in try context.fetch(RecipeRecord.request())
     where record.id == residue.id.rawValue {
       context.delete(record)
     }
-    for record in try context.fetch(FetchDescriptor<RecipeSaveRecord>())
+    for record in try context.fetch(RecipeSaveRecord.request())
     where record.recipeID == residue.id.rawValue {
       context.delete(record)
     }
-    for record in try context.fetch(FetchDescriptor<RecipeSelectionRecord>())
+    for record in try context.fetch(RecipeSelectionRecord.request())
     where record.recipeID == residue.id.rawValue {
       context.delete(record)
     }
@@ -301,10 +284,10 @@ extension SwiftDataKitchenResetRepositoryTests {
     ))
     try context.save()
 
-    try SwiftDataKitchenResetRepository(modelContainer: container)
+    try CoreDataKitchenResetRepository(modelContainer: container)
       .reset(kitchenID: kitchen.id, to: [sample])
 
-    let verification = ModelContext(container)
+    let verification = container.newSiblingContext()
     assertAuthorityRemoved(residue, from: verification)
     assertRevisionGraphRemoved(residue.revision, from: verification)
   }

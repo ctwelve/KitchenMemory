@@ -4,16 +4,16 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import UndoKit
 import XCTest
 
 @MainActor
 struct HistoryFixture {
   let directory: URL
-  let container: ModelContainer
-  let recipes: SwiftDataRecipeRepository
-  let repository: SwiftDataRecipeOrganizationRepository
+  let container: NSPersistentContainer
+  let recipes: CoreDataRecipeRepository
+  let repository: CoreDataRecipeOrganizationRepository
   let kitchenID: Kitchen.ID
   let recipeID: Recipe.ID
   let first: Folder.ID
@@ -25,8 +25,8 @@ struct HistoryFixture {
     directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     container = try KitchenMemorySchema.makeContainer(storeURL: directory.appendingPathComponent("Kitchen.store"))
-    recipes = SwiftDataRecipeRepository(modelContainer: container)
-    repository = SwiftDataRecipeOrganizationRepository(modelContainer: container)
+    recipes = CoreDataRecipeRepository(modelContainer: container)
+    repository = CoreDataRecipeOrganizationRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     kitchenID = kitchen.id
     try recipes.save(kitchen)
@@ -51,10 +51,10 @@ struct HistoryFixture {
 }
 
 /// The public repository is the fault boundary. Every accepted effect still uses
-/// the real SwiftData transaction; failures model a proved refusal or lost reply.
+/// the real Core Data transaction; failures model a proved refusal or lost reply.
 @MainActor
 final class ControlledHistoryRepository: SessionHistoryRepository {
-  let base: SwiftDataRecipeOrganizationRepository
+  let base: CoreDataRecipeOrganizationRepository
   var rejectNextAcceptance = false
   var failNextAcceptance = false
   var failNextEligibilityRead = false
@@ -65,7 +65,7 @@ final class ControlledHistoryRepository: SessionHistoryRepository {
   var beforeNextAcceptance: (() throws -> Void)?
   var afterNextMovePreparation: (() -> Void)?
   var deliveries: [RecipeOrganizationHistoryDelivery] = []
-  init(_ base: SwiftDataRecipeOrganizationRepository) { self.base = base }
+  init(_ base: CoreDataRecipeOrganizationRepository) { self.base = base }
   func historySessionIDs(in scope: RecipeOrganizationHistoryScope, generation: UUID) throws -> Set<CookingSession.ID> {
     try base.historySessionIDs(in: scope, generation: generation)
   }

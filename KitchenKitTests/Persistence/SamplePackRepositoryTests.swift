@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import Foundation
-import SwiftData
+import CoreData
 import XCTest
 
 @testable import KitchenKit
@@ -34,7 +34,7 @@ final class SamplePackRepositoryTests: XCTestCase {
       XCTAssertEqual(try fixture.folders.library(in: fixture.kitchen.id).primaryFolder(for: sample.id), folderID)
       XCTAssertEqual(try fixture.tags.library(in: fixture.kitchen.id).tagIDs(for: sample.id), [tagID])
     }
-    XCTAssertEqual(try ModelContext(fixture.container).fetchCount(FetchDescriptor<RecipeSaveRecord>()), 2)
+    XCTAssertEqual(try fixture.container.newSiblingContext().count(for: RecipeSaveRecord.request()), 2)
     let changed = SamplePackCommand(
       id: install.id, kitchenID: fixture.kitchen.id, enabled: false,
       samples: fixture.samples, folderName: "Recettes exemples", tagName: "exemples")
@@ -150,7 +150,7 @@ final class SamplePackRepositoryTests: XCTestCase {
     XCTAssertThrowsError(try fixture.pack.accept(foreign))
     XCTAssertThrowsError(try fixture.pack.accept(fixture.command(false, removalIDs: [Recipe.ID()])))
     // This collision occurs after organization has been staged, proving the shared transaction rolls it back.
-    let context = ModelContext(fixture.container)
+    let context = fixture.container.newSiblingContext()
     context.insert(
       RecipeRevisionRecord(
         id: fixture.samples[0].revision.id.rawValue,
@@ -189,7 +189,7 @@ final class SamplePackRepositoryTests: XCTestCase {
 
   func testIncompleteRemoteEvidenceIsCountedWithoutInstallingOverIt() throws {
     let fixture = try Fixture()
-    let context = ModelContext(fixture.container)
+    let context = fixture.container.newSiblingContext()
     context.insert(RecipeDeletionRecord(id: UUID(), recipeID: fixture.samples[0].id.rawValue,
       kitchenID: fixture.kitchen.id.rawValue))
     try context.save()
@@ -205,20 +205,20 @@ final class SamplePackRepositoryTests: XCTestCase {
 
   @MainActor
   private struct Fixture {
-    let container: ModelContainer
+    let container: NSPersistentContainer
     let kitchen = Kitchen(name: "Synthetic Kitchen")
     let samples: [StoredRecipe]
-    let recipes: SwiftDataRecipeRepository
-    let pack: SwiftDataSamplePackRepository
-    let folders: SwiftDataFolderRepository
-    let tags: SwiftDataTagRepository
+    let recipes: CoreDataRecipeRepository
+    let pack: CoreDataSamplePackRepository
+    let folders: CoreDataFolderRepository
+    let tags: CoreDataTagRepository
 
     init() throws {
       container = try KitchenMemorySchema.makeContainer(inMemory: true)
-      recipes = SwiftDataRecipeRepository(modelContainer: container)
-      pack = SwiftDataSamplePackRepository(modelContainer: container)
-      folders = SwiftDataFolderRepository(modelContainer: container)
-      tags = SwiftDataTagRepository(modelContainer: container)
+      recipes = CoreDataRecipeRepository(modelContainer: container)
+      pack = CoreDataSamplePackRepository(modelContainer: container)
+      folders = CoreDataFolderRepository(modelContainer: container)
+      tags = CoreDataTagRepository(modelContainer: container)
       let owner = kitchen.id
       samples = (0..<2).map { index in
         let id = Recipe.ID()

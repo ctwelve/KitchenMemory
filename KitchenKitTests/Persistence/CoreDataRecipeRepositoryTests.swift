@@ -4,7 +4,7 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import XCTest
 
 // Repository tests keep related round-trip scenarios together and use complete
@@ -12,9 +12,9 @@ import XCTest
 // swiftlint:disable file_length type_body_length
 
 @MainActor
-final class SwiftDataRecipeRepositoryTests: XCTestCase {
+final class CoreDataRecipeRepositoryTests: XCTestCase {
   func testImportedSourceCaptureRoundTripsWithoutChangingTheV1Schema() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let kitchen = Kitchen(name: "Home")
@@ -50,11 +50,12 @@ final class SwiftDataRecipeRepositoryTests: XCTestCase {
     XCTAssertEqual(try repository.recipe(id: recipeID)?.revision.sourceCapture, capture)
     XCTAssertEqual(try repository.recipe(id: recipeID)?.revision.source, revision.source)
   }
-  func testContainerUsesTheCurrentVersionedSchemaAndMigrationPlan() throws {
+  func testContainerUsesTheCurrentCompiledModel() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
 
-    XCTAssertEqual(container.schema.version, Schema.Version(10, 0, 0))
-    XCTAssertNotNil(container.migrationPlan)
+    XCTAssertEqual(container.managedObjectModel.versionIdentifiers, ["KitchenMemoryV1"])
+    XCTAssertEqual(container.managedObjectModel.entityVersionHashesByName,
+      try KitchenMemorySchema.loadModel().entityVersionHashesByName)
   }
 
   func testSavingChangedContentUnderTheSameRevisionIdentityIsRejected() throws {
@@ -77,7 +78,7 @@ final class SwiftDataRecipeRepositoryTests: XCTestCase {
     var editedRevision = revision
     editedRevision.title = "Leftover Tuna Noodle Hotdish"
     editedRevision.equipment = []
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
 
@@ -116,7 +117,7 @@ final class SwiftDataRecipeRepositoryTests: XCTestCase {
       kitchenID: kitchen.id,
       currentRevisionID: firstRevision.id
     )
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
 
@@ -165,7 +166,7 @@ final class SwiftDataRecipeRepositoryTests: XCTestCase {
       kitchenID: kitchen.id,
       currentRevisionID: firstRevision.id
     )
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
 
@@ -201,13 +202,13 @@ final class SwiftDataRecipeRepositoryTests: XCTestCase {
       currentRevisionID: revision.id
     )
 
-    let firstRepository = SwiftDataRecipeRepository(
+    let firstRepository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(storeURL: storeURL)
     )
     try firstRepository.save(kitchen)
     try firstRepository.save(recipe: recipe, revision: revision)
 
-    let reopenedRepository = SwiftDataRecipeRepository(
+    let reopenedRepository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(storeURL: storeURL)
     )
     XCTAssertEqual(try reopenedRepository.kitchen(id: kitchen.id), kitchen)
@@ -217,7 +218,7 @@ final class SwiftDataRecipeRepositoryTests: XCTestCase {
   func testRecipeListIsKitchenScopedAndSortedByTitle() throws {
     let kitchen = Kitchen(name: "Test Kitchen")
     let otherKitchen = Kitchen(name: "Other Kitchen")
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     try repository.save(kitchen)
@@ -249,7 +250,7 @@ final class SwiftDataRecipeRepositoryTests: XCTestCase {
   func testReplacingKitchenRecipesDeletesHistoryWithoutAffectingOtherKitchens() throws {
     let kitchen = Kitchen(name: "Home")
     let otherKitchen = Kitchen(name: "Cabin")
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     try repository.save(kitchen)
@@ -325,7 +326,7 @@ final class SwiftDataRecipeRepositoryTests: XCTestCase {
   }
 
   func testKitchenListLoadsAllSavedKitchensInNameOrder() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let cabin = Kitchen(name: "Cabin")
@@ -387,7 +388,7 @@ final class SwiftDataRecipeRepositoryTests: XCTestCase {
       kitchenID: kitchen.id,
       currentRevisionID: revision.id
     )
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
 
@@ -410,7 +411,7 @@ final class SwiftDataRecipeRepositoryTests: XCTestCase {
   }
 
   func testRejectsMismatchedRecipeAndRevision() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let revision = RecipeRevision(
@@ -432,7 +433,7 @@ final class SwiftDataRecipeRepositoryTests: XCTestCase {
   }
 
   func testRejectsRecipeWhoseKitchenHasNotBeenSaved() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let recipeID = Recipe.ID()

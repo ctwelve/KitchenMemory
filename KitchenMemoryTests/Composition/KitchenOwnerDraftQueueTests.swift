@@ -72,7 +72,7 @@ final class KitchenOwnerDraftQueueTests: XCTestCase {
     let organization = try XCTUnwrap(app.libraryModel.organization)
     let sessions = HistorySessions()
     let history = OrganizationHistoryPresentation(
-      history: RecipeOrganizationHistory(repository: SwiftDataRecipeOrganizationRepository(
+      history: RecipeOrganizationHistory(repository: CoreDataRecipeOrganizationRepository(
         modelContainer: app.modelContainer), sessions: sessions, drafts: app.libraryModel.drafts),
       organization: organization,
       scope: RecipeOrganizationHistoryScope(ownerID: owner, storeID: "queue-opening-test",
@@ -124,7 +124,7 @@ final class KitchenOwnerDraftQueueTests: XCTestCase {
     let editor = try XCTUnwrap(app.libraryModel.editor)
     let kitchen = try XCTUnwrap(try app.recipeRepository.kitchens().first)
     let history = OrganizationHistoryPresentation(
-      history: RecipeOrganizationHistory(repository: SwiftDataRecipeOrganizationRepository(
+      history: RecipeOrganizationHistory(repository: CoreDataRecipeOrganizationRepository(
         modelContainer: app.modelContainer), drafts: app.libraryModel.drafts),
       organization: try XCTUnwrap(app.libraryModel.organization),
       scope: RecipeOrganizationHistoryScope(ownerID: app.ownerID, storeID: "retry-open-test",
@@ -163,7 +163,7 @@ final class KitchenOwnerDraftQueueTests: XCTestCase {
     let conflicting = Kitchen(id: kitchen.id, ownerID: .init(rawValue: "second-owner"), name: kitchen.name)
     let sessions = HistorySessions()
     let history = OrganizationHistoryPresentation(
-      history: RecipeOrganizationHistory(repository: SwiftDataRecipeOrganizationRepository(
+      history: RecipeOrganizationHistory(repository: CoreDataRecipeOrganizationRepository(
         modelContainer: app.modelContainer), sessions: sessions, drafts: app.libraryModel.drafts),
       organization: try XCTUnwrap(app.libraryModel.organization),
       scope: RecipeOrganizationHistoryScope(ownerID: app.ownerID, storeID: "retry-owner-test",
@@ -220,7 +220,7 @@ final class KitchenOwnerDraftQueueTests: XCTestCase {
     let scope = RecipeOrganizationHistoryScope(ownerID: app.ownerID, storeID: "reattach-test",
       kitchenID: kitchen.id, logicalSceneID: UUID())
     let url = directory.appending(path: "History.sqlite", directoryHint: .notDirectory)
-    let engine = RecipeOrganizationHistory(repository: SwiftDataRecipeOrganizationRepository(
+    let engine = RecipeOrganizationHistory(repository: CoreDataRecipeOrganizationRepository(
       modelContainer: app.modelContainer), drafts: app.libraryModel.drafts)
     let history = OrganizationHistoryPresentation(history: engine,
       organization: try XCTUnwrap(app.libraryModel.organization), scope: scope, historyURL: url)

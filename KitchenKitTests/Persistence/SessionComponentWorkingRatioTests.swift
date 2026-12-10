@@ -126,7 +126,7 @@ private extension SessionComponentWorkingRatioTests {
 
   @MainActor struct Fixture {
     let kitchen = Kitchen(name: "Test")
-    let recipes: SwiftDataRecipeRepository
+    let recipes: CoreDataRecipeRepository
     let cooking: CookingSessions
     let plans: PlannedCooks
     let parent: StoredRecipe
@@ -134,11 +134,11 @@ private extension SessionComponentWorkingRatioTests {
 
     init() throws {
       let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-      recipes = SwiftDataRecipeRepository(modelContainer: container)
+      recipes = CoreDataRecipeRepository(modelContainer: container)
       cooking = CookingSessions(kitchenID: kitchen.id, recipeRepository: recipes,
-        sessionRepository: SwiftDataCookingSessionRepository(modelContainer: container))
+        sessionRepository: CoreDataCookingSessionRepository(modelContainer: container))
       plans = PlannedCooks(kitchenID: kitchen.id, recipeRepository: recipes,
-        repository: SwiftDataPlannedCookRepository(modelContainer: container))
+        repository: CoreDataPlannedCookRepository(modelContainer: container))
       try recipes.save(kitchen)
       let library = RecipeLibrary(kitchenID: kitchen.id, repository: recipes, samples: NoSamples(),
         importer: RecipeImportService(), sampleFolderName: "Samples", sampleTagName: "Samples")

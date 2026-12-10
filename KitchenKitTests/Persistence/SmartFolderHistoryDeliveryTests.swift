@@ -4,7 +4,7 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import Testing
 import UndoKit
 import XCTest
@@ -71,7 +71,7 @@ struct SmartFolderHistoryDeliveryTests {
     guard case .accepted(let evidence) = replay else { Issue.record("Lost reply could not be reconciled"); return }
     #expect(evidence.first?.undo.group == original.first?.undo.group)
     #expect(try fixture.repository.operations(for: fixture.id, in: fixture.kitchenID).count == 1)
-    try SwiftDataKitchenResetRepository(modelContainer: fixture.container).reset(kitchenID: fixture.kitchenID, to: [])
+    try CoreDataKitchenResetRepository(modelContainer: fixture.container).reset(kitchenID: fixture.kitchenID, to: [])
     let noCommit = await fixture.loadOutcome(token)
     guard case .rejected = noCommit else { Issue.record("Sidecar alone proved a Save that was absent"); return }
 
@@ -224,7 +224,7 @@ struct SmartFolderHistoryDeliveryTests {
 
     let undo = try #require(accepted.first?.undo)
     let operationID = SmartFolderOperation.ID(rawValue: OrganizationHistoryToken(token).receiptID)
-    let context = ModelContext(fixture.container)
+    let context = fixture.container.newSiblingContext()
     context.insert(try SmartFolderEvidenceRecord(
       .init(id: operationID, folderID: fixture.id, parents: [], choice: .deleted), in: fixture.kitchenID
     ))
@@ -251,7 +251,7 @@ final class SmartFolderOwnerAdmissionTests: XCTestCase {
     let fixture = try HistoryFixture()
     defer { fixture.removeFiles() }
     let service = SmartFolders(kitchenID: fixture.kitchenID,
-      repository: SwiftDataSmartFolderRepository(modelContainer: fixture.container))
+      repository: CoreDataSmartFolderRepository(modelContainer: fixture.container))
     let definition = try SmartFolderDefinition(name: "Dinner", query: SmartFolderQuery(locale: .current))
     let waiting = expectation(description: "The Smart Folder creation waits for the owner")
     var admitted = true
@@ -284,8 +284,8 @@ extension SmartFolderHistoryDeliveryTests {
   private func makeFixture() throws -> Fixture {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
     let kitchen = Kitchen(name: "Kitchen")
-    try SwiftDataRecipeRepository(modelContainer: container).save(kitchen)
-    let store = SwiftDataSmartFolderRepository(modelContainer: container)
+    try CoreDataRecipeRepository(modelContainer: container).save(kitchen)
+    let store = CoreDataSmartFolderRepository(modelContainer: container)
     let service = SmartFolders(kitchenID: kitchen.id, repository: store)
     let scope = RecipeOrganizationHistoryScope(ownerID: KitchenOwner.ID(rawValue: "local:test"), storeID: "memory",
                                                kitchenID: kitchen.id, logicalSceneID: UUID())
@@ -296,8 +296,8 @@ extension SmartFolderHistoryDeliveryTests {
   }
 
   private struct Fixture {
-    let container: ModelContainer
-    let repository: SwiftDataSmartFolderRepository
+    let container: NSPersistentContainer
+    let repository: CoreDataSmartFolderRepository
     let service: SmartFolders
     let scope: RecipeOrganizationHistoryScope
     let directory: URL
@@ -318,7 +318,7 @@ extension SmartFolderHistoryDeliveryTests {
     }
 
     @MainActor func history() -> RecipeOrganizationHistory {
-      .init(repository: SwiftDataRecipeOrganizationRepository(modelContainer: container), smartFolders: service)
+      .init(repository: CoreDataRecipeOrganizationRepository(modelContainer: container), smartFolders: service)
     }
 
     @MainActor func loadOutcome(_ token: UndoKit.HistoryToken) async -> HistoryTypedOutcome<SmartFolderHistoryEffect> {

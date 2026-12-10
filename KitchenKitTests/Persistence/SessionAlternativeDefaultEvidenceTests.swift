@@ -11,7 +11,7 @@ struct SessionAlternativeDefaultEvidenceTests {
   @Test func snapshotWithoutAnyScaleFactStillExposesTheAuthoredOption() throws {
     let fixture = try AlternativeConsumerFixture()
     defer { fixture.base.removeFiles() }
-    let repository = SwiftDataCookingSessionRepository(modelContainer: fixture.base.container)
+    let repository = CoreDataCookingSessionRepository(modelContainer: fixture.base.container)
     let id = CookingSession.ID()
     let first = SessionIngredient(sourceIngredientID: fixture.first.id, value: fixture.first)
     let second = SessionIngredient(sourceIngredientID: fixture.second.id, value: fixture.second)

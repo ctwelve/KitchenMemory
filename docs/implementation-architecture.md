@@ -133,10 +133,10 @@ target implementation details:
 compiler behavior while admitting disposable automated-test storage that is
 disabled in the actual `Production` application. The saved `KitchenMemory`
 scheme uses `Testing` for its default Test and Analyze actions, `Develop` for Run,
-and `Production` for Profile and Archive. Its plan runs hosted tests and UI
-smoke together on either native destination; the UI harness selects disposable
-storage through its launch arguments. A release-equivalent UI validation run may
-select `ProductionTesting` explicitly.
+and `Production` for Profile and Archive. Its default plan runs hosted tests on both
+native destinations and skips UI tests during feature development. The
+`KitchenMemory Release` scheme runs UI tests in `ProductionTesting` using the
+Cloud plan. The UI harness selects disposable storage through launch arguments.
 
 KitchenKit is an ordinary dynamic framework. Every project configuration sets
 `MERGED_BINARY_TYPE = none`; the application explicitly embeds and signs the

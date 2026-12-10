@@ -25,7 +25,7 @@ final class KitchenOwnerCompositionTests: XCTestCase {
     let app = try AppRuntime.testing(.init(library: .empty, kitchenOwner: identity))
     let kitchen = try XCTUnwrap(try app.recipeRepository.kitchens().first)
     let recipe = try app.libraryModel.library.create(from: RecipeDraft(title: "Soup"))
-    let organization = SwiftDataRecipeOrganizationRepository(modelContainer: app.modelContainer)
+    let organization = CoreDataRecipeOrganizationRepository(modelContainer: app.modelContainer)
     let folder = Folder.ID()
     try organization.accept(organization.load(in: kitchen.id).prepare(
       folder: .create(id: folder, name: "Meals", parentID: nil)))

@@ -9,7 +9,7 @@ import XCTest
 @MainActor
 final class RecipeEquipmentEditingTests: XCTestCase {
   func testEquipmentRoundTripsThroughEditingPersistenceAndImmutableHistory() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let kitchen = Kitchen(name: "Equipment Kitchen")
@@ -58,7 +58,7 @@ final class RecipeEquipmentEditingTests: XCTestCase {
     var legacy = RecipeEditSession()
     legacy.moveEquipment(at: 0, by: 1)
     XCTAssertNil(legacy.equipment)
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let kitchen = Kitchen(name: "Equipment Kitchen")

@@ -9,7 +9,7 @@ import XCTest
 @MainActor
 final class RecipeDraftsTests: XCTestCase {
   func testOnlyExplicitPurgeCanReplaceAnUnreadableDraftDocument() throws {
-    let repository = SwiftDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
+    let repository = CoreDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let library = RecipeLibrary(kitchenID: kitchen.id, repository: repository,
@@ -33,7 +33,7 @@ final class RecipeDraftsTests: XCTestCase {
   }
 
   func testImportCandidatesDeduplicateAndAcceptLocallyBeforeExplicitSave() throws {
-    let repository = SwiftDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
+    let repository = CoreDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let library = RecipeLibrary(kitchenID: kitchen.id, repository: repository,
@@ -58,7 +58,7 @@ final class RecipeDraftsTests: XCTestCase {
   }
 
   func testInvalidTextAutosavesAndRelaunchRestoresTheSameLocalDraft() throws {
-    let repository = SwiftDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
+    let repository = CoreDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let library = RecipeLibrary(kitchenID: kitchen.id, repository: repository,

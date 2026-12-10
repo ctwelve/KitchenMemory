@@ -150,7 +150,7 @@ final class SessionProgressHistoryTests: XCTestCase {
     let fixture = try HistoryFixture(draft: RecipeDraft(title: "Soup", ingredientLines: ["Water"],
       instructionLines: ["Simmer"]))
     defer { fixture.removeFiles() }
-    let repository = SwiftDataCookingSessionRepository(modelContainer: fixture.container)
+    let repository = CoreDataCookingSessionRepository(modelContainer: fixture.container)
     let sessions = CookingSessions(kitchenID: fixture.kitchenID, recipeRepository: fixture.recipes,
       sessionRepository: repository)
     let recipe = try XCTUnwrap(fixture.recipes.recipe(id: fixture.recipeID))
@@ -187,7 +187,7 @@ final class SessionProgressHistoryTests: XCTestCase {
 @MainActor
 struct ProgressHistoryFixture {
   let base: HistoryFixture
-  let repository: SwiftDataCookingSessionRepository
+  let repository: CoreDataCookingSessionRepository
   let sessions: CookingSessions
   let id: CookingSession.ID
   let completed: SessionProgress
@@ -200,7 +200,7 @@ struct ProgressHistoryFixture {
   init(draft: RecipeDraft = RecipeDraft(title: "Soup", ingredientLines: ["Water"],
       instructionLines: ["Simmer"])) throws {
     base = try HistoryFixture(draft: draft)
-    repository = SwiftDataCookingSessionRepository(modelContainer: base.container)
+    repository = CoreDataCookingSessionRepository(modelContainer: base.container)
     sessions = CookingSessions(kitchenID: base.kitchenID, recipeRepository: base.recipes, sessionRepository: repository)
     let recipe = try XCTUnwrap(base.recipes.recipe(id: base.recipeID))
     id = CookingSession.ID()

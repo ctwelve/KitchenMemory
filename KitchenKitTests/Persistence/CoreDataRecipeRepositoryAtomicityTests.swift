@@ -4,11 +4,11 @@
 
 @testable import KitchenKit
 import Foundation
-import SwiftData
+import CoreData
 import XCTest
 
 @MainActor
-final class SwiftDataRecipeRepositoryAtomicityTests: XCTestCase {
+final class CoreDataRecipeRepositoryAtomicityTests: XCTestCase {
   func testFailedKitchenAndRecipeSavesLeaveNoPendingOrDurablePhantoms() throws {
     try withStore { storeURL in
       var kitchen = Kitchen(name: "Home")
@@ -16,7 +16,7 @@ final class SwiftDataRecipeRepositoryAtomicityTests: XCTestCase {
       let phantomKitchen = Kitchen(name: "Phantom")
       let phantomRecipe = makeStoredRecipe(kitchenID: kitchen.id, title: "Phantom")
       do {
-        let writable = SwiftDataRecipeRepository(
+        let writable = CoreDataRecipeRepository(
           modelContainer: try KitchenMemorySchema.makeContainer(storeURL: storeURL)
         )
         try writable.save(kitchen)
@@ -24,8 +24,8 @@ final class SwiftDataRecipeRepositoryAtomicityTests: XCTestCase {
       }
 
       do {
-        let repository = SwiftDataRecipeRepository(
-          modelContainer: try readOnlyContainer(storeURL: storeURL)
+        let repository = CoreDataRecipeRepository(
+          modelContainer: try DurableFixtureStore.readOnlyContainer(at: storeURL)
         )
         kitchen.name = "Renamed"
         XCTAssertThrowsError(try repository.save(kitchen))
@@ -42,7 +42,7 @@ final class SwiftDataRecipeRepositoryAtomicityTests: XCTestCase {
         XCTAssertNil(try repository.recipe(id: phantomRecipe.id))
       }
 
-      let reopened = SwiftDataRecipeRepository(
+      let reopened = CoreDataRecipeRepository(
         modelContainer: try KitchenMemorySchema.makeContainer(storeURL: storeURL)
       )
       XCTAssertEqual(try reopened.kitchen(id: kitchen.id)?.name, "Home")
@@ -57,7 +57,7 @@ final class SwiftDataRecipeRepositoryAtomicityTests: XCTestCase {
       let kitchen = Kitchen(name: "Home")
       let original = makeStoredRecipe(kitchenID: kitchen.id, title: "Original")
       do {
-        let writable = SwiftDataRecipeRepository(
+        let writable = CoreDataRecipeRepository(
           modelContainer: try KitchenMemorySchema.makeContainer(storeURL: storeURL)
         )
         try writable.save(kitchen)
@@ -66,8 +66,8 @@ final class SwiftDataRecipeRepositoryAtomicityTests: XCTestCase {
 
       let replacement = makeStoredRecipe(kitchenID: kitchen.id, title: "Replacement")
       do {
-        let repository = SwiftDataRecipeRepository(
-          modelContainer: try readOnlyContainer(storeURL: storeURL)
+        let repository = CoreDataRecipeRepository(
+          modelContainer: try DurableFixtureStore.readOnlyContainer(at: storeURL)
         )
         XCTAssertThrowsError(
           try repository.replaceRecipes(in: kitchen.id, with: [replacement])
@@ -77,27 +77,11 @@ final class SwiftDataRecipeRepositoryAtomicityTests: XCTestCase {
 
       // A fresh coordinator separately proves the failed transaction changed
       // no durable rows after the same repository confirmed usable state.
-      let reopened = SwiftDataRecipeRepository(
+      let reopened = CoreDataRecipeRepository(
         modelContainer: try KitchenMemorySchema.makeContainer(storeURL: storeURL)
       )
       XCTAssertEqual(try reopened.recipes(in: kitchen.id), [original])
     }
-  }
-
-  private func readOnlyContainer(storeURL: URL) throws -> ModelContainer {
-    let schema = Schema(versionedSchema: CurrentKitchenMemorySchema.self)
-    let configuration = ModelConfiguration(
-      "KitchenMemoryReadOnly",
-      schema: schema,
-      url: storeURL,
-      allowsSave: false,
-      cloudKitDatabase: .none
-    )
-    return try ModelContainer(
-      for: schema,
-      migrationPlan: KitchenMemoryMigrationPlan.self,
-      configurations: [configuration]
-    )
   }
 
   private func withStore(_ operation: (URL) throws -> Void) throws {

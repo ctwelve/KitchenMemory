@@ -31,7 +31,7 @@ final class SessionProgressHistoryPresentationTests: XCTestCase {
       .appendingPathComponent(String(repeating: "a", count: 64))
     defer { try? FileManager.default.removeItem(at: directory.deletingLastPathComponent()) }
     let boundary = InterruptedProgressHistoryRepository(
-      SwiftDataRecipeOrganizationRepository(modelContainer: app.modelContainer))
+      CoreDataRecipeOrganizationRepository(modelContainer: app.modelContainer))
     let registry = try OrganizationHistoryRegistry(repository: boundary, organization: organization,
       ownerID: app.ownerID, storeID: "test", kitchenID: recipe.recipe.kitchenID, directory: directory)
     registry.installSessions(app.sessionModel, repository: app.cookingSessionRepository)

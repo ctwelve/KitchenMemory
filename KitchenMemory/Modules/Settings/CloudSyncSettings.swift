@@ -6,7 +6,7 @@ import Observation
 
 /// Presents an honest pending state while the current store remains open.
 ///
-/// A SwiftData container chooses its CloudKit database when it is created.
+/// A Core Data container chooses its CloudKit database when it is created.
 /// Applying a new choice during the same launch would require overlapping two
 /// coordinators on one SQLite store, so Settings records the choice and waits
 /// for the next clean application launch to rebuild the container.

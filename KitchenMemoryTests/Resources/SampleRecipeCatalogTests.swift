@@ -9,14 +9,14 @@ import XCTest
 
 @MainActor
 final class SampleRecipeCatalogTests: XCTestCase {
-    func testTunaNoodleHotdishRoundTripsThroughSwiftData() throws {
+    func testTunaNoodleHotdishRoundTripsThroughCoreData() throws {
         let kitchen = Kitchen(name: "Test Kitchen")
         let manifest = try SampleRecipeCatalog.loadManifest()
         let family = try XCTUnwrap(manifest.recipes.first)
         let reference = try XCTUnwrap(family.variant(preferredLanguages: ["en"]))
         let document = try SampleRecipeCatalog.loadRecipe(reference)
         let sample = try document.materialize(in: kitchen.id)
-        let repository = SwiftDataRecipeRepository(
+        let repository = CoreDataRecipeRepository(
             modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
         )
 

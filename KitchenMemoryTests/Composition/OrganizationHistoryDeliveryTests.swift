@@ -12,7 +12,7 @@ final class OrganizationHistoryDeliveryTests: XCTestCase {
   func testDiscardDeliveredBeforeRegistryConstructionBlocksOldSceneRestoration() async throws {
     let directory: URL
     let model: RecipeOrganizationModel
-    let repository: SwiftDataRecipeOrganizationRepository
+    let repository: CoreDataRecipeOrganizationRepository
     let recipe: StoredRecipe
     let folder: Folder.ID
     let sceneID = UUID()
@@ -53,7 +53,7 @@ final class OrganizationHistoryDeliveryTests: XCTestCase {
     let history = app.organizationHistory.presentation(for: UUID())
     await history.open()
     await model.move([recipe.id], to: folder, history: history)
-    let repository = SwiftDataRecipeOrganizationRepository(modelContainer: app.modelContainer)
+    let repository = CoreDataRecipeOrganizationRepository(modelContainer: app.modelContainer)
     let observed = try repository.load(in: recipe.recipe.kitchenID)
     try repository.accept(observed.move([recipe.id], to: nil))
     app.reloadAfterExternalStoreChange()

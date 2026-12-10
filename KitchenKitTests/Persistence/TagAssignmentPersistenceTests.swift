@@ -13,12 +13,12 @@ final class TagAssignmentPersistenceTests: XCTestCase {
       let container = try KitchenMemorySchema.makeContainer(inMemory: true)
       let kitchen = Kitchen(name: "Home")
       let away = Kitchen(name: "Away")
-      let recipes = SwiftDataRecipeRepository(modelContainer: container)
+      let recipes = CoreDataRecipeRepository(modelContainer: container)
       try recipes.save(kitchen)
       try recipes.save(away)
       let recipe = try RecipeEditor(repository: recipes).create(in: kitchen.id, from: RecipeDraft(title: "Soup"))
       let revision = try recipes.recipe(id: recipe.id)?.revision
-      let tags = SwiftDataTagRepository(modelContainer: container)
+      let tags = CoreDataTagRepository(modelContainer: container)
       let tagID = Tag.ID()
       let date = Date(timeIntervalSince1970: 0)
       try tags.append(tags.library(in: kitchen.id).prepare(.create(id: tagID, name: "Soup"), at: date))
@@ -54,18 +54,18 @@ final class TagAssignmentPersistenceTests: XCTestCase {
     let recipeID: Recipe.ID
     do {
       let container = try KitchenMemorySchema.makeContainer(storeURL: url)
-      let recipes = SwiftDataRecipeRepository(modelContainer: container)
+      let recipes = CoreDataRecipeRepository(modelContainer: container)
       try recipes.save(kitchen)
       recipeID = try RecipeEditor(repository: recipes).create(in: kitchen.id, from: RecipeDraft(title: "Soup")).id
-      let tags = SwiftDataTagRepository(modelContainer: container)
+      let tags = CoreDataTagRepository(modelContainer: container)
       for (id, name) in [(first, "First"), (second, "Second")] {
         try tags.append(tags.library(in: kitchen.id).prepare(.create(id: id, name: name)))
         try tags.append(tags.library(in: kitchen.id).prepare(.assign(recipeID: recipeID, tagID: id)))
       }
     }
     let container = try KitchenMemorySchema.makeContainer(storeURL: url)
-    let tags = SwiftDataTagRepository(modelContainer: container)
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
+    let tags = CoreDataTagRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
     let original = try recipes.recipe(id: recipeID)
     XCTAssertEqual(try tags.library(in: kitchen.id).tagIDs(for: recipeID), [first, second])
     try tags.append(tags.library(in: kitchen.id).prepare(.delete(id: first)))

@@ -76,7 +76,7 @@ private extension PlannedCookStartDeliveryTests {
   @MainActor struct ComponentFixture {
     let app: PreparedApp
     let plan: PlannedCook
-    let repository: SwiftDataPlannedCookRepository
+    let repository: CoreDataPlannedCookRepository
     let ratio: RecipeComponentWorkingRatio
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     var url: URL { directory.appendingPathComponent("PlannedStarts.json") }
@@ -93,7 +93,7 @@ private extension PlannedCookStartDeliveryTests {
         id: .init(), selection: .init(recipeID: recipe.id, revisionID: recipe.revision.id)
       )
       ratio = RecipeComponentWorkingRatio(path: [link.id], multiplier: .init(numerator: 3, denominator: 2))
-      repository = SwiftDataPlannedCookRepository(modelContainer: app.modelContainer)
+      repository = CoreDataPlannedCookRepository(modelContainer: app.modelContainer)
     }
 
     func reopen() -> PlannedCookStartDelivery {
@@ -118,10 +118,10 @@ private extension PlannedCookStartDeliveryTests {
 /// Simulates a failed first shared-store write after the delivery record was saved.
 @MainActor
 private final class InterruptingPlannedStartRepository: PlannedCookRepository {
-  let base: SwiftDataPlannedCookRepository
+  let base: CoreDataPlannedCookRepository
   private(set) var attempted: (operation: PlannedCookOperation, root: CookingSessionRootEvidence)?
 
-  init(base: SwiftDataPlannedCookRepository) { self.base = base }
+  init(base: CoreDataPlannedCookRepository) { self.base = base }
 
   func append(_ operation: PlannedCookOperation, in kitchenID: Kitchen.ID) throws {
     try base.append(operation, in: kitchenID)

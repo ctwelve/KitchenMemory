@@ -260,10 +260,10 @@ extension CookingSessionPresentationTests {
     try stageInterruptedStart(sessionID, storeURL: storeURL, defaults: defaults)
 
     let container = try KitchenMemorySchema.makeContainer(storeURL: storeURL)
-    let recipeRepository = SwiftDataRecipeRepository(modelContainer: container)
+    let recipeRepository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = try KitchenBootstrapService(repository: recipeRepository)
       .prepareInitialKitchenWithStatus(named: "Test Kitchen").kitchen
-    let sessionRepository = SwiftDataCookingSessionRepository(modelContainer: container)
+    let sessionRepository = CoreDataCookingSessionRepository(modelContainer: container)
     let store = DefaultsCookingSessionPresentationStore(defaults: defaults)
     let model = CookingSessionPresentationModel(
       sessions: CookingSessions(
@@ -295,7 +295,7 @@ private func stageInterruptedStart(
   defaults: UserDefaults
 ) throws {
   let container = try KitchenMemorySchema.makeContainer(storeURL: storeURL)
-  let recipeRepository = SwiftDataRecipeRepository(modelContainer: container)
+  let recipeRepository = CoreDataRecipeRepository(modelContainer: container)
   let kitchen = try KitchenBootstrapService(repository: recipeRepository)
     .prepareInitialKitchenWithStatus(named: "Test Kitchen").kitchen
   let library = RecipeLibrary(

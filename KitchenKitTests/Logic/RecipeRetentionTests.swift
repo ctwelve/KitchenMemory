@@ -4,13 +4,13 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import XCTest
 
 @MainActor
 final class RecipeRetentionTests: XCTestCase {
   func testPruningHonorsRecoveryWindowAndRetainsAnInvisibleTombstone() throws {
-    let repository = SwiftDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
+    let repository = CoreDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
     let kitchen = Kitchen(name: "Kitchen")
     try repository.save(kitchen)
     let recipe = try RecipeEditor(repository: repository).create(in: kitchen.id, from: RecipeDraft(title: "Soup"))
@@ -29,7 +29,7 @@ final class RecipeRetentionTests: XCTestCase {
   }
   func testSelfContainedSessionDoesNotPinRecipeButMediaReferencesDo() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Kitchen")
     try repository.save(kitchen)
     let editor = RecipeEditor(repository: repository)
@@ -37,7 +37,7 @@ final class RecipeRetentionTests: XCTestCase {
     let illustrated = try editor.create(in: kitchen.id, from: RecipeDraft(title: "Stew", media: [
       RecipeMedia(role: .hero, assetName: "retained-image"),
     ]))
-    let sessionRepository = SwiftDataCookingSessionRepository(modelContainer: container)
+    let sessionRepository = CoreDataCookingSessionRepository(modelContainer: container)
     let sessions = CookingSessions(kitchenID: kitchen.id, recipeRepository: repository,
                                    sessionRepository: sessionRepository)
     let date = Date(timeIntervalSince1970: 1_700_000_000)
@@ -57,7 +57,7 @@ final class RecipeRetentionTests: XCTestCase {
   }
 
   func testLateEvidenceIsRecoveryAndCannotResurrectPrunedIdentity() throws {
-    let repository = SwiftDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
+    let repository = CoreDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
     let kitchen = Kitchen(name: "Kitchen")
     try repository.save(kitchen)
     let editor = RecipeEditor(repository: repository)
@@ -83,7 +83,7 @@ final class RecipeRetentionTests: XCTestCase {
   }
 
   func testTombstoneCannotExpireBeforeItsPromisedFiveYearHorizon() throws {
-    let repository = SwiftDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
+    let repository = CoreDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
     let kitchen = Kitchen(name: "Kitchen")
     try repository.save(kitchen)
     let recipe = try RecipeEditor(repository: repository).create(in: kitchen.id, from: RecipeDraft(title: "Soup"))
@@ -102,7 +102,7 @@ final class RecipeRetentionTests: XCTestCase {
   }
 
   func testRecoveryStartsANewDraftWithoutReusingRecipeOrChildIdentities() throws {
-    let repository = SwiftDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
+    let repository = CoreDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
     let kitchen = Kitchen(name: "Kitchen")
     try repository.save(kitchen)
     let editor = RecipeEditor(repository: repository)
@@ -138,14 +138,14 @@ final class RecipeRetentionTests: XCTestCase {
 
   func testLateRootAloneRequiresRecoveryAndDoesNotAgeOutItsTombstone() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Kitchen")
     try repository.save(kitchen)
     let recipe = try RecipeEditor(repository: repository).create(in: kitchen.id, from: RecipeDraft(title: "Soup"))
     let date = Date(timeIntervalSince1970: 1_700_000_000)
     try repository.delete(RecipeDeleteCommand(kitchenID: kitchen.id, recipeID: recipe.id, deletedAt: date))
     _ = try repository.maintainDeletedRecipes(in: kitchen.id, at: date.addingTimeInterval(31 * 86_400))
-    let replica = ModelContext(container)
+    let replica = container.newSiblingContext()
     replica.insert(RecipeRecord(id: recipe.id.rawValue, kitchenID: kitchen.id.rawValue,
                                 currentRevisionID: recipe.revision.id.rawValue))
     try replica.save()

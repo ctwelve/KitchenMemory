@@ -35,11 +35,11 @@ final class RecipeEquipmentTemperatureImportTests: XCTestCase {
     XCTAssertEqual(ingredient.package?.unitText, "oz.")
 
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Synthetic import")
     try repository.save(kitchen)
     let saved = try RecipeEditor(repository: repository).create(in: kitchen.id, from: option.draft)
-    let reopened = SwiftDataRecipeRepository(modelContainer: container)
+    let reopened = CoreDataRecipeRepository(modelContainer: container)
     let revision = try XCTUnwrap(reopened.recipe(id: saved.id)).revision
     XCTAssertEqual(revision.equipment, equipment)
     XCTAssertEqual(revision.instructionSections.flatMap(\.steps).map(\.temperature), temperatures)

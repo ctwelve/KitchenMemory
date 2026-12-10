@@ -256,9 +256,9 @@ final class RecipeEditorTests: XCTestCase {
 
   // A tuple keeps the setup destructuring concise at each call site.
   // swiftlint:disable:next large_tuple
-  private func makeEditor() throws -> (Kitchen, SwiftDataRecipeRepository, RecipeEditor) {
+  private func makeEditor() throws -> (Kitchen, CoreDataRecipeRepository, RecipeEditor) {
     let kitchen = Kitchen(name: "Test Kitchen")
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     try repository.save(kitchen)

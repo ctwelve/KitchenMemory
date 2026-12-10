@@ -4,7 +4,7 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import UndoKit
 import XCTest
 
@@ -15,8 +15,8 @@ final class RecipeOrganizationBulkHistoryTests: XCTestCase {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let container = try KitchenMemorySchema.makeContainer(storeURL: directory.appendingPathComponent("Kitchen.store"))
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
-    let repository = SwiftDataRecipeOrganizationRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeOrganizationRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try recipes.save(kitchen)
     let folder = Folder.ID()
@@ -68,7 +68,7 @@ final class RecipeOrganizationBulkHistoryTests: XCTestCase {
   }
 
   private func assertEncodingCompatibility(
-    repository: SwiftDataRecipeOrganizationRepository, scope: RecipeOrganizationHistoryScope,
+    repository: CoreDataRecipeOrganizationRepository, scope: RecipeOrganizationHistoryScope,
     recipeIDs: [Recipe.ID], destination: Folder.ID, legacyDestination: Folder.ID
   ) throws {
     let batch = try XCTUnwrap(repository.prepareHistoryMove(Set(recipeIDs), to: destination, in: scope))
@@ -97,7 +97,7 @@ final class RecipeOrganizationBulkHistoryTests: XCTestCase {
   }
 
   private func assertPlacements(
-    repository: SwiftDataRecipeOrganizationRepository, kitchenID: Kitchen.ID,
+    repository: CoreDataRecipeOrganizationRepository, kitchenID: Kitchen.ID,
     recipeIDs: [Recipe.ID], expected: Folder.ID
   ) throws {
     for recipeID in recipeIDs {
@@ -113,7 +113,7 @@ final class RecipeOrganizationBulkHistoryTests: XCTestCase {
   }
 
   private func assertInvalidBatchRejected(
-    history: RecipeOrganizationHistory, repository: SwiftDataRecipeOrganizationRepository,
+    history: RecipeOrganizationHistory, repository: CoreDataRecipeOrganizationRepository,
     validRecipeID: Recipe.ID, kitchenID: Kitchen.ID, destination: Folder.ID
   ) async throws {
     do {
@@ -129,8 +129,8 @@ final class RecipeOrganizationBulkHistoryTests: XCTestCase {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let container = try KitchenMemorySchema.makeContainer(storeURL: directory.appendingPathComponent("Kitchen.store"))
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
-    let repository = SwiftDataRecipeOrganizationRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeOrganizationRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try recipes.save(kitchen)
     let target = Folder.ID(), elsewhere = Folder.ID()

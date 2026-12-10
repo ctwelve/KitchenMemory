@@ -4,7 +4,7 @@
 
 import Foundation
 import KitchenKit
-import SwiftData
+import CoreData
 import Testing
 
 @MainActor
@@ -31,7 +31,7 @@ struct PlannedCookPersistenceTests {
 
     do {
       let container = try KitchenMemorySchema.makeContainer(storeURL: storeURL)
-      let recipes = SwiftDataRecipeRepository(modelContainer: container)
+      let recipes = CoreDataRecipeRepository(modelContainer: container)
       try recipes.save(kitchen)
       try recipes.save(recipe: Recipe(id: recipeID, kitchenID: kitchen.id, currentRevisionID: revision.id),
                        revision: revision)
@@ -55,8 +55,8 @@ struct PlannedCookPersistenceTests {
 
     let container = try KitchenMemorySchema.makeContainer(storeURL: storeURL)
     let plans = PlannedCooks(kitchenID: kitchen.id,
-                             recipeRepository: SwiftDataRecipeRepository(modelContainer: container),
-                             repository: SwiftDataPlannedCookRepository(modelContainer: container))
+                             recipeRepository: CoreDataRecipeRepository(modelContainer: container),
+                             repository: CoreDataPlannedCookRepository(modelContainer: container))
     #expect(try plans.plan(id: plan)?.purchases.first?.ingredient.originalText == "4 onions, diced")
     _ = try plans.change(.correctPurchase(partial, replacement: nil), in: plan)
     #expect(try plans.shopping().first(where: { $0.id == plan })?.requests.first?.outstanding
@@ -64,10 +64,10 @@ struct PlannedCookPersistenceTests {
     #expect(try plans.plan(id: plan)?.purchases.first?.current == nil)
   }
 
-  private func makePlans(in container: ModelContainer, kitchenID: Kitchen.ID) -> PlannedCooks {
+  private func makePlans(in container: NSPersistentContainer, kitchenID: Kitchen.ID) -> PlannedCooks {
     PlannedCooks(
-      kitchenID: kitchenID, recipeRepository: SwiftDataRecipeRepository(modelContainer: container),
-      repository: SwiftDataPlannedCookRepository(modelContainer: container)
+      kitchenID: kitchenID, recipeRepository: CoreDataRecipeRepository(modelContainer: container),
+      repository: CoreDataPlannedCookRepository(modelContainer: container)
     )
   }
 

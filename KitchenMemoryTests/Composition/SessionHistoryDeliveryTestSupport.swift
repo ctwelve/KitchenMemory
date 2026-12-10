@@ -8,10 +8,10 @@ import UndoKit
 
 @MainActor
 final class InterruptedProgressHistoryRepository: SessionHistoryRepository {
-  let base: SwiftDataRecipeOrganizationRepository
+  let base: CoreDataRecipeOrganizationRepository
   var rejectNextAcceptance = false
   var failNextAcceptance = false
-  init(_ base: SwiftDataRecipeOrganizationRepository) { self.base = base }
+  init(_ base: CoreDataRecipeOrganizationRepository) { self.base = base }
   func historySessionIDs(in scope: RecipeOrganizationHistoryScope, generation: UUID) throws -> Set<CookingSession.ID> {
     try base.historySessionIDs(in: scope, generation: generation)
   }

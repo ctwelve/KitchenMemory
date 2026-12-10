@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 final class SampleRecipeInstallServiceTests: XCTestCase {
   func testPresenceAndInstallationFollowStableRecipeIdentities() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let kitchen = Kitchen(name: "Home")

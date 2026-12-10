@@ -4,18 +4,18 @@
 
 @testable import KitchenKit
 import Foundation
-import SwiftData
+import CoreData
 import XCTest
 
 // These tests seed only valid domain values, then corrupt V1 rows directly.
 // That isolates the defensive read boundary a migration or damaged store would
 // cross without weakening normal domain construction to manufacture bad data.
 @MainActor
-final class SwiftDataRecipeRepositoryCorruptionTests: XCTestCase {
+final class CoreDataRecipeRepositoryCorruptionTests: XCTestCase {
   func testMissingCurrentRevisionIsReportedInsteadOfHidingTheRecipe() throws {
     let fixture = try makeFixture()
-    let context = ModelContext(fixture.container)
-    let revision = try XCTUnwrap(context.fetch(FetchDescriptor<RecipeRevisionRecord>()).first)
+    let context = fixture.container.newSiblingContext()
+    let revision = try XCTUnwrap(context.fetch(RecipeRevisionRecord.request()).first)
     context.delete(revision)
     try context.save()
 
@@ -26,8 +26,8 @@ final class SwiftDataRecipeRepositoryCorruptionTests: XCTestCase {
 
   func testAuthorityRevisionMovedToAnotherRecipeRequiresRecovery() throws {
     let fixture = try makeFixture()
-    let context = ModelContext(fixture.container)
-    let revision = try XCTUnwrap(context.fetch(FetchDescriptor<RecipeRevisionRecord>()).first)
+    let context = fixture.container.newSiblingContext()
+    let revision = try XCTUnwrap(context.fetch(RecipeRevisionRecord.request()).first)
     revision.recipeID = Recipe.ID().rawValue
     try context.save()
 
@@ -41,8 +41,8 @@ final class SwiftDataRecipeRepositoryCorruptionTests: XCTestCase {
 
   func testUnknownMediaRoleReportsItsExactField() throws {
     let fixture = try makeFixture()
-    let context = ModelContext(fixture.container)
-    let media = try XCTUnwrap(context.fetch(FetchDescriptor<RecipeMediaRecord>()).first)
+    let context = fixture.container.newSiblingContext()
+    let media = try XCTUnwrap(context.fetch(RecipeMediaRecord.request()).first)
     media.role = "future-role"
     try context.save()
 
@@ -51,8 +51,8 @@ final class SwiftDataRecipeRepositoryCorruptionTests: XCTestCase {
 
   func testMalformedContentLanguageReportsItsExactField() throws {
     let fixture = try makeFixture()
-    let context = ModelContext(fixture.container)
-    let revision = try XCTUnwrap(context.fetch(FetchDescriptor<RecipeRevisionRecord>()).first)
+    let context = fixture.container.newSiblingContext()
+    let revision = try XCTUnwrap(context.fetch(RecipeRevisionRecord.request()).first)
     revision.contentLanguage = "@@@"
     try context.save()
 
@@ -68,9 +68,9 @@ final class SwiftDataRecipeRepositoryCorruptionTests: XCTestCase {
 
     for corruption in corruptions {
       let fixture = try makeFixture()
-      let context = ModelContext(fixture.container)
+      let context = fixture.container.newSiblingContext()
       let ingredient = try XCTUnwrap(
-        context.fetch(FetchDescriptor<RecipeIngredientRecord>()).first
+        context.fetch(RecipeIngredientRecord.request()).first
       )
       corruption.mutate(ingredient)
       try context.save()
@@ -91,8 +91,8 @@ final class SwiftDataRecipeRepositoryCorruptionTests: XCTestCase {
 
     for corruption in corruptions {
       let fixture = try makeFixture()
-      let context = ModelContext(fixture.container)
-      let revision = try XCTUnwrap(context.fetch(FetchDescriptor<RecipeRevisionRecord>()).first)
+      let context = fixture.container.newSiblingContext()
+      let revision = try XCTUnwrap(context.fetch(RecipeRevisionRecord.request()).first)
       corruption.mutate(revision)
       try context.save()
 
@@ -102,36 +102,36 @@ final class SwiftDataRecipeRepositoryCorruptionTests: XCTestCase {
 
   func testMalformedChildValuesReportTheOwningField() throws {
     let equipmentFixture = try makeFixture()
-    let equipmentContext = ModelContext(equipmentFixture.container)
+    let equipmentContext = equipmentFixture.container.newSiblingContext()
     let equipment = try XCTUnwrap(
-      equipmentContext.fetch(FetchDescriptor<EquipmentRecord>()).first
+      equipmentContext.fetch(EquipmentRecord.request()).first
     )
     equipment.quantityData = Data("not-json".utf8)
     try equipmentContext.save()
     assertReading(equipmentFixture, throwsFor: "equipment.quantity")
 
     let ingredientFixture = try makeFixture()
-    let ingredientContext = ModelContext(ingredientFixture.container)
+    let ingredientContext = ingredientFixture.container.newSiblingContext()
     let ingredient = try XCTUnwrap(
-      ingredientContext.fetch(FetchDescriptor<RecipeIngredientRecord>()).first
+      ingredientContext.fetch(RecipeIngredientRecord.request()).first
     )
     ingredient.packageData = Data("not-json".utf8)
     try ingredientContext.save()
     assertReading(ingredientFixture, throwsFor: "ingredient.package")
 
     let quantityFixture = try makeFixture()
-    let quantityContext = ModelContext(quantityFixture.container)
+    let quantityContext = quantityFixture.container.newSiblingContext()
     let quantityIngredient = try XCTUnwrap(
-      quantityContext.fetch(FetchDescriptor<RecipeIngredientRecord>()).first
+      quantityContext.fetch(RecipeIngredientRecord.request()).first
     )
     quantityIngredient.quantityData = Data("not-json".utf8)
     try quantityContext.save()
     assertReading(quantityFixture, throwsFor: "ingredient.quantity")
 
     let stepFixture = try makeFixture()
-    let stepContext = ModelContext(stepFixture.container)
+    let stepContext = stepFixture.container.newSiblingContext()
     let step = try XCTUnwrap(
-      stepContext.fetch(FetchDescriptor<InstructionStepRecord>()).first
+      stepContext.fetch(InstructionStepRecord.request()).first
     )
     step.temperatureData = Data("not-json".utf8)
     try stepContext.save()
@@ -160,7 +160,7 @@ final class SwiftDataRecipeRepositoryCorruptionTests: XCTestCase {
 
   private func makeFixture() throws -> Fixture {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     let recipeID = Recipe.ID()
     let revision = RecipeRevision(
@@ -196,10 +196,10 @@ final class SwiftDataRecipeRepositoryCorruptionTests: XCTestCase {
 
 @MainActor
 private struct Fixture {
-  let container: ModelContainer
+  let container: NSPersistentContainer
   let recipeID: Recipe.ID
 
-  func reader() -> SwiftDataRecipeRepository {
-    SwiftDataRecipeRepository(modelContainer: container)
+  func reader() -> CoreDataRecipeRepository {
+    CoreDataRecipeRepository(modelContainer: container)
   }
 }

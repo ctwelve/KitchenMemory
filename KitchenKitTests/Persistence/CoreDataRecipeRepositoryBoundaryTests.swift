@@ -6,7 +6,7 @@
 import XCTest
 
 @MainActor
-final class SwiftDataRecipeRepositoryBoundaryTests: XCTestCase {
+final class CoreDataRecipeRepositoryBoundaryTests: XCTestCase {
   func testStoredRecipeUsesTheDurableRecipeIdentity() {
     let stored = makeStoredRecipe(kitchenID: Kitchen.ID(), title: "Identity")
 
@@ -14,7 +14,7 @@ final class SwiftDataRecipeRepositoryBoundaryTests: XCTestCase {
   }
 
   func testSavingAnExistingKitchenUpdatesItsName() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     var kitchen = Kitchen(name: "Before")
@@ -29,7 +29,7 @@ final class SwiftDataRecipeRepositoryBoundaryTests: XCTestCase {
   }
 
   func testAtomicCreateRefusesToReplaceAnExistingKitchen() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let kitchen = Kitchen(name: "Home")
@@ -45,7 +45,7 @@ final class SwiftDataRecipeRepositoryBoundaryTests: XCTestCase {
   }
 
   func testAtomicCreateRollsBackKitchenWhenRecipeIdentityIsInvalid() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let kitchen = Kitchen(name: "Home")
@@ -66,7 +66,7 @@ final class SwiftDataRecipeRepositoryBoundaryTests: XCTestCase {
   }
 
   func testDurationFieldsRoundTripFromStoredSeconds() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let kitchen = Kitchen(name: "Home")
@@ -94,7 +94,7 @@ final class SwiftDataRecipeRepositoryBoundaryTests: XCTestCase {
   }
 
   func testReplaceRejectsMissingKitchen() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
 
@@ -106,7 +106,7 @@ final class SwiftDataRecipeRepositoryBoundaryTests: XCTestCase {
   }
 
   func testReplaceRejectsEachInconsistentIdentityRelationship() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let kitchen = Kitchen(name: "Home")

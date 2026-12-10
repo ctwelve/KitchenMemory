@@ -4,7 +4,7 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import Testing
 import UndoKit
 
@@ -12,7 +12,7 @@ import UndoKit
 struct RecipeComponentTests {
   @Test func nestedAndRepeatedLinksKeepTheirOccurrencesAndPinnedAmountsAfterLaterSaves() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Kitchen")
     try repository.save(kitchen)
     let library = RecipeLibrary(kitchenID: kitchen.id, repository: repository, samples: EmptyComponentSamples(),
@@ -78,10 +78,10 @@ struct RecipeComponentTests {
     let stew = try fixture.library.create(from: .init(title: "Stew", components: [pin]))
     let planID = PlannedCook.ID()
     let plans = PlannedCooks(kitchenID: fixture.kitchen.id, recipeRepository: fixture.repository,
-      repository: SwiftDataPlannedCookRepository(modelContainer: fixture.container))
+      repository: CoreDataPlannedCookRepository(modelContainer: fixture.container))
     _ = try plans.create(id: planID, selection: .init(recipeID: stew.id, revisionID: stew.revision.id))
-    let context = ModelContext(fixture.container)
-    let payload = try #require(try context.fetch(FetchDescriptor<RecipeRevisionRecord>())
+    let context = fixture.container.newSiblingContext()
+    let payload = try #require(try context.fetch(RecipeRevisionRecord.request())
       .first { $0.id == spice.revision.id.rawValue })
     context.delete(payload)
     try context.save()
@@ -90,7 +90,7 @@ struct RecipeComponentTests {
     #expect(try fixture.repository.recipe(id: stew.id)?.revision == stew.revision)
     #expect(fixture.library.resolveComponents(in: stew.revision).issues == [label])
     let sessions = CookingSessions(kitchenID: fixture.kitchen.id, recipeRepository: fixture.repository,
-      sessionRepository: SwiftDataCookingSessionRepository(modelContainer: fixture.container))
+      sessionRepository: CoreDataCookingSessionRepository(modelContainer: fixture.container))
     #expect(throws: RecipeComponentError.invalidGraph([label])) {
       try sessions.start(.init(sessionID: .init(), recipeID: stew.id, recipeRevisionID: stew.revision.id,
                                startedAt: Date()))
@@ -143,7 +143,7 @@ struct RecipeComponentTests {
     let drafts = RecipeDrafts(library: fixture.library,
       store: FileRecipeEditingStore(url: directory.appendingPathComponent("Drafts.json")))
     let draft = try #require(drafts.begin(meal))
-    let organization = SwiftDataRecipeOrganizationRepository(modelContainer: fixture.container)
+    let organization = CoreDataRecipeOrganizationRepository(modelContainer: fixture.container)
     let history = RecipeOrganizationHistory(repository: organization, drafts: drafts)
     let scope = RecipeOrganizationHistoryScope(ownerID: .init(rawValue: "test-owner"), storeID: "local-test",
       kitchenID: fixture.kitchen.id, logicalSceneID: UUID())
@@ -170,13 +170,13 @@ struct RecipeComponentTests {
   @MainActor
   private struct Fixture {
     let kitchen = Kitchen(name: "Kitchen")
-    let container: ModelContainer
-    let repository: SwiftDataRecipeRepository
+    let container: NSPersistentContainer
+    let repository: CoreDataRecipeRepository
     let library: RecipeLibrary
 
     init() throws {
       container = try KitchenMemorySchema.makeContainer(inMemory: true)
-      repository = SwiftDataRecipeRepository(modelContainer: container)
+      repository = CoreDataRecipeRepository(modelContainer: container)
       try repository.save(kitchen)
       library = RecipeLibrary(kitchenID: kitchen.id, repository: repository, samples: EmptyComponentSamples(),
         importer: RecipeImportService(), sampleFolderName: "Samples", sampleTagName: "Samples")
@@ -303,10 +303,10 @@ extension RecipeComponentTests {
     let pin = link(sauce, amount: amount(1, "cup"))
     let parent = try fixture.library.create(from: .init(title: "Meal", components: [pin]))
     let edited = try fixture.library.revise(recipeID: parent.id, from: .init(title: "New meal"))
-    let context = ModelContext(fixture.container)
+    let context = fixture.container.newSiblingContext()
     let id = edited.revision.id.rawValue
-    let activePayload = try #require(context.fetch(FetchDescriptor<RecipeRevisionRecord>(
-      predicate: #Predicate { $0.id == id })).first)
+    let activePayload = try #require(context.fetch(RecipeRevisionRecord.request(
+      predicate: NSPredicate(format: "id == %@", id as NSUUID))).first)
     context.delete(activePayload)
     try context.save()
 
@@ -329,7 +329,7 @@ extension RecipeComponentTests {
       store: FileRecipeEditingStore(url: directory.appendingPathComponent("Drafts.json")))
     let draft = try #require(drafts.begin(parent))
     let history = RecipeOrganizationHistory(
-      repository: SwiftDataRecipeOrganizationRepository(modelContainer: fixture.container), drafts: drafts)
+      repository: CoreDataRecipeOrganizationRepository(modelContainer: fixture.container), drafts: drafts)
     let scope = RecipeOrganizationHistoryScope(ownerID: .init(rawValue: "test-owner"), storeID: "local-test",
       kitchenID: fixture.kitchen.id, logicalSceneID: UUID())
     try await history.open(scope: scope, historyURL: directory.appendingPathComponent("History.sqlite"))

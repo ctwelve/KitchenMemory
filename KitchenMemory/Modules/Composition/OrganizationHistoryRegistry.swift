@@ -33,7 +33,7 @@ final class OrganizationHistoryRegistry {
   weak var libraryModel: RecipeLibraryModel?
   @ObservationIgnored weak var storeRefresh: AppStoreRefresh?
   private weak var sessionModel: CookingSessionPresentationModel?
-  private var sessionRepository: SwiftDataCookingSessionRepository?
+  private var sessionRepository: CoreDataCookingSessionRepository?
   private var recoveringSessionHistory = false
   private var rejectedSessionScenes: Set<UUID> = []
 
@@ -312,7 +312,7 @@ extension OrganizationHistoryRegistry {
       }, ownerAdmission: ownerAdmission)
   }
 
-  func installSessions(_ model: CookingSessionPresentationModel, repository: SwiftDataCookingSessionRepository) {
+  func installSessions(_ model: CookingSessionPresentationModel, repository: CoreDataCookingSessionRepository) {
     sessionModel = model
     sessionRepository = repository
     model.delivery.otherHistoryDeliveryInFlight = { [weak self] in

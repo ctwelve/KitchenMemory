@@ -81,7 +81,7 @@ final class RecipeDraftFailureTests: XCTestCase {
   }
 
   func testExistingDraftKeepsOriginalAncestryAcrossAnotherRevisionAndRelaunch() throws {
-    let repository = SwiftDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
+    let repository = CoreDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let library = RecipeLibrary(kitchenID: kitchen.id, repository: repository,
@@ -110,7 +110,7 @@ final class RecipeDraftFailureTests: XCTestCase {
   }
 
   private func makeLibrary() throws -> RecipeLibrary {
-    let repository = SwiftDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
+    let repository = CoreDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     return RecipeLibrary(kitchenID: kitchen.id, repository: repository,

@@ -4,14 +4,14 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import XCTest
 
 @MainActor
 final class KitchenOwnershipConvergenceTests: XCTestCase {
   func testConvergenceRehomesEveryKitchenScopedRecordAndCreatesPersonalKitchen() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     let legacyKitchenID = UUID()
     let ownerID = KitchenOwner.ID(rawValue: "cloudkit:production:current-user")
     context.insert(KitchenRecord(id: legacyKitchenID, name: "Legacy"))
@@ -22,7 +22,7 @@ final class KitchenOwnershipConvergenceTests: XCTestCase {
     ))
     insertKitchenScopedEvidence(into: context, kitchenID: legacyKitchenID)
     try context.save()
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let personalKitchen = Kitchen(
       id: KitchenBootstrapService.personalKitchenID,
       ownerID: ownerID,
@@ -33,25 +33,25 @@ final class KitchenOwnershipConvergenceTests: XCTestCase {
     let renamedKitchen = Kitchen(id: personalKitchen.id, ownerID: ownerID, name: "Renamed")
     try repository.save(renamedKitchen)
 
-    let reader = ModelContext(container)
+    let reader = container.newSiblingContext()
     let destinationID = personalKitchen.id.rawValue
-    XCTAssertEqual(try reader.fetch(FetchDescriptor<RecipeDeletionRecord>()).map(\.kitchenID), [destinationID])
-    XCTAssertEqual(try reader.fetch(FetchDescriptor<RecipeSaveRecord>()).map(\.kitchenID), [destinationID])
+    XCTAssertEqual(try reader.fetch(RecipeDeletionRecord.request()).map(\.kitchenID), [destinationID])
+    XCTAssertEqual(try reader.fetch(RecipeSaveRecord.request()).map(\.kitchenID), [destinationID])
     XCTAssertEqual(
-      try reader.fetch(FetchDescriptor<RecipeSelectionRecord>()).map(\.kitchenID),
+      try reader.fetch(RecipeSelectionRecord.request()).map(\.kitchenID),
       [destinationID]
     )
-    XCTAssertEqual(try reader.fetch(FetchDescriptor<RecipePruneRecord>()).map(\.kitchenID), [destinationID])
+    XCTAssertEqual(try reader.fetch(RecipePruneRecord.request()).map(\.kitchenID), [destinationID])
     XCTAssertEqual(
-      try reader.fetch(FetchDescriptor<RecipeDeletionResolutionRecord>()).map(\.kitchenID),
+      try reader.fetch(RecipeDeletionResolutionRecord.request()).map(\.kitchenID),
       [destinationID]
     )
-    XCTAssertEqual(try reader.fetch(FetchDescriptor<CookingSessionRecord>()).map(\.kitchenID), [destinationID])
-    XCTAssertEqual(try reader.fetch(FetchDescriptor<SessionFactRecord>()).map(\.kitchenID), [destinationID])
-    XCTAssertEqual(try reader.fetch(FetchDescriptor<SessionClosureRecord>()).map(\.kitchenID), [destinationID])
-    XCTAssertEqual(try reader.fetch(FetchDescriptor<SessionDeletionRecord>()).map(\.kitchenID), [destinationID])
+    XCTAssertEqual(try reader.fetch(CookingSessionRecord.request()).map(\.kitchenID), [destinationID])
+    XCTAssertEqual(try reader.fetch(SessionFactRecord.request()).map(\.kitchenID), [destinationID])
+    XCTAssertEqual(try reader.fetch(SessionClosureRecord.request()).map(\.kitchenID), [destinationID])
+    XCTAssertEqual(try reader.fetch(SessionDeletionRecord.request()).map(\.kitchenID), [destinationID])
     XCTAssertEqual(
-      try reader.fetch(FetchDescriptor<SessionDeletionResolutionRecord>()).map(\.kitchenID),
+      try reader.fetch(SessionDeletionResolutionRecord.request()).map(\.kitchenID),
       [destinationID]
     )
     XCTAssertEqual(try repository.kitchens(), [renamedKitchen])
@@ -59,7 +59,7 @@ final class KitchenOwnershipConvergenceTests: XCTestCase {
 
   func testKitchenReadRejectsConflictingOwnerEvidence() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     let kitchenID = Kitchen.ID()
     context.insert(KitchenRecord(id: kitchenID.rawValue, name: "Home"))
     for owner in ["first", "second"] {
@@ -70,7 +70,7 @@ final class KitchenOwnershipConvergenceTests: XCTestCase {
       ))
     }
     try context.save()
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
 
     XCTAssertThrowsError(try repository.kitchen(id: kitchenID)) { error in
       XCTAssertEqual(
@@ -82,7 +82,7 @@ final class KitchenOwnershipConvergenceTests: XCTestCase {
 
   func testRepeatedConvergencePreservesSettledOwnershipEvidence() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     let ownerID = KitchenOwner.ID(rawValue: "cloudkit:production:current-user")
     let personalKitchen = Kitchen(
       id: KitchenBootstrapService.personalKitchenID,
@@ -102,22 +102,22 @@ final class KitchenOwnershipConvergenceTests: XCTestCase {
     ))
     try context.save()
     let canonicalOwnership = try XCTUnwrap(
-      context.fetch(FetchDescriptor<KitchenOwnershipRecord>())
+      context.fetch(KitchenOwnershipRecord.request())
         .first { $0.id == personalKitchen.id.rawValue }
     )
-    let firstPersistentID = canonicalOwnership.persistentModelID
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let firstPersistentID = canonicalOwnership.objectID
+    let repository = CoreDataRecipeRepository(modelContainer: container)
 
     try repository.convergeKitchens(into: personalKitchen, ownedBy: ownerID)
     try repository.convergeKitchens(into: personalKitchen, ownedBy: ownerID)
-    let secondReader = ModelContext(container)
+    let secondReader = container.newSiblingContext()
     let secondOwnership = try XCTUnwrap(
-      secondReader.fetch(FetchDescriptor<KitchenOwnershipRecord>()).first
+      secondReader.fetch(KitchenOwnershipRecord.request()).first
     )
 
-    XCTAssertEqual(secondOwnership.persistentModelID, firstPersistentID)
+    XCTAssertEqual(secondOwnership.objectID, firstPersistentID)
     XCTAssertEqual(
-      try secondReader.fetchCount(FetchDescriptor<KitchenOwnershipRecord>()),
+      try secondReader.count(for: KitchenOwnershipRecord.request()),
       1
     )
     XCTAssertEqual(try repository.kitchen(id: personalKitchen.id), personalKitchen)
@@ -125,7 +125,7 @@ final class KitchenOwnershipConvergenceTests: XCTestCase {
 
   // One fixture intentionally enumerates every Kitchen-routed persistence family.
   // swiftlint:disable:next function_body_length
-  private func insertKitchenScopedEvidence(into context: ModelContext, kitchenID: UUID) {
+  private func insertKitchenScopedEvidence(into context: NSManagedObjectContext, kitchenID: UUID) {
     let sessionID = UUID()
     context.insert(RecipeDeletionRecord(
       id: UUID(),

@@ -34,7 +34,7 @@ final class RecipeReconciliationTests: XCTestCase {
     XCTAssertEqual(restored, comparison)
   }
   func testDeletedCompetitionCanBeReconciledBeforeExplicitRestoration() throws {
-    let repository = SwiftDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
+    let repository = CoreDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
     let kitchen = Kitchen(name: "Kitchen")
     try repository.save(kitchen)
     let editor = RecipeEditor(repository: repository)
@@ -59,7 +59,7 @@ final class RecipeReconciliationTests: XCTestCase {
   }
 
   func testCompetingSelectionsRemainDiscoverableAndSaveNamesBothParents() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let kitchen = Kitchen(name: "Reconciliation Kitchen")
@@ -94,7 +94,7 @@ final class RecipeReconciliationTests: XCTestCase {
   }
 
   func testComparisonChoicesAndFrozenSaveSurviveRelaunchWithoutOverwritingAnExistingDraft() throws {
-    let repository = SwiftDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
+    let repository = CoreDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
     let kitchen = Kitchen(name: "Kitchen")
     try repository.save(kitchen)
     let editor = RecipeEditor(repository: repository)
@@ -205,7 +205,7 @@ final class RecipeReconciliationTests: XCTestCase {
     var comparison = try RecipeReconciliation(kitchenID: Kitchen.ID(), revisions: [first, second],
                                              observedSelectionIDs: [])
     try comparison.chooseRevision(first.id)
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let editor = RecipeEditor(repository: repository)
