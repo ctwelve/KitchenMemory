@@ -388,6 +388,15 @@ harness verifies catalog integrity, proves that changed seeds produce different
 raw and derived corpora, and pins a known-answer vector so an accidental generator
 rewrite cannot silently change the meaning of an existing seed/case pair.
 
+## Persistence checks
+
+Use disposable in-memory stores for isolated operations and temporary SQLite
+stores for durability. Close and reopen before replaying a command. Check
+that an exact retry has one effect, changed reuse fails, and failed writes
+leave no partial evidence. Exercise local-only history, remote refresh and
+owner lockout with injected signals. Record [signed device checks](personal-icloud-synchronization.md#10-validation-boundary)
+separately from deterministic delivery tests.
+
 ## Repository contracts
 
 `ci_scripts/ci_post_clone.sh` runs the dependency-free Ruby checker tests and
@@ -409,7 +418,7 @@ The project checker rejects lower project defaults or divergent target overrides
 The launch storyboard is refreshed with Xcode 27's Interface Builder upgrader;
 its object identifiers and layout remain stable. Resource schema numbers such
 as storyboard `3.0` and “Xcode 8 format” are serialization identifiers, not OS
-minimums. Historical SwiftData schemas remain immutable.
+minimums.
 
 Xcode's recommended localizability analysis, dead-code stripping, and String
 Catalog symbols remain enabled. No outstanding recommended-setting warning was

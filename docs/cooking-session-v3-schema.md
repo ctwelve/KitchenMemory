@@ -6,7 +6,7 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
-- Status: Decision-frozen; compact physical schema smoke passed
+- Status: Original V3 decision and smoke evidence
 - Decided: 2026-08-27
 - Scope: Additive SwiftData and private managed-CloudKit representation for
   Kitchen Memory 0.2 Cooking Sessions
@@ -403,6 +403,9 @@ review.
 
 ## Migration and schema evolution
 
+The following migration chain and fixture tests describe the original SwiftData
+implementation. They do not establish compatibility with the Core Data store.
+
 The local sequence is strictly:
 
 ```text
@@ -431,5 +434,5 @@ automatically destroyed.
 
 The [V3 probes and deployment review](https://github.com/ctwelve/KitchenMemory/blob/b36c3f63a2a017a59bad9fc5f0007971008134fb/docs/cooking-session-v3-schema.md#freeze-evidence)
 record the original physical schema checks and their limits. The
-[acceptance harness](../Tools/SessionCloudKitAcceptance/README.md) distinguishes
-V3 inspection from current-model transport.
+[acceptance harness](../Tools/SessionCloudKitAcceptance/README.md) inspects the current
+Core Data model and exercises Session transport.

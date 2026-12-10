@@ -28,7 +28,7 @@ _Avoid_: Embedded copy, latest Recipe, automatic import
 
 **Recipe Save**:
 An explicit idempotent intention that creates or extends a Recipe by accepting one complete Recipe Revision.
-_Avoid_: SwiftData save, sync event
+_Avoid_: database save, sync event
 
 **Recipe Selection**:
 Immutable evidence choosing one existing Recipe Revision for current presentation while naming the prior selections the choice observed.

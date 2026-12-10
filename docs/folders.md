@@ -43,9 +43,9 @@ days). The shared [records-maintenance boundary](records-maintenance.md) schedul
 compaction and removes only expired checkpoints covered by newer evidence. It
 never discards the last reconstructive checkpoint or claims global replica settlement.
 
-## Additive V7 physical contract
+## Organization records
 
-V7 retains every V6 entity unchanged and adds two scalar-only record types. They
+The two scalar-only record types
 have defaults and no relationships, uniqueness constraints, or cascade rules.
 Kitchen ownership is outside immutable encoded payloads, allowing the existing
 account-convergence transaction to rehome both record families. Reset owns both.
@@ -57,7 +57,7 @@ account-convergence transaction to rehome both record families. Reset owns both.
 
 The Folder namespace is `folders`; the shared internal evidence, codec, and
 record families also serve the distinct [Tag policy](tags.md). Format version
-1 uses canonical JSON and SHA-256 payload digests. The SwiftData adapter checks
+1 uses canonical JSON and SHA-256 payload digests. The Core Data adapter checks
 envelope identity, format, canonical bytes, and digest before projection, and
 uses fresh contexts to see partial personal-iCloud arrivals. Production CloudKit
-schema deployment must include these two new record types and their 15 fields.
+schema deployment must include these two record types and their 15 fields.

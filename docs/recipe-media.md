@@ -25,8 +25,8 @@ this reference and accessibility description but excludes the optional local
 `imageData`. Availability therefore cannot change authority digests. Resolved
 bytes must match the reference before presentation.
 
-V6 introduced `RecipeImagePayloadRecord`, with scalar Revision and media
-identities and optional externally stored image bytes. SwiftData's
+`RecipeImagePayloadRecord` holds scalar Revision and media
+identities and optional externally stored image bytes. Core Data's
 private CloudKit configuration transports these records; image availability
 makes no assertion of global synchronization completion. Exact Save retry can
 replenish missing bytes without creating another Revision.

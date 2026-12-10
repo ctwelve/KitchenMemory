@@ -13,8 +13,8 @@ of Revision content. [Smart Folders](#smart-folders) save live searches.
 
 `RecipeOrganization` prepares immutable commands against observed Folder and Tag
 evidence. Bulk commands sort Recipe identities and derive stable per-Recipe action
-identities from the batch identity. `SwiftDataRecipeOrganizationRepository` owns
-one fresh `ModelContext` transaction for every batch. It validates each complete
+identities from the batch identity. `CoreDataRecipeOrganizationRepository` owns
+one fresh `NSManagedObjectContext` transaction for every batch. It validates each complete
 policy projection once, then inserts its accepted actions. A failed member rolls
 back the entire local batch. Managed personal-iCloud delivery remains incremental;
 this is not a distributed transaction promise.
@@ -31,13 +31,13 @@ Pending bulk commands and Folder expansion are scoped by owner and store as well
 as Kitchen identity. Explicit Kitchen reset clears retained local commands before
 resetting shared evidence, preventing later retries from restoring old organization.
 
-The existing V7 scalar record family also stores digest receipts in the
+The shared scalar record family also stores digest receipts in the
 `organization-batches` namespace. A receipt binds a batch identity to its complete
 command and optional first Save, rejecting identity reuse with a changed selection
 or operation. Receipts contain digests rather than Recipe content. They currently
 remain retained; maintenance must not remove them without a later policy that
 preserves retry guarantees. Kitchen convergence and explicit reset already own
-all organization namespaces. No SwiftData schema shape changes are required.
+all organization namespaces.
 
 ## Presentation and synchronization
 

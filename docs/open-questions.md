@@ -35,8 +35,7 @@ The [product contracts](README.md#product-contracts) cover current behavior.
 [Shared Kitchen design](https://github.com/ctwelve/KitchenMemory/issues/200)
 remains post-1.0.
 
-- Which combination of managed SwiftData synchronization, Core Data CloudKit
-  integration, and direct CloudKit APIs best supports a shared Kitchen?
+- Which combination of Core Data mirroring and direct CloudKit APIs best supports a shared Kitchen?
 - How should a shared Kitchen map to CloudKit record zones or hierarchies?
 - Which collaboration conflicts require visible domain-level resolution rather
   than ordinary persistence merging?

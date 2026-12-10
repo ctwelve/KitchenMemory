@@ -7,19 +7,19 @@ SPDX-License-Identifier: MIT
 -->
 
 Kitchen Memory synchronizes one person's local recipe library between their
-iPhone, iPad, and Mac through the private CloudKit database. Local SwiftData
+iPhone, iPad, and Mac through the private CloudKit database. Local Core Data
 storage remains authoritative while offline; CloudKit transports changes when
 the person's iCloud account and network are available.
 
 This is deliberately narrower than a shared Kitchen. Multi-person membership,
 invitations, permissions, attribution, and shared-database ownership remain a
 post-1.0 product slice. The first integration must not erase those concepts or
-make them SwiftData concerns.
+make them Core Data concerns.
 
 ## Architectural boundary
 
 [KitchenKit repositories](implementation-architecture.md#persistence) share
-one configured SwiftData container. `Kitchen.ID` identifies the Kitchen across
+one configured `NSPersistentCloudKitContainer`. `Kitchen.ID` identifies the Kitchen across
 devices. CloudKit record names, database scope and arrival order never decide
 domain identity or currentness. Fresh personal stores use a deterministic
 Kitchen identity and validate its [owner](#kitchen-ownership) separately.
@@ -41,16 +41,12 @@ Develop and Production enable personal synchronization by default.
 Settings lets a person opt this device out. The shared application
 preferences store gives that key device-local scope rather than iCloud scope:
 disabling sync on a travel Mac must not silently disable it on an iPhone at
-home. The same named durable store changes between SwiftData's explicit
-`.private` and `.none` CloudKit configurations; recipe content never moves into
-an alternate store. Because a `ModelContainer` selects its CloudKit database
-when constructed, a change is recorded immediately but takes effect on the next
-clean app launch.
-
-SwiftData history remains in that durable store during local-only launches; a
-repository test reopens the store and verifies those transactions are still
-available for reconnection. The signed multi-device acceptance exercise remains
-the authority for confirming that managed CloudKit exports that retained work.
+home. The app opens the same `KitchenMemory.sqlite` on each clean launch.
+The new preference takes effect then. Local-only mode omits CloudKit options.
+Personal sync selects the private database. Both modes enable persistent
+history tracking and remote-change notifications. In-memory and explicitly
+located stores are local-only. Reopening a store can show retained history.
+Only a signed multi-device exercise can establish export after reconnection.
 
 Two preferences can travel through `NSUbiquitousKeyValueStore` when personal
 preference sync is enabled. They are the [sample onboarding answer](sample-pack.md)
@@ -85,9 +81,9 @@ either copy as an unquestionable backup.
 
 ## Schema rules
 
-SwiftData's managed CloudKit integration requires persisted attributes to be
+Core Data mirroring requires persisted attributes to be
 optional or have schema defaults and does not support unique constraints. The
-V1 record defaults exist solely so CloudKit can instantiate records; domain
+model defaults exist solely so CloudKit can instantiate records; domain
 initializers still supply every meaningful value, and repository reconstruction
 must never treat a schema placeholder as trusted product data.
 
@@ -99,17 +95,10 @@ Save and Selection evidence. [Recipe restoration](recipe-disposition.md) and
 resolve observed deletions only. [Maintenance](records-maintenance.md) owns
 retention and pruning.
 
-After the first production schema is deployed:
-
-- never remove, rename, or repurpose a published record type or field;
-- add a new immutable SwiftData schema version and tested migration for local
-  changes;
-- add CloudKit record types and fields additively; and
-- validate older app versions and offline data before promotion.
-
-The [schema inventory](implementation-architecture.md#persistence) distinguishes
-the current model from historical record families. An alpha store may need
-recreation under [ADR 0016](adr/0016-alpha-data-contract-and-beta-stabilization.md).
+Preserve deployed CloudKit record types and fields. Add new types and fields
+without renaming or repurposing published ones. Compare the
+[schema inventory](implementation-architecture.md#persistence) with actual
+deployed definitions before freezing a candidate.
 
 ## Kitchen ownership
 
@@ -134,22 +123,31 @@ already accepted receipts remain available for exact recovery. Timer announcemen
 also wait without consuming elapsed timers. A native import response whose owner
 validation expired leaves its URL available for a deliberate retry.
 
-## Migration authority
+## Store compatibility
 
-Kitchen Memory does not infer whether a migration ran by repeatedly examining
-recipe content. SwiftData structural changes are declared through immutable
-`VersionedSchema` types and `KitchenMemoryMigrationPlan`; the persistent store's
-schema metadata is the authority for which structural stages remain.
-
-Future data rewrites that do not change the SwiftData schema need an equally
-explicit, durable migration ledger. They must not become content probes that
-scan a person's Kitchen on every launch, and they must not rely on private Core
-Data metadata.
+Xcode selects the current Core Data model version. Store metadata determines
+structural compatibility. Never infer it by scanning Recipe content.
+[ADR 0016](adr/0016-alpha-data-contract-and-beta-stabilization.md) permits
+alpha store recreation without promising a SwiftData migration. Preserve
+current-model evidence and pending work through ordinary failures. The beta
+reset requires separate review, notice and evidence.
 
 ## Development schema workflow
 
-Schema administration is an explicit development operation, not application
-startup behavior.
+Build the signed [acceptance harness](../Tools/SessionCloudKitAcceptance/README.md)
+and [administrator](../Tools/CloudKitProductionSchemaAdmin/README.md) from
+the same candidate. Run each tool's read-only `schema` command before any
+initialization. Compare the loaded version, entities, attributes, defaults,
+relationships and fetch indexes with the app model. Include Recipe claims,
+components and alternatives, Plans, Smart Folders and Session photo payloads.
+Stop on a stale build, missing model or mismatch.
+
+Local inspection cannot establish deployed compatibility. Review record types,
+field types, server indexes and roles in CloudKit Console. Record unknowns as
+unverified and refer incompatibilities for an explicit release decision.
+[Earlier deployments](history.md#cloudkit-deployments) supply comparisons only.
+
+For an authorized Development exercise:
 
 1. Build and sign the `KitchenMemory` scheme with the `Develop` configuration
    for My Mac. Its distinct app identifier gives the Development store its own sandbox,
@@ -159,15 +157,11 @@ startup behavior.
 3. Inspect record types, indexes, and security roles in CloudKit Console.
 4. Exercise create, edit, delete, offline, reconnect, and concurrent-edit paths
    on at least two devices using the same development iCloud account.
-5. Reset the development environment only when a deliberate pre-release
-   incompatible correction is authorized.
-6. Stop after validating the development container. Production promotion is a
-   separate, deliberate release operation in the production container as
-   described below; deploying the development container does not advance it.
+5. Record the candidate, environments, devices, observations and omissions.
+   Stop before any Production-container operation.
 
-The Mac Develop initializer uses `NSPersistentCloudKitContainer` with the
-[current model](implementation-architecture.md#persistence), unloads the
-store and lets SwiftData open it. iOS and other configurations omit the switch.
+The Mac Develop initializer opens the current private store, initializes the
+schema and unloads the store. iOS and other configurations omit the switch.
 
 Production schema deployment is one-way in practical terms. It must never be a
 routine build step, CI action, or automatic launch task.
@@ -187,13 +181,6 @@ product binaries; uses a disposable store; and cannot deploy Production. The
 project checker rejects either schema harness if its name enters the project.
 CloudKit Console remains the deliberate Production deployment surface.
 
-The administrator selects V7. It omits Planned Cooks, Smart Folders and
-Session photo payloads. Shared Recipe record classes have also changed since
-the original V7 build. Before promotion, qualify the administrator against
-the exact candidate, review fields and indexes, and verify two-device
-convergence in Development. [Earlier deployments](history.md#cloudkit-deployments)
-provide historical comparisons only.
-
 ## 1.0 validation boundary
 
 Automated tests prove local repository behavior, CloudKit configuration
@@ -203,6 +190,8 @@ Apple's service itself still requires device-level integration exercises:
 - changes made on iPhone appear on iPad and Mac;
 - local reading and editing work while offline and converge after reconnect;
 - deletes and concurrent edits settle without corrupting revision ownership;
+- Plan changes, Smart Folder definitions and Session photo bytes converge
+  after offline edits and reconnection on two devices under one account;
 - sample installation remains idempotent across devices; and
 - signed release-like builds report understandable account or sync failures.
 

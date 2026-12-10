@@ -41,7 +41,7 @@ KitchenKit keeps four responsibilities beneath `Interface/` and `Modules/`:
 | `Domain` | Values, identities, invariants, evidence projections |
 | `Import` | Bounded webpage retrieval and deterministic Schema.org normalization |
 | `Logic` | Product intentions, editing drafts, library, planning and Session operations |
-| `Persistence` | Domain-facing repository interfaces, SwiftData adapters, local stores, managed CloudKit |
+| `Persistence` | Domain-facing repository interfaces, Core Data adapters, local stores, managed CloudKit |
 
 The app imports KitchenKit; Domain has no presentation or storage-framework
 identity. Import produces reviewable candidates and source evidence without
@@ -217,13 +217,13 @@ composition while stable snapshot row identities survive recomposition.
 
 ## Persistence
 
-`SwiftDataRecipeRepository`, `SwiftDataCookingSessionRepository` and
-`SwiftDataPlannedCookRepository` are separate
+`CoreDataRecipeRepository`, `CoreDataCookingSessionRepository` and
+`CoreDataPlannedCookRepository` are separate
 main-actor adapters over the same container. Callers receive domain values and
-classified evidence, never live SwiftData records. Each transaction uses its
+classified evidence, never live managed objects. Each transaction uses its
 actor-bound context; background work cannot move records between actors.
 
-`SwiftDataRecipeRepository` retains its public operations and isolated transaction
+`CoreDataRecipeRepository` retains its public operations and isolated transaction
 boundary in `Interface/Persistence/`. Its context-bound implementation lives in
 `Modules/Persistence/`: `RecipePayloadStore` owns deployed payload encoding and
 reconstruction, `RecipeAuthorityReader` assembles retained evidence,
@@ -242,29 +242,30 @@ fallback for command Save. Retained V5 backfill and payload decoding are still
 required. Session repository transactions preserve the complete V3 append
 boundaries and delegate product meaning to the evidence projector.
 
-The store's current schema is `KitchenMemorySchemaV10`. The
-[migration plan](../KitchenKit/Interface/Persistence/KitchenMemoryMigrationPlan.swift)
-lists each cumulative family and adjacent lightweight stage.
+The store's current schema is `KitchenMemoryV1`. KitchenKit compiles the
+[versioned Xcode model](../KitchenKit/Modules/Persistence/KitchenMemory.xcdatamodeld)
+into `KitchenMemory.momd`. The app and both schema tools call
+[`KitchenMemorySchema.loadModel()`](../KitchenKit/Interface/Persistence/KitchenMemorySchema.swift)
+to load the framework resource and apply the model's marked UUID and binary
+defaults. Those placeholders never establish valid evidence.
 
-| Introduced | Responsibility |
+| Records | Identity and retention |
 | --- | --- |
-| V1–V2 | Kitchen, Recipe payload and disposition |
-| V3–V4 | [Session evidence](cooking-session-v3-schema.md) and Kitchen ownership |
-| V5–V6 | [Recipe authority](recipe-authority-v5-schema.md) and [private images](recipe-media.md) |
-| V7 | [Folder](folders.md) and [Tag](tags.md) organization evidence |
-| V8 | [Planned Cook operations](planned-cooks.md) |
-| V9 | [Smart Folder definitions](recipe-library-organization.md#smart-folders) |
-| V10 | [Session photo payloads](cooking-session-photos.md) |
+| Kitchen and ownership | Match the stable Kitchen ID and opaque owner before convergence. |
+| Recipe payload, [authority](recipe-authority-v5-schema.md) and [images](recipe-media.md) | Revision IDs bind authored content and media. Save, Selection and disposition evidence govern currentness and pruning. |
+| [Folders](folders.md), [Tags](tags.md) and [Smart Folders](recipe-library-organization.md#smart-folders) | Keep organization actions, checkpoints and batch receipts scoped by Kitchen and namespace. Smart Folder definitions have separate evidence. |
+| [Planned Cooks](planned-cooks.md) | Operation IDs bind immutable envelopes to Plans. Retained references protect pinned Revisions. |
+| [Sessions](cooking-session-v3-schema.md) and [photos](cooking-session-photos.md) | Preserve the Start snapshot, Facts, Closures and disposition evidence. Photo bytes may arrive separately. |
 
-Some Recipe record classes are shared across versions. New attribution,
-alternative and component fields change their model hashes even in earlier
-declarations. Current round trips and additive family tests cannot establish
-compatibility with arbitrary alpha stores. Preserve valued data separately.
-[ADR 0016](adr/0016-alpha-data-contract-and-beta-stabilization.md) governs alpha resets.
+Scalar identifiers support lookup and reconciliation without relationships
+or uniqueness constraints. Local fetch indexes and defaults are visible in
+the [candidate inspection](personal-icloud-synchronization.md#development-schema-workflow).
+The earlier V3 and V5 contracts describe evidence formats in the retired
+SwiftData series. [ADR 0016](adr/0016-alpha-data-contract-and-beta-stabilization.md)
+governs alpha compatibility.
 
-SwiftData owns transport. Persistence uses Core Data for public managed-store
-notifications/development schema initialization and CloudKit for account status.
-The app consumes plain refresh and status signals. V4 ownership convergence
+`NSPersistentCloudKitContainer` mirrors the durable store when opted in.
+The app consumes plain refresh and status signals. Ownership convergence
 claims only eligible unowned legacy Kitchens; an explicitly different owner
 stops mutation. Ordinary personal-cloud launches and explicit local-only/test
 stores follow [personal iCloud synchronization](personal-icloud-synchronization.md).
