@@ -31,7 +31,7 @@ extension CookingSessionPresentationModel {
 
   /// Delivery is globally ordered: another Session's unsaved work also blocks Finish.
   var hasPendingDeliveryWork: Bool {
-    !delivery.canBeginExclusiveWork()
+    delivery.hasPendingWork
   }
 
   var finishBlockedByEarlierWork: Bool {

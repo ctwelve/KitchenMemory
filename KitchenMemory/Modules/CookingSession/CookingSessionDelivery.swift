@@ -20,6 +20,7 @@ import Observation
 final class CookingSessionDelivery {
   @ObservationIgnored private var historyTask: Task<Void, Never>?
   var historyInFlight = false
+  var displayedHistory: SessionHistoryEvidence = .available([:])
   @ObservationIgnored var readPendingHistory: () throws -> [UUID: CookingSession.ID] = { [:] }
   @ObservationIgnored var otherHistoryDeliveryInFlight: () -> Bool = { false }
   @ObservationIgnored var didChange: () -> Void = {}
@@ -58,6 +59,7 @@ final class CookingSessionDelivery {
       let admitted = !otherHistoryDeliveryInFlight() && checkHistory().isClear
       let accepted = admitted ? await operation() : false
       historyInFlight = false
+      checkHistory()
       completion(accepted)
       didChange()
       historyTask = nil
@@ -279,6 +281,7 @@ final class CookingSessionDelivery {
     photoImportTokens.removeAll()
     photoBatches = []
     photoDeliveryFailed = false
+    checkHistory()
   }
 
   private func retireStartBeforeWrite(_ command: PendingCookingSessionCommand, after error: RecipeComponentError)

@@ -21,16 +21,27 @@ enum SessionHistoryEvidence: Equatable {
 
 @MainActor
 extension CookingSessionDelivery {
+  /// Refresh the display at the same boundary where commands obtain current evidence.
+  @discardableResult
   func checkHistory() -> SessionHistoryEvidence {
-    do { return .available(try readPendingHistory()) } catch { return .unavailable }
+    let evidence: SessionHistoryEvidence
+    do { evidence = .available(try readPendingHistory()) } catch { evidence = .unavailable }
+    if displayedHistory != evidence { displayedHistory = evidence }
+    return evidence
+  }
+
+  /// SwiftUI reads only observable state. Commands always use checkHistory().
+  var hasPendingWork: Bool { localWorkPending || !displayedHistory.isClear }
+
+  private var localWorkPending: Bool {
+    historyBusy || !pendingCommands.isEmpty || pendingHistoryPublication != nil || hasApprovedPhotoWork
   }
 
   var historyBusy: Bool { historyInFlight || otherHistoryDeliveryInFlight() }
 
   /// A new history operation, Finish or photo approval must be first in line.
   func canBeginExclusiveWork() -> Bool {
-    !historyBusy && pendingCommands.isEmpty && pendingHistoryPublication == nil
-      && !hasApprovedPhotoWork && checkHistory().isClear
+    !localWorkPending && checkHistory().isClear
   }
 
   /// The originating scene can finish its own frozen operation. Other scenes

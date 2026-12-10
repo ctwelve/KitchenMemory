@@ -70,15 +70,17 @@ final class SessionProgressHistoryPresentationTests: XCTestCase {
     }
     let relaunched = CookingSessionPresentationModel(sessions: app.cookingSessions, store: store)
     restored.installSessions(relaunched, repository: app.cookingSessionRepository)
-    XCTAssertEqual(relaunched.delivery.checkHistory(), .available([sceneID: session.id]))
+    XCTAssertTrue(relaunched.hasPendingDeliveryWork)
     XCTAssertFalse(relaunched.start(from: recipe), "No scene has opened, but its durable pending barrier still applies")
+    let destination = relaunched.navigation.destination
     let resumed = restored.presentation(for: sceneID)
     await restored.recoverRetainedSessionHistory()
     if rejectedInverse {
       XCTAssertTrue(relaunched.delivery.canDiscardRetainedHistory)
-      XCTAssertEqual(relaunched.delivery.checkHistory(), .available([sceneID: session.id]))
+      XCTAssertTrue(relaunched.hasPendingDeliveryWork)
       await restored.recoverRetainedSessionHistory(discardRejected: true)
     }
+    XCTAssertEqual(relaunched.navigation.destination, destination)
     await assertRecoveredAvailability(resumed, model: relaunched, disposed: disposed)
     XCTAssertTrue(relaunched.pendingCommands.isEmpty)
     XCTAssertEqual(try app.cookingSessionRepository.evidence(id: session.id)?.facts.count,
@@ -90,7 +92,7 @@ final class SessionProgressHistoryPresentationTests: XCTestCase {
 
   private func assertRecoveredAvailability(_ resumed: OrganizationHistoryPresentation,
                                            model: CookingSessionPresentationModel, disposed: Bool) async {
-    XCTAssertTrue(model.delivery.checkHistory().isClear)
+    XCTAssertFalse(model.hasPendingDeliveryWork)
     if disposed { await resumed.open() }
     XCTAssertEqual(resumed.canUndo, !disposed)
     if !disposed {
@@ -280,4 +282,50 @@ final class SessionProgressHistoryPresentationTests: XCTestCase {
     XCTAssertEqual(try Data(contentsOf: sidecar), unreadable)
   }
 
+}
+
+extension SessionProgressHistoryPresentationTests {
+  func testDisplayingAvailabilityDoesNotReadHistoryAndStaleFinishPreservesTheDraft() throws {
+    let app = try AppRuntime.testing()
+    app.libraryModel.loadIfNeeded()
+    let recipe = try XCTUnwrap(app.libraryModel.recipes.first)
+    let model = app.sessionModel
+    model.loadIfNeeded()
+    XCTAssertTrue(model.start(from: recipe))
+    model.updateCurrentEntryDraft(text: "Keep the zest", target: nil)
+    let destination = model.navigation.destination
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let directory = root.appendingPathComponent(String(repeating: "c", count: 64))
+    let registry = try OrganizationHistoryRegistry(
+      repository: CoreDataRecipeOrganizationRepository(modelContainer: app.modelContainer),
+      organization: XCTUnwrap(app.libraryModel.organization), ownerID: app.ownerID,
+      storeID: "availability", kitchenID: recipe.recipe.kitchenID, directory: directory)
+    registry.installSessions(model, repository: app.cookingSessionRepository)
+    let read = model.delivery.readPendingHistory
+    var reads = 0
+    model.delivery.readPendingHistory = {
+      reads += 1
+      return try read()
+    }
+    for _ in 0..<100 {
+      XCTAssertFalse(model.hasPendingDeliveryWork)
+      XCTAssertFalse(model.finishBlockedByEarlierWork)
+    }
+    XCTAssertEqual(reads, 0)
+
+    let sidecar = directory.appendingPathComponent(registry.generation.uuidString)
+      .appendingPathComponent(UUID().uuidString).appendingPathComponent("History.sqlite.organization-pending.json")
+    try FileManager.default.createDirectory(at: sidecar.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data([0xff]).write(to: sidecar)
+    XCTAssertFalse(model.hasPendingDeliveryWork, "The displayed state can lag another window")
+    XCTAssertFalse(model.finishDiscardingCurrentEntryDraft())
+    XCTAssertGreaterThan(reads, 0)
+    XCTAssertEqual(model.currentEntryDraft?.text, "Keep the zest")
+    XCTAssertTrue(model.hasPendingDeliveryWork)
+    try FileManager.default.removeItem(at: sidecar)
+    model.reloadAfterExternalStoreChange()
+    XCTAssertFalse(model.hasPendingDeliveryWork)
+    XCTAssertEqual(model.navigation.destination, destination)
+  }
 }
