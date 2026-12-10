@@ -33,9 +33,10 @@ struct SessionObservationPhotoLabel: View {
   @State private var loadedJPEG: Data?
 
   var body: some View {
+    let image = PrivatePhotoPresentation.image(verifiedBytes: retainedJPEG ?? loadedJPEG)
     HStack(spacing: 12) {
-      if let bytes = retainedJPEG ?? loadedJPEG {
-        RecipeImage(media: RecipeMedia(role: .gallery, imageData: bytes, accessibilityLabel: photo.caption))
+      if let image {
+        image.resizable().scaledToFill()
           .frame(width: 56, height: 56)
           .clipShape(.rect(cornerRadius: 8))
           .accessibilityHidden(true)
@@ -50,7 +51,7 @@ struct SessionObservationPhotoLabel: View {
           Text(SessionEntryTargetPresentation(snapshot: snapshot, locale: locale).label(for: target))
             .foregroundStyle(.secondary)
         }
-        if retainedJPEG == nil && loadedJPEG == nil {
+        if image == nil {
           Text(.sessionObservationWaitingPhoto).font(.caption).foregroundStyle(.secondary)
         }
       }
