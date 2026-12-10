@@ -2,8 +2,8 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 
 // swiftlint:disable file_length type_body_length
 
@@ -18,11 +18,11 @@ private struct EncodedRecipeSaveAuthority {
 /// The caller owns the transaction; this writer never saves or changes contexts.
 @MainActor
 final class RecipeAuthorityWriter {
-  private let context: ModelContext
+  private let context: NSManagedObjectContext
   private let payloads: RecipePayloadStore
   private let kitchens: KitchenRecordStore
 
-  init(context: ModelContext, payloads: RecipePayloadStore, kitchens: KitchenRecordStore) {
+  init(context: NSManagedObjectContext, payloads: RecipePayloadStore, kitchens: KitchenRecordStore) {
     self.context = context
     self.payloads = payloads
     self.kitchens = kitchens
@@ -64,14 +64,14 @@ final class RecipeAuthorityWriter {
     let encoded = try validateAndEncode(command)
     let saveID = command.id.rawValue
     let saved = try context.fetch(
-      FetchDescriptor<RecipeSaveRecord>(predicate: #Predicate { $0.id == saveID })
+      RecipeSaveRecord.request(predicate: NSPredicate(format: "id == %@", saveID as NSUUID))
     )
     guard saved.allSatisfy({ saveRecord($0, matches: command, encoded: encoded) }) else {
       throw KitchenMemoryPersistenceError.recipeSaveCommandCollision(commandID: command.id)
     }
     let selectionID = command.selection.id.rawValue
     let selections = try context.fetch(
-      FetchDescriptor<RecipeSelectionRecord>(predicate: #Predicate { $0.id == selectionID })
+      RecipeSelectionRecord.request(predicate: NSPredicate(format: "id == %@", selectionID as NSUUID))
     )
     guard selections.allSatisfy({ selectionRecord($0, matches: command, encoded: encoded) }) else {
       throw KitchenMemoryPersistenceError.recipeSelectionCommandCollision(
@@ -80,7 +80,7 @@ final class RecipeAuthorityWriter {
     }
     let revisions = try matchingRevisionRecords(for: command)
     if saved.isEmpty, !command.revision.components.isEmpty {
-      let repository = SwiftDataRecipeRepository(context: context)
+      let repository = CoreDataRecipeRepository(context: context)
       try RecipeComponentResolver(kitchenID: command.recipe.kitchenID, repository: repository)
         .validateSave(command.revision)
     }
@@ -104,7 +104,7 @@ final class RecipeAuthorityWriter {
     }
     let revisionID = command.selectedRevisionID.rawValue
     let acceptedSaves = try context.fetch(
-      FetchDescriptor<RecipeSaveRecord>(predicate: #Predicate { $0.revisionID == revisionID })
+      RecipeSaveRecord.request(predicate: NSPredicate(format: "revisionID == %@", revisionID as NSUUID))
     )
     guard acceptedSaves.contains(where: {
       $0.kitchenID == command.kitchenID.rawValue && $0.recipeID == command.recipeID.rawValue
@@ -112,7 +112,7 @@ final class RecipeAuthorityWriter {
       throw KitchenMemoryPersistenceError.invalidRecipeSaveCommand
     }
     let observedIDs = Set(command.observedSelectionIDs.map(\.rawValue))
-    let observedRecords = try context.fetch(FetchDescriptor<RecipeSelectionRecord>()).filter {
+    let observedRecords = try context.fetch(RecipeSelectionRecord.request()).filter {
       observedIDs.contains($0.id)
         && $0.kitchenID == command.kitchenID.rawValue
         && $0.recipeID == command.recipeID.rawValue
@@ -123,7 +123,7 @@ final class RecipeAuthorityWriter {
     let frontier = RecipeIdentifierSetCodec.encode(command.observedSelectionIDs.map(\.rawValue))
     let selectionID = command.id.rawValue
     let existing = try context.fetch(
-      FetchDescriptor<RecipeSelectionRecord>(predicate: #Predicate { $0.id == selectionID })
+      RecipeSelectionRecord.request(predicate: NSPredicate(format: "id == %@", selectionID as NSUUID))
     )
     guard existing.allSatisfy({ selectionRecord($0, matches: command, frontier: frontier) }) else {
       throw KitchenMemoryPersistenceError.recipeSelectionCommandCollision(commandID: command.id)
@@ -133,7 +133,7 @@ final class RecipeAuthorityWriter {
     }
     let recipeID = command.recipeID.rawValue
     for record in try context.fetch(
-      FetchDescriptor<RecipeRecord>(predicate: #Predicate { $0.id == recipeID })
+      RecipeRecord.request(predicate: NSPredicate(format: "id == %@", recipeID as NSUUID))
     ) where record.kitchenID == command.kitchenID.rawValue {
       record.currentRevisionID = revisionID
     }
@@ -142,15 +142,15 @@ final class RecipeAuthorityWriter {
   func backfillLegacyAuthority(in kitchenID: Kitchen.ID) throws {
     let kitchenIdentifier = kitchenID.rawValue
     let recipeRecords = try context.fetch(
-      FetchDescriptor<RecipeRecord>(predicate: #Predicate { $0.kitchenID == kitchenIdentifier })
+      RecipeRecord.request(predicate: NSPredicate(format: "kitchenID == %@", kitchenIdentifier as NSUUID))
     )
     let recipeIDs = Set(recipeRecords.map(\.id))
-    let saveRecords = try context.fetch(FetchDescriptor<RecipeSaveRecord>())
-    let selectionRecords = try context.fetch(FetchDescriptor<RecipeSelectionRecord>())
+    let saveRecords = try context.fetch(RecipeSaveRecord.request())
+    let selectionRecords = try context.fetch(RecipeSelectionRecord.request())
     var authoritativeRecipeIDs = Set(saveRecords.map(\.recipeID))
     authoritativeRecipeIDs.formUnion(selectionRecords.map(\.recipeID))
     authoritativeRecipeIDs.formUnion(
-      try context.fetch(FetchDescriptor<RecipePruneRecord>()).map(\.recipeID)
+      try context.fetch(RecipePruneRecord.request()).map(\.recipeID)
     )
     let reservedSaveIDs = Set(saveRecords.map(\.id))
     let reservedSelectionIDs = Set(selectionRecords.map(\.id))
@@ -165,7 +165,7 @@ final class RecipeAuthorityWriter {
       )
     }
 
-    for restoration in try context.fetch(FetchDescriptor<RecipeDeletionResolutionRecord>())
+    for restoration in try context.fetch(RecipeDeletionResolutionRecord.request())
     where recipeIDs.contains(restoration.recipeID) && restoration.kitchenID == nil {
       restoration.kitchenID = kitchenIdentifier
     }
@@ -179,7 +179,7 @@ final class RecipeAuthorityWriter {
     reservedSelectionIDs: Set<UUID>
   ) throws {
     let revisionRecords = try context.fetch(
-      FetchDescriptor<RecipeRevisionRecord>(predicate: #Predicate { $0.recipeID == recipeID })
+      RecipeRevisionRecord.request(predicate: NSPredicate(format: "recipeID == %@", recipeID as NSUUID))
     )
     let revisions: [RecipeRevision]
     switch IdentityCollection.coalesce(try revisionRecords.map(payloads.domainRevision), id: \RecipeRevision.id) {
@@ -286,13 +286,13 @@ final class RecipeAuthorityWriter {
     recipeID: Recipe.ID
   ) throws {
     let parentIDs = Set(parentRevisionIDs.map(\.rawValue))
-    let savedParents = try context.fetch(FetchDescriptor<RecipeSaveRecord>()).filter {
+    let savedParents = try context.fetch(RecipeSaveRecord.request()).filter {
       parentIDs.contains($0.revisionID)
         && $0.kitchenID == kitchenID.rawValue
         && $0.recipeID == recipeID.rawValue
     }
     let observedIDs = Set(observedSelectionIDs.map(\.rawValue))
-    let observedSelections = try context.fetch(FetchDescriptor<RecipeSelectionRecord>()).filter {
+    let observedSelections = try context.fetch(RecipeSelectionRecord.request()).filter {
       observedIDs.contains($0.id)
         && $0.kitchenID == kitchenID.rawValue
         && $0.recipeID == recipeID.rawValue
@@ -307,7 +307,7 @@ final class RecipeAuthorityWriter {
   ) throws -> [RecipeRevisionRecord] {
     let revisionID = command.revision.id.rawValue
     let records = try context.fetch(
-      FetchDescriptor<RecipeRevisionRecord>(predicate: #Predicate { $0.id == revisionID })
+      RecipeRevisionRecord.request(predicate: NSPredicate(format: "id == %@", revisionID as NSUUID))
     )
     let expected = try RecipeRevisionCodec.encode(command.revision)
     guard try records.allSatisfy({

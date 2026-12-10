@@ -21,13 +21,13 @@ explicit retry in the current process. Relaunch reads accepted evidence and neve
 replays an unaccepted request automatically. A new explicit request after relaunch
 is a new operation; an accepted root receipt prevents duplicate command effects.
 
-`SwiftDataSamplePackRepository` owns a fresh local transaction. It uses the ordinary
+`CoreDataSamplePackRepository` owns a fresh local transaction. It uses the ordinary
 Recipe Save, Delete and Restore acceptance helpers and Folder/Tag policies in
-that transaction. A receipt in the existing V7 `sample-pack` namespace binds the
+that transaction. A receipt in the existing `sample-pack` namespace binds the
 request digest, enabled state, and ordinary organization identities. Receipts
 are retained; current maintenance only compacts Folder and Tag namespaces.
 Kitchen ownership convergence and explicit reset already include all organization
-namespaces. The physical SwiftData schema is unchanged.
+namespaces.
 
 An explicit off-to-on transition creates or reuses case-insensitive live matches
 for the localized root Sample Pack Folder and samples Tag. Leading hashes remain

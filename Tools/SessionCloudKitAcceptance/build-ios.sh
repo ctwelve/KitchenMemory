@@ -9,6 +9,7 @@ derived_data="$build_root/DerivedData"
 app="$build_root/SessionCloudKitAcceptance.app"
 products="$derived_data/Build/Products/Develop-iphoneos"
 framework="$products/KitchenKit.framework"
+numerics_shims="$derived_data/SourcePackages/checkouts/swift-numerics/Sources/_NumericsShims/include"
 product_app="$products/KitchenMemory.app"
 executable="$app/SessionCloudKitAcceptance"
 
@@ -28,6 +29,7 @@ fi
 mkdir -p "$app/Frameworks"
 cp "$tool_directory/Info-iOS.plist" "$app/Info.plist"
 cp "$product_app/embedded.mobileprovision" "$app/embedded.mobileprovision"
+ditto "$products/PackageFrameworks/UndoKit.framework" "$app/Frameworks/UndoKit.framework"
 ditto "$framework" "$app/Frameworks/KitchenKit.framework"
 
 sdk="$(xcrun --sdk iphoneos --show-sdk-path)"
@@ -37,13 +39,17 @@ xcrun --sdk iphoneos swiftc \
   -enable-testing \
   -target arm64-apple-ios27.0 \
   -sdk "$sdk" \
+  -I "$products" \
+  -Xcc "-fmodule-map-file=$numerics_shims/module.modulemap" \
+  -Xcc "-I$numerics_shims" \
   -F "$products" \
   -framework KitchenKit \
   -framework CoreData \
-  -framework SwiftData \
+  -F "$products/PackageFrameworks" \
   -Xlinker -rpath \
   -Xlinker '@executable_path/Frameworks' \
   "$tool_directory"/Sources/*.swift \
+  "$tool_directory/../CloudKitSchema/SchemaInspection.swift" \
   -o "$executable"
 
 identity="${KM_ACCEPTANCE_SIGNING_IDENTITY:-}"
@@ -56,7 +62,7 @@ if [[ -z "$identity" ]]; then
 fi
 
 codesign --force --sign "$identity" --timestamp=none \
-  "$app/Frameworks/KitchenKit.framework"
+  "$app/Frameworks/UndoKit.framework" "$app/Frameworks/KitchenKit.framework"
 codesign --force --sign "$identity" --timestamp=none \
   --entitlements "$tool_directory/SessionCloudKitAcceptance-iOS.entitlements" \
   "$app"

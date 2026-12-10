@@ -2,8 +2,8 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 
 // swiftlint:disable file_length type_body_length
 
@@ -11,7 +11,7 @@ import SwiftData
 /// All row replacement, image lookup, and duplicate reconstruction share one context.
 @MainActor
 final class RecipePayloadStore {
-  private let context: ModelContext
+  private let context: NSManagedObjectContext
   private let encoder = JSONEncoder()
   private let decoder = JSONDecoder()
 
@@ -20,7 +20,7 @@ final class RecipePayloadStore {
   }
 
   /// New captures share the existing optional source blob so adding source
-  /// evidence does not mutate the released SwiftData V1 schema. The decoder
+  /// evidence does not mutate the released Core Data V1 schema. The decoder
   /// below still accepts the original blob, which contained RecipeSource alone.
   private struct StoredSource: Codable {
     var source: RecipeSource?
@@ -28,19 +28,19 @@ final class RecipePayloadStore {
     var sessionSource: RecipeSessionSource?
   }
 
-  init(context: ModelContext) {
+  init(context: NSManagedObjectContext) {
     self.context = context
   }
 
   private func imageData(for media: RecipeMedia, recipeID: UUID) throws -> Data? {
     guard media.isPrivateImage else { return nil }
-    let revisions = try context.fetch(FetchDescriptor<RecipeRevisionRecord>(
-      predicate: #Predicate { $0.recipeID == recipeID }
+    let revisions = try context.fetch(RecipeRevisionRecord.request(
+      predicate: NSPredicate(format: "recipeID == %@", recipeID as NSUUID)
     ))
     let revisionIDs = Set(revisions.map(\.id))
     let mediaID = media.id.rawValue
-    let payloads = try context.fetch(FetchDescriptor<RecipeImagePayloadRecord>(
-      predicate: #Predicate { $0.mediaID == mediaID }
+    let payloads = try context.fetch(RecipeImagePayloadRecord.request(
+      predicate: NSPredicate(format: "mediaID == %@", mediaID as NSUUID)
     ))
     // A later textual revision may have been saved before these bytes arrived.
     // Resolve retained references only within this Recipe's immutable history.
@@ -53,8 +53,8 @@ final class RecipePayloadStore {
     for media in revision.media {
       guard let data = media.imageData, media.acceptsImageData(data) else { continue }
       let mediaID = media.id.rawValue
-      let existing = try context.fetch(FetchDescriptor<RecipeImagePayloadRecord>(
-        predicate: #Predicate { $0.revisionID == revisionID && $0.mediaID == mediaID }
+      let existing = try context.fetch(RecipeImagePayloadRecord.request(
+        predicate: NSPredicate(format: "revisionID == %@ AND mediaID == %@", revisionID as NSUUID, mediaID as NSUUID)
       ))
       if !existing.contains(where: { $0.imageData == data }) {
         context.insert(RecipeImagePayloadRecord(revisionID: revisionID, mediaID: mediaID, imageData: data))
@@ -64,7 +64,7 @@ final class RecipePayloadStore {
 
   func validateOwnership(of recipe: Recipe) throws {
     let identifier = recipe.id.rawValue
-    let descriptor = FetchDescriptor<RecipeRecord>(predicate: #Predicate { $0.id == identifier })
+    let descriptor = RecipeRecord.request(predicate: NSPredicate(format: "id == %@", identifier as NSUUID))
     if let existing = try context.fetch(descriptor).first,
       existing.kitchenID != recipe.kitchenID.rawValue {
       throw KitchenMemoryPersistenceError.recipeAlreadyOwnedByAnotherKitchen(recipeID: recipe.id)
@@ -73,8 +73,8 @@ final class RecipePayloadStore {
 
   func validateOwnership(of revision: RecipeRevision) throws {
     let identifier = revision.id.rawValue
-    let descriptor = FetchDescriptor<RecipeRevisionRecord>(
-      predicate: #Predicate { $0.id == identifier })
+    let descriptor = RecipeRevisionRecord.request(
+      predicate: NSPredicate(format: "id == %@", identifier as NSUUID))
     if let existing = try context.fetch(descriptor).first,
       existing.recipeID != revision.recipeID.rawValue {
       throw KitchenMemoryPersistenceError.revisionAlreadyOwnedByAnotherRecipe(
@@ -84,7 +84,7 @@ final class RecipePayloadStore {
 
   func upsert(_ recipe: Recipe) throws {
     let identifier = recipe.id.rawValue
-    let descriptor = FetchDescriptor<RecipeRecord>(predicate: #Predicate { $0.id == identifier })
+    let descriptor = RecipeRecord.request(predicate: NSPredicate(format: "id == %@", identifier as NSUUID))
     if let record = try context.fetch(descriptor).first {
       record.kitchenID = recipe.kitchenID.rawValue
       record.currentRevisionID = recipe.currentRevisionID.rawValue
@@ -183,8 +183,9 @@ final class RecipePayloadStore {
     let storedSource = try decodeSource(record.sourceData)
     let revisionID = record.id
     let mediaRecords = try coalescedPayloadRows(context.fetch(
-      FetchDescriptor<RecipeMediaRecord>(
-        predicate: #Predicate { $0.revisionID == revisionID }, sortBy: [SortDescriptor(\.sortIndex)]
+      RecipeMediaRecord.request(
+        predicate: NSPredicate(format: "revisionID == %@", revisionID as NSUUID),
+        sortBy: [NSSortDescriptor(key: "sortIndex", ascending: true)]
       )
     ), revisionID: record.id, id: \.id) { lhs, rhs in
       lhs.revisionID == rhs.revisionID && lhs.sortIndex == rhs.sortIndex
@@ -202,8 +203,9 @@ final class RecipePayloadStore {
       return media
     }
     let equipmentRecords = try coalescedPayloadRows(context.fetch(
-      FetchDescriptor<EquipmentRecord>(
-        predicate: #Predicate { $0.revisionID == revisionID }, sortBy: [SortDescriptor(\.sortIndex)]
+      EquipmentRecord.request(
+        predicate: NSPredicate(format: "revisionID == %@", revisionID as NSUUID),
+        sortBy: [NSSortDescriptor(key: "sortIndex", ascending: true)]
       )
     ), revisionID: record.id, id: \.id) { lhs, rhs in
       lhs.revisionID == rhs.revisionID && lhs.sortIndex == rhs.sortIndex
@@ -219,8 +221,9 @@ final class RecipePayloadStore {
     }
 
     let ingredientSectionRecords = try coalescedPayloadRows(context.fetch(
-      FetchDescriptor<IngredientSectionRecord>(
-        predicate: #Predicate { $0.revisionID == revisionID }, sortBy: [SortDescriptor(\.sortIndex)]
+      IngredientSectionRecord.request(
+        predicate: NSPredicate(format: "revisionID == %@", revisionID as NSUUID),
+        sortBy: [NSSortDescriptor(key: "sortIndex", ascending: true)]
       )
     ), revisionID: record.id, id: \.id) { lhs, rhs in
       lhs.revisionID == rhs.revisionID && lhs.sortIndex == rhs.sortIndex && lhs.title == rhs.title
@@ -228,8 +231,9 @@ final class RecipePayloadStore {
     let ingredientSections = try ingredientSectionRecords.map { section in
       let sectionID = section.id
       let storedItems = try context.fetch(
-        FetchDescriptor<RecipeIngredientRecord>(
-          predicate: #Predicate { $0.sectionID == sectionID }, sortBy: [SortDescriptor(\.sortIndex)]
+        RecipeIngredientRecord.request(
+          predicate: NSPredicate(format: "sectionID == %@", sectionID as NSUUID),
+          sortBy: [NSSortDescriptor(key: "sortIndex", ascending: true)]
         )
       )
       let itemRecords = try coalescedPayloadRows(
@@ -267,8 +271,9 @@ final class RecipePayloadStore {
     }
 
     let instructionSectionRecords = try coalescedPayloadRows(context.fetch(
-      FetchDescriptor<InstructionSectionRecord>(
-        predicate: #Predicate { $0.revisionID == revisionID }, sortBy: [SortDescriptor(\.sortIndex)]
+      InstructionSectionRecord.request(
+        predicate: NSPredicate(format: "revisionID == %@", revisionID as NSUUID),
+        sortBy: [NSSortDescriptor(key: "sortIndex", ascending: true)]
       )
     ), revisionID: record.id, id: \.id) { lhs, rhs in
       lhs.revisionID == rhs.revisionID && lhs.sortIndex == rhs.sortIndex && lhs.title == rhs.title
@@ -276,8 +281,9 @@ final class RecipePayloadStore {
     let instructionSections = try instructionSectionRecords.map { section in
       let sectionID = section.id
       let storedSteps = try context.fetch(
-        FetchDescriptor<InstructionStepRecord>(
-          predicate: #Predicate { $0.sectionID == sectionID }, sortBy: [SortDescriptor(\.sortIndex)]
+        InstructionStepRecord.request(
+          predicate: NSPredicate(format: "sectionID == %@", sectionID as NSUUID),
+          sortBy: [NSSortDescriptor(key: "sortIndex", ascending: true)]
         )
       )
       let stepRecords = try coalescedPayloadRows(storedSteps, revisionID: record.id, id: \.id) { lhs, rhs in
@@ -371,34 +377,34 @@ final class RecipePayloadStore {
   }
 
   func deleteRevisionRows(revisionID: UUID) throws {
-    for record in try context.fetch(FetchDescriptor<RecipeImagePayloadRecord>(
-      predicate: #Predicate { $0.revisionID == revisionID }
+    for record in try context.fetch(RecipeImagePayloadRecord.request(
+      predicate: NSPredicate(format: "revisionID == %@", revisionID as NSUUID)
     )) { context.delete(record) }
-    for record in try context.fetch(FetchDescriptor<RecipeMediaRecord>(
-      predicate: #Predicate { $0.revisionID == revisionID }
+    for record in try context.fetch(RecipeMediaRecord.request(
+      predicate: NSPredicate(format: "revisionID == %@", revisionID as NSUUID)
     )) {
       context.delete(record)
     }
-    for record in try context.fetch(FetchDescriptor<EquipmentRecord>(
-      predicate: #Predicate { $0.revisionID == revisionID }
+    for record in try context.fetch(EquipmentRecord.request(
+      predicate: NSPredicate(format: "revisionID == %@", revisionID as NSUUID)
     )) {
       context.delete(record)
     }
     for section in try context.fetch(
-      FetchDescriptor<IngredientSectionRecord>(
-        predicate: #Predicate { $0.revisionID == revisionID })) {
+      IngredientSectionRecord.request(
+        predicate: NSPredicate(format: "revisionID == %@", revisionID as NSUUID))) {
       let sectionID = section.id
       for item in try context.fetch(
-        FetchDescriptor<RecipeIngredientRecord>(predicate: #Predicate { $0.sectionID == sectionID })
+        RecipeIngredientRecord.request(predicate: NSPredicate(format: "sectionID == %@", sectionID as NSUUID))
       ) { context.delete(item) }
       context.delete(section)
     }
     for section in try context.fetch(
-      FetchDescriptor<InstructionSectionRecord>(
-        predicate: #Predicate { $0.revisionID == revisionID })) {
+      InstructionSectionRecord.request(
+        predicate: NSPredicate(format: "revisionID == %@", revisionID as NSUUID))) {
       let sectionID = section.id
-      for step in try context.fetch(FetchDescriptor<InstructionStepRecord>(
-        predicate: #Predicate { $0.sectionID == sectionID }
+      for step in try context.fetch(InstructionStepRecord.request(
+        predicate: NSPredicate(format: "sectionID == %@", sectionID as NSUUID)
       )) {
         context.delete(step)
       }

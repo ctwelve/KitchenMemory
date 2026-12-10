@@ -4,13 +4,13 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import XCTest
 
 @MainActor
 final class RecipeDispositionTests: XCTestCase {
   func testDeletePreservesConcurrentSaveAndRestoreResolvesOnlyObservedDeletions() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let kitchen = Kitchen(name: "Disposition Kitchen")
@@ -150,13 +150,13 @@ final class RecipeDispositionTests: XCTestCase {
 
   func testDeletedIncompleteAndConflictingEvidenceDoesNotBreakLiveLibrary() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Kitchen")
     try repository.save(kitchen)
     let original = try RecipeEditor(repository: repository).create(
       in: kitchen.id, from: RecipeDraft(title: "Soup")
     )
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     let pendingID = Recipe.ID()
     context.insert(RecipeDeletionRecord(
       id: UUID(), recipeID: pendingID.rawValue, kitchenID: kitchen.id.rawValue
@@ -183,13 +183,13 @@ final class RecipeDispositionTests: XCTestCase {
   }
 
   private struct Fixture {
-    let repository: SwiftDataRecipeRepository
+    let repository: CoreDataRecipeRepository
     let kitchen: Kitchen
     let recipe: StoredRecipe
   }
 
   private func fixture() throws -> Fixture {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let kitchen = Kitchen(name: "Disposition Kitchen")

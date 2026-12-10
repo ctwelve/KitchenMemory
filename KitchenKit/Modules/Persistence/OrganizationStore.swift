@@ -2,13 +2,13 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 
 /// One physical evidence adapter for both organization policies. No payload models are rewritten.
 @MainActor
 struct OrganizationStore<Payload: OrganizationPayload> {
-  let modelContainer: ModelContainer
+  let modelContainer: NSPersistentContainer
   let namespace: String
   let recipeID: (Payload) -> Recipe.ID?
 
@@ -26,31 +26,31 @@ struct OrganizationStore<Payload: OrganizationPayload> {
   }
 
   func load(in kitchenID: Kitchen.ID) throws -> Snapshot {
-    try load(in: kitchenID, context: ModelContext(modelContainer))
+    try load(in: kitchenID, context: modelContainer.newSiblingContext())
   }
 
   func append(_ action: OrganizationAction<Payload>, in kitchenID: Kitchen.ID,
               validate: (Snapshot) throws -> Void) throws {
-    let context = ModelContext(modelContainer)
+    let context = modelContainer.newSiblingContext()
     try context.transaction {
       try append(action, in: kitchenID, context: context, validate: validate)
     }
   }
 
-  func append(_ action: OrganizationAction<Payload>, in kitchenID: Kitchen.ID, context: ModelContext,
+  func append(_ action: OrganizationAction<Payload>, in kitchenID: Kitchen.ID, context: NSManagedObjectContext,
               validate: (Snapshot) throws -> Void) throws {
     try append([action], in: kitchenID, context: context, validate: validate)
   }
 
-  func append(_ actions: [OrganizationAction<Payload>], in kitchenID: Kitchen.ID, context: ModelContext,
+  func append(_ actions: [OrganizationAction<Payload>], in kitchenID: Kitchen.ID, context: NSManagedObjectContext,
               validate: (Snapshot) throws -> Void) throws {
     let owner = kitchenID.rawValue
-    guard try !context.fetch(FetchDescriptor<KitchenRecord>(predicate: #Predicate { $0.id == owner })).isEmpty
+    guard try !context.fetch(KitchenRecord.request(predicate: NSPredicate(format: "id == %@", owner as NSUUID))).isEmpty
     else { throw KitchenMemoryPersistenceError.missingKitchen }
     let identifiers = actions.map(\.id)
-    let matching = try context.fetch(FetchDescriptor<OrganizationActionRecord>(predicate: #Predicate {
-      identifiers.contains($0.id)
-    }))
+    let matching = try context.fetch(OrganizationActionRecord.request(
+      predicate: NSPredicate(format: "id IN %@", identifiers)
+    ))
     guard matching.allSatisfy({ $0.kitchenID == owner && $0.namespace == namespace }) else {
       throw FolderError.wrongKitchen
     }
@@ -72,7 +72,7 @@ struct OrganizationStore<Payload: OrganizationPayload> {
 
   func compact(in kitchenID: Kitchen.ID, at date: Date, maximumRemovals: Int,
                prepare: (Snapshot) throws -> Checkpoint?) throws -> Checkpoint? {
-    let context = ModelContext(modelContainer)
+    let context = modelContainer.newSiblingContext()
     var result: Checkpoint?
     try context.transaction {
       let snapshot = try load(in: kitchenID, context: context)
@@ -92,9 +92,9 @@ struct OrganizationStore<Payload: OrganizationPayload> {
       let identifier = kitchenID.rawValue
       let policy = namespace
       var remaining = maximumRemovals
-      for record in try context.fetch(FetchDescriptor<OrganizationActionRecord>(predicate: #Predicate {
-        $0.kitchenID == identifier && $0.namespace == policy
-      })) {
+      for record in try context.fetch(OrganizationActionRecord.request(
+        predicate: NSPredicate(format: "kitchenID == %@ AND namespace == %@", identifier as NSUUID, policy)
+      )) {
         guard remaining > 0 else { break }
         guard date.timeIntervalSince(record.authoredAt) >= 30 * 86_400,
               try receipts.contains(decode(record).receipt()) else { continue }
@@ -109,7 +109,7 @@ struct OrganizationStore<Payload: OrganizationPayload> {
   /// Removes only redundant envelopes; identity receipts and live reconstruction stay retained.
   func maintainCoveredEvidence(in kitchenID: Kitchen.ID, at date: Date, removeOldRaw: Bool,
                                after: String?, limit: Int) throws -> String? {
-    let context = ModelContext(modelContainer)
+    let context = modelContainer.newSiblingContext()
     var continuation: String?
     try context.transaction {
       let snapshot = try load(in: kitchenID, context: context)
@@ -119,9 +119,9 @@ struct OrganizationStore<Payload: OrganizationPayload> {
       let policy = namespace
       if removeOldRaw {
         let receipts = snapshot.checkpoints.flatMap { $0.evidence.receipts }
-        let rows = try context.fetch(FetchDescriptor<OrganizationActionRecord>(predicate: #Predicate {
-          $0.kitchenID == identifier && $0.namespace == policy
-        }))
+        let rows = try context.fetch(OrganizationActionRecord.request(
+          predicate: NSPredicate(format: "kitchenID == %@ AND namespace == %@", identifier as NSUUID, policy)
+        ))
         let page = maintenancePage(rows.map(\.id), after: after, limit: limit)
         continuation = page.continuation
         for row in rows where page.ids.contains(row.id)
@@ -130,9 +130,9 @@ struct OrganizationStore<Payload: OrganizationPayload> {
           if receipts.contains(receipt) { context.delete(row) }
         }
       } else {
-        let rows = try context.fetch(FetchDescriptor<OrganizationCheckpointRecord>(predicate: #Predicate {
-          $0.kitchenID == identifier && $0.namespace == policy
-        }))
+        let rows = try context.fetch(OrganizationCheckpointRecord.request(
+          predicate: NSPredicate(format: "kitchenID == %@ AND namespace == %@", identifier as NSUUID, policy)
+        ))
         let page = maintenancePage(rows.map(\.id), after: after, limit: limit)
         continuation = page.continuation
         for row in rows where page.ids.contains(row.id) {
@@ -151,15 +151,15 @@ struct OrganizationStore<Payload: OrganizationPayload> {
     return continuation
   }
 
-  func load(in kitchenID: Kitchen.ID, context: ModelContext) throws -> Snapshot {
+  func load(in kitchenID: Kitchen.ID, context: NSManagedObjectContext) throws -> Snapshot {
     let identifier = kitchenID.rawValue
     let policy = namespace
-    let actions = try context.fetch(FetchDescriptor<OrganizationActionRecord>(predicate: #Predicate {
-      $0.kitchenID == identifier && $0.namespace == policy
-    })).map(decode)
-    let checkpoints = try context.fetch(FetchDescriptor<OrganizationCheckpointRecord>(predicate: #Predicate {
-      $0.kitchenID == identifier && $0.namespace == policy
-    })).map(decode)
+    let actions = try context.fetch(OrganizationActionRecord.request(
+      predicate: NSPredicate(format: "kitchenID == %@ AND namespace == %@", identifier as NSUUID, policy)
+    )).map(decode)
+    let checkpoints = try context.fetch(OrganizationCheckpointRecord.request(
+      predicate: NSPredicate(format: "kitchenID == %@ AND namespace == %@", identifier as NSUUID, policy)
+    )).map(decode)
     for action in actions + checkpoints.flatMap({ $0.evidence.retained }) {
       try validateAssignment(action.payload, in: kitchenID, context: context, requireRecipe: false)
     }
@@ -167,10 +167,12 @@ struct OrganizationStore<Payload: OrganizationPayload> {
   }
 
   private func validateAssignment(_ payload: Payload, in kitchenID: Kitchen.ID,
-                                  context: ModelContext, requireRecipe: Bool) throws {
+                                  context: NSManagedObjectContext, requireRecipe: Bool) throws {
     guard let recipeID = recipeID(payload) else { return }
     let identifier = recipeID.rawValue
-    let recipes = try context.fetch(FetchDescriptor<RecipeRecord>(predicate: #Predicate { $0.id == identifier }))
+    let recipes = try context.fetch(RecipeRecord.request(
+      predicate: NSPredicate(format: "id == %@", identifier as NSUUID)
+    ))
     guard !requireRecipe || !recipes.isEmpty else { throw FolderError.missingRecipe(recipeID) }
     guard recipes.allSatisfy({ $0.kitchenID == kitchenID.rawValue }) else { throw FolderError.wrongKitchen }
   }

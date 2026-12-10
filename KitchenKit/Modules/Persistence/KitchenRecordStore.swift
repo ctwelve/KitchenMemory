@@ -3,21 +3,21 @@
 // SPDX-License-Identifier: MIT
 
 import Algorithms
+import CoreData
 import Foundation
-import SwiftData
 
 /// Owns Kitchen identity, ownership decoding, and owner-scope convergence.
 @MainActor
 final class KitchenRecordStore {
-  private let context: ModelContext
+  private let context: NSManagedObjectContext
 
-  init(context: ModelContext) {
+  init(context: NSManagedObjectContext) {
     self.context = context
   }
 
   func kitchen(id: Kitchen.ID) throws -> Kitchen? {
     let identifier = id.rawValue
-    let descriptor = FetchDescriptor<KitchenRecord>(predicate: #Predicate { $0.id == identifier })
+    let descriptor = KitchenRecord.request(predicate: NSPredicate(format: "id == %@", identifier as NSUUID))
     return try context.fetch(descriptor).first.map {
       Kitchen(
         id: .init(rawValue: $0.id),
@@ -28,7 +28,7 @@ final class KitchenRecordStore {
   }
 
   func kitchens() throws -> [Kitchen] {
-    let descriptor = FetchDescriptor<KitchenRecord>(sortBy: [SortDescriptor(\.name)])
+    let descriptor = KitchenRecord.request(sortBy: [NSSortDescriptor(key: "name", ascending: true)])
     return try context.fetch(descriptor).uniqued(on: \.id).map {
       Kitchen(
         id: .init(rawValue: $0.id),
@@ -40,7 +40,7 @@ final class KitchenRecordStore {
 
   func upsert(_ kitchen: Kitchen) throws {
     let identifier = kitchen.id.rawValue
-    let descriptor = FetchDescriptor<KitchenRecord>(predicate: #Predicate { $0.id == identifier })
+    let descriptor = KitchenRecord.request(predicate: NSPredicate(format: "id == %@", identifier as NSUUID))
     if let record = try context.fetch(descriptor).first {
       record.name = kitchen.name
     } else {
@@ -54,8 +54,8 @@ final class KitchenRecordStore {
   private func ownerID(for kitchenID: Kitchen.ID) throws -> KitchenOwner.ID? {
     let identifier = kitchenID.rawValue
     let records = try context.fetch(
-      FetchDescriptor<KitchenOwnershipRecord>(
-        predicate: #Predicate { $0.kitchenID == identifier }
+      KitchenOwnershipRecord.request(
+        predicate: NSPredicate(format: "kitchenID == %@", identifier as NSUUID)
       )
     )
     let owners = Set(records.map(\.ownerID))
@@ -72,8 +72,8 @@ final class KitchenRecordStore {
     let identifier = kitchenID.rawValue
     var keptCanonicalRecord = false
     for record in try context.fetch(
-      FetchDescriptor<KitchenOwnershipRecord>(
-        predicate: #Predicate { $0.kitchenID == identifier }
+      KitchenOwnershipRecord.request(
+        predicate: NSPredicate(format: "kitchenID == %@", identifier as NSUUID)
       )
     ) {
       if !keptCanonicalRecord,
@@ -97,8 +97,8 @@ final class KitchenRecordStore {
     into kitchen: Kitchen,
     ownedBy ownerID: KitchenOwner.ID
   ) throws {
-    let kitchenRecords = try context.fetch(FetchDescriptor<KitchenRecord>())
-    let ownershipRecords = try context.fetch(FetchDescriptor<KitchenOwnershipRecord>())
+    let kitchenRecords = try context.fetch(KitchenRecord.request())
+    let ownershipRecords = try context.fetch(KitchenOwnershipRecord.request())
     for ownership in ownershipRecords where ownership.ownerID != ownerID.rawValue {
       throw KitchenMemoryPersistenceError.kitchenOwnedByAnotherOwner(
         kitchenID: Kitchen.ID(rawValue: ownership.kitchenID)
@@ -112,68 +112,68 @@ final class KitchenRecordStore {
   }
 
   private func rehomeRecipeRecords(to destinationID: UUID) throws {
-    for record in try context.fetch(FetchDescriptor<RecipeRecord>())
+    for record in try context.fetch(RecipeRecord.request())
     where record.kitchenID != destinationID {
       record.kitchenID = destinationID
     }
-    for record in try context.fetch(FetchDescriptor<RecipeDeletionRecord>())
+    for record in try context.fetch(RecipeDeletionRecord.request())
     where record.kitchenID != destinationID {
       record.kitchenID = destinationID
     }
-    for record in try context.fetch(FetchDescriptor<RecipeSaveRecord>())
+    for record in try context.fetch(RecipeSaveRecord.request())
     where record.kitchenID != destinationID {
       record.kitchenID = destinationID
     }
-    for record in try context.fetch(FetchDescriptor<RecipeSelectionRecord>())
+    for record in try context.fetch(RecipeSelectionRecord.request())
     where record.kitchenID != destinationID {
       record.kitchenID = destinationID
     }
-    for record in try context.fetch(FetchDescriptor<RecipePruneRecord>())
+    for record in try context.fetch(RecipePruneRecord.request())
     where record.kitchenID != destinationID {
       record.kitchenID = destinationID
     }
-    for record in try context.fetch(FetchDescriptor<RecipeDeletionResolutionRecord>())
+    for record in try context.fetch(RecipeDeletionResolutionRecord.request())
     where record.kitchenID != destinationID {
       record.kitchenID = destinationID
     }
   }
 
   private func rehomeOrganizationRecords(to destinationID: UUID) throws {
-    for record in try context.fetch(FetchDescriptor<OrganizationActionRecord>())
+    for record in try context.fetch(OrganizationActionRecord.request())
     where record.kitchenID != destinationID { record.kitchenID = destinationID }
-    for record in try context.fetch(FetchDescriptor<OrganizationCheckpointRecord>())
+    for record in try context.fetch(OrganizationCheckpointRecord.request())
     where record.kitchenID != destinationID { record.kitchenID = destinationID }
   }
 
   private func rehomePlanRecords(to destinationID: UUID) throws {
-    for record in try context.fetch(FetchDescriptor<SmartFolderEvidenceRecord>())
+    for record in try context.fetch(SmartFolderEvidenceRecord.request())
     where record.kitchenID != destinationID { record.kitchenID = destinationID }
-    for record in try context.fetch(FetchDescriptor<PlannedCookEvidenceRecord>())
+    for record in try context.fetch(PlannedCookEvidenceRecord.request())
     where record.kitchenID != destinationID { record.kitchenID = destinationID }
   }
 
   private func rehomeSessionRecords(to destinationID: UUID) throws {
-    for record in try context.fetch(FetchDescriptor<SessionPhotoPayloadRecord>())
+    for record in try context.fetch(SessionPhotoPayloadRecord.request())
     where record.kitchenID != destinationID {
       record.kitchenID = destinationID
     }
-    for record in try context.fetch(FetchDescriptor<CookingSessionRecord>())
+    for record in try context.fetch(CookingSessionRecord.request())
     where record.kitchenID != destinationID {
       record.kitchenID = destinationID
     }
-    for record in try context.fetch(FetchDescriptor<SessionFactRecord>())
+    for record in try context.fetch(SessionFactRecord.request())
     where record.kitchenID != destinationID {
       record.kitchenID = destinationID
     }
-    for record in try context.fetch(FetchDescriptor<SessionClosureRecord>())
+    for record in try context.fetch(SessionClosureRecord.request())
     where record.kitchenID != destinationID {
       record.kitchenID = destinationID
     }
-    for record in try context.fetch(FetchDescriptor<SessionDeletionRecord>())
+    for record in try context.fetch(SessionDeletionRecord.request())
     where record.kitchenID != destinationID {
       record.kitchenID = destinationID
     }
-    for record in try context.fetch(FetchDescriptor<SessionDeletionResolutionRecord>())
+    for record in try context.fetch(SessionDeletionResolutionRecord.request())
     where record.kitchenID != destinationID {
       record.kitchenID = destinationID
     }
@@ -199,7 +199,7 @@ final class KitchenRecordStore {
     if !keptDestination {
       context.insert(KitchenRecord(id: destinationID, name: kitchen.name))
     }
-    for record in try context.fetch(FetchDescriptor<KitchenOwnershipRecord>())
+    for record in try context.fetch(KitchenOwnershipRecord.request())
     where record.kitchenID != destinationID {
       context.delete(record)
     }

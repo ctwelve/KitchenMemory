@@ -49,7 +49,7 @@ encoding, digest checks, fresh-context reads, atomic acceptance, and compaction
 for both Folder and Tag policies. Domain commands, values, and errors remain
 specific to their respective policy.
 
-Tags use the existing V7 scalar record families with namespace `tags`; Folders
+Tags use the shared scalar record families with namespace `tags`; Folders
 use `folders`. No physical schema advancement or new CloudKit record type is
 needed. Account convergence and Kitchen reset already own both record families.
 Fresh assignments require a same-Kitchen Recipe payload. Exact accepted retries

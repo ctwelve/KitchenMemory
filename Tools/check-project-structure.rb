@@ -147,6 +147,7 @@ module KitchenMemory
       "KitchenMemoryMacOS"
     ].freeze
     NON_PRODUCT_TOOLS = %w[
+      CloudKitSchema
       CloudKitProductionSchemaAdmin
       SessionCloudKitAcceptance
       CookingSessionPrototype
@@ -190,6 +191,7 @@ module KitchenMemory
       },
       "KitchenMemory.xctestplan" => {
         configuration: "Test Scheme Action",
+        disabled_targets: %w[KitchenMemoryUITests],
         parallel_targets: [],
         variable_expansion_target: "KitchenMemory"
       }
@@ -913,6 +915,11 @@ module KitchenMemory
           reference = entry.fetch("target", {})
           identifier = reference["identifier"]
           name = reference["name"]
+          expected_enabled = !policy.fetch(:disabled_targets, []).include?(name)
+          unless entry.fetch("enabled", true) == expected_enabled
+            expectation = expected_enabled ? "enabled" : "disabled"
+            raise ContractError, "#{filename} target #{name} must remain #{expectation}"
+          end
           executes_in_parallel = entry["parallelizable"] == true
           expected_parallel = parallel_targets.include?(name)
           unless executes_in_parallel == expected_parallel

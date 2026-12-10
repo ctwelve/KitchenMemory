@@ -10,7 +10,7 @@ import Testing
 struct RecipeSessionCopyMediaTests {
   @Test func aNewRecipeFromAFinishedCookReownsTheMaintainedImageWithoutChangingItsBytes() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Kitchen")
     try recipes.save(kitchen)
     let library = RecipeLibrary(kitchenID: kitchen.id, repository: recipes, samples: EmptyCopySamples(),
@@ -21,7 +21,7 @@ struct RecipeSessionCopyMediaTests {
     authored.media = [originalMedia]
     let original = try library.create(from: authored)
     let sessions = CookingSessions(kitchenID: kitchen.id, recipeRepository: recipes,
-      sessionRepository: SwiftDataCookingSessionRepository(modelContainer: container))
+      sessionRepository: CoreDataCookingSessionRepository(modelContainer: container))
     let sessionID = CookingSession.ID()
     let started = Date(timeIntervalSince1970: 50)
     _ = try sessions.start(.init(sessionID: sessionID, recipeID: original.id, recipeRevisionID: original.revision.id,

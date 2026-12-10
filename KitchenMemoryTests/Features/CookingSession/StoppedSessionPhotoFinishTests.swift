@@ -31,7 +31,7 @@ final class StoppedSessionPhotoFinishTests: XCTestCase {
     _ = try app.cookingSessions.attachPhotos([input], intention: .init(id: .init(),
       sessionID: sessionID, authoredAt: Date()))
     let boundary = InterruptedProgressHistoryRepository(
-      SwiftDataRecipeOrganizationRepository(modelContainer: app.modelContainer))
+      CoreDataRecipeOrganizationRepository(modelContainer: app.modelContainer))
     let repo = app.cookingSessionRepository
     let kitchenID = try XCTUnwrap(repo.evidence(id: sessionID)?.roots.first?.kitchenID)
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

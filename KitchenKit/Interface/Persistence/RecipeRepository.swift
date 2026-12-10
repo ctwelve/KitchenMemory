@@ -22,7 +22,7 @@ public struct StoredRecipe: Codable, Equatable, Identifiable, Sendable {
 
 /// Domain-facing Recipe storage and immutable authority operations.
 ///
-/// The protocol mentions no SwiftData types, so application use cases and test
+/// The protocol mentions no Core Data types, so application use cases and test
 /// doubles can depend on it without adopting the persistence framework.
 /// Every adapter must implement authority guarantees or explicitly reject the
 /// operation; no default fabricates evidence or weakens a Save command.

@@ -9,7 +9,7 @@ import XCTest
 @MainActor
 final class RecipeGalleryEditingTests: XCTestCase {
   func testGalleryOrderAndRemovalPreserveHeroIdentityAndImmutableHistory() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let kitchen = Kitchen(name: "Gallery Kitchen")

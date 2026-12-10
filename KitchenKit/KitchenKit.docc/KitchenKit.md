@@ -27,7 +27,7 @@ not add indirection or change Swift visibility.
 
 For two concrete examples, ``SchemaOrgRecipeImporter`` keeps its public capture
 entry points in `Interface/Import` while `Modules/Import` owns bounded discovery,
-normalization, and output accounting. ``SwiftDataRecipeRepository`` keeps public
+normalization, and output accounting. ``CoreDataRecipeRepository`` keeps public
 operations and transaction ownership in `Interface/Persistence`; its
 `Modules/Persistence` helpers own payload mapping, authority reads/writes, and
 Kitchen ownership. These are internal source boundaries, not additional products.
@@ -169,12 +169,13 @@ meaningful after local writes and partial CloudKit delivery. A view disappearing
 does not Stop or Finish a Session; only an explicit accepted intention does.
 The application owns its pending-command outbox and retry presentation.
 
-``KitchenMemorySchema`` is a composition entry point for SwiftData adapters.
+``KitchenMemorySchema`` loads the compiled Core Data model from KitchenKit.
+Use its container factory to compose the repositories.
 Its default container is local-only; personal CloudKit requires the default
 durable store and explicit synchronization selection. A successful local save
 does not prove upload, download, convergence, or migration of arbitrary alpha
 data. Domain callers receive values and classified evidence, never live
-SwiftData records.
+managed objects.
 
 ## Topics
 

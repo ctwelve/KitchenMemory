@@ -4,7 +4,7 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import UndoKit
 import XCTest
 
@@ -69,7 +69,7 @@ final class ComponentMergeRecoveryTests: XCTestCase {
       quantity: .init(originalText: "One portion"), chosenRatio: .init(numerator: 1))
     let received = RecipeRevision(recipeID: parent, revisionNumber: 1, title: "Meal", components: [missing])
     // A received parent may be readable before the exact component Revision arrives.
-    let context = ModelContext(fixture.container)
+    let context = fixture.container.newSiblingContext()
     context.insert(RecipeRecord(id: parent.rawValue, kitchenID: fixture.kitchenID.rawValue,
                                 currentRevisionID: received.id.rawValue))
     try RecipePayloadStore(context: context).replace(received)

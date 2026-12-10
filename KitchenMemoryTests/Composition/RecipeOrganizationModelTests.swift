@@ -13,9 +13,9 @@ final class RecipeOrganizationModelTests: XCTestCase {
     let fixture = try makeTestUserDefaults(suiteNamePrefix: "organization-context")
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
     let kitchen = Kitchen(name: "Home")
-    try SwiftDataRecipeRepository(modelContainer: container).save(kitchen)
+    try CoreDataRecipeRepository(modelContainer: container).save(kitchen)
     let model = makeOrganizationModel(
-      repository: SwiftDataRecipeOrganizationRepository(modelContainer: container),
+      repository: CoreDataRecipeOrganizationRepository(modelContainer: container),
       kitchenID: kitchen.id, scope: "owner", defaults: fixture.defaults)
     let folder = Folder.ID(), tag = Tag.ID()
     model.filter.location = .folder(folder)
@@ -39,8 +39,8 @@ final class RecipeOrganizationModelTests: XCTestCase {
     let deviceB = try makeTestUserDefaults(suiteNamePrefix: "organization-settings-b")
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
     let kitchen = Kitchen(name: "Home")
-    try SwiftDataRecipeRepository(modelContainer: container).save(kitchen)
-    let repository = SwiftDataRecipeOrganizationRepository(modelContainer: container)
+    try CoreDataRecipeRepository(modelContainer: container).save(kitchen)
+    let repository = CoreDataRecipeOrganizationRepository(modelContainer: container)
     let first = makeOrganizationModel(repository: repository, kitchenID: kitchen.id,
                                         scope: "owner", defaults: deviceA.defaults)
     first.preferences.foldersEnabled = false
@@ -70,8 +70,8 @@ final class RecipeOrganizationModelTests: XCTestCase {
     let fixture = try makeTestUserDefaults(suiteNamePrefix: "organization-navigation")
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
     let kitchen = Kitchen(name: "Home")
-    try SwiftDataRecipeRepository(modelContainer: container).save(kitchen)
-    let repository = SwiftDataRecipeOrganizationRepository(modelContainer: container)
+    try CoreDataRecipeRepository(modelContainer: container).save(kitchen)
+    let repository = CoreDataRecipeOrganizationRepository(modelContainer: container)
     let observed = try repository.load(in: kitchen.id)
     try repository.accept(observed.prepare(folder: .create(id: Folder.ID(), name: "Meals", parentID: nil)))
     try repository.accept(observed.prepare(folder: .create(id: Folder.ID(), name: "meals", parentID: nil)))
@@ -99,8 +99,8 @@ final class RecipeOrganizationModelTests: XCTestCase {
   func testLocalPreferencesFilteringDropsAndExpansionSurviveRelaunch() async throws {
     let fixture = try makeTestUserDefaults(suiteNamePrefix: "organization")
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeOrganizationRepository(modelContainer: container)
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeOrganizationRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(ownerID: KitchenOwner.ID(rawValue: "owner-a"), name: "Home")
     try recipes.save(kitchen)
     let recipe = try RecipeEditor(repository: recipes).create(in: kitchen.id, from: RecipeDraft(title: "Soup"))
@@ -150,8 +150,8 @@ final class RecipeOrganizationModelTests: XCTestCase {
     let fixture = try makeTestUserDefaults(suiteNamePrefix: "organization-collision")
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
     let kitchen = Kitchen(name: "Home")
-    try SwiftDataRecipeRepository(modelContainer: container).save(kitchen)
-    let repository = SwiftDataRecipeOrganizationRepository(modelContainer: container)
+    try CoreDataRecipeRepository(modelContainer: container).save(kitchen)
+    let repository = CoreDataRecipeOrganizationRepository(modelContainer: container)
     let observed = try repository.load(in: kitchen.id)
     try repository.accept(observed.prepare(folder: .create(id: Folder.ID(), name: "Meals", parentID: nil)))
     try repository.accept(observed.prepare(folder: .create(id: Folder.ID(), name: "meals", parentID: nil)))
@@ -179,8 +179,8 @@ final class RecipeOrganizationModelTests: XCTestCase {
     let fixture = try makeTestUserDefaults(suiteNamePrefix: "organization-drops")
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
     let kitchen = Kitchen(name: "Home")
-    try SwiftDataRecipeRepository(modelContainer: container).save(kitchen)
-    let repository = SwiftDataRecipeOrganizationRepository(modelContainer: container)
+    try CoreDataRecipeRepository(modelContainer: container).save(kitchen)
+    let repository = CoreDataRecipeOrganizationRepository(modelContainer: container)
     let model = makeOrganizationModel(repository: repository, kitchenID: kitchen.id,
                                        scope: "owner-a", defaults: fixture.defaults)
     let first = Folder.ID(), second = Folder.ID(), firstTag = Tag.ID(), secondTag = Tag.ID()
@@ -211,9 +211,9 @@ final class RecipeOrganizationModelTests: XCTestCase {
     let fixture = try makeTestUserDefaults(suiteNamePrefix: "organization-retry")
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
     let kitchen = Kitchen(name: "Home")
-    try SwiftDataRecipeRepository(modelContainer: container).save(kitchen)
+    try CoreDataRecipeRepository(modelContainer: container).save(kitchen)
     let repository = UncertainOrganizationRepository(
-      base: SwiftDataRecipeOrganizationRepository(modelContainer: container))
+      base: CoreDataRecipeOrganizationRepository(modelContainer: container))
     var model = makeOrganizationModel(
       repository: repository, kitchenID: kitchen.id, scope: "owner-a", defaults: fixture.defaults)
     model.perform { try $0.prepare(tag: .create(id: Tag.ID(), name: "Retained")) }
@@ -225,9 +225,9 @@ final class RecipeOrganizationModelTests: XCTestCase {
       repository: repository, kitchenID: kitchen.id, scope: "owner-a", defaults: fixture.defaults)
     XCTAssertEqual(model.pending, pending)
     let otherContainer = try KitchenMemorySchema.makeContainer(inMemory: true)
-    try SwiftDataRecipeRepository(modelContainer: otherContainer).save(kitchen)
+    try CoreDataRecipeRepository(modelContainer: otherContainer).save(kitchen)
     let otherOwner = makeOrganizationModel(
-      repository: SwiftDataRecipeOrganizationRepository(modelContainer: otherContainer),
+      repository: CoreDataRecipeOrganizationRepository(modelContainer: otherContainer),
       kitchenID: kitchen.id, scope: "owner-b", defaults: fixture.defaults)
     XCTAssertNil(otherOwner.pending)
     otherOwner.retry()
@@ -269,8 +269,8 @@ extension RecipeOrganizationModelTests {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: directory) }
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeOrganizationRepository(modelContainer: container)
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeOrganizationRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
     let owner = KitchenOwner.ID(rawValue: "owner-a")
     let kitchen = Kitchen(ownerID: owner, name: "Home")
     try recipes.save(kitchen)
@@ -309,9 +309,9 @@ extension RecipeOrganizationModelTests {
 
 @MainActor
 private final class UncertainOrganizationRepository: RecipeOrganizationRepository {
-  let base: SwiftDataRecipeOrganizationRepository
+  let base: CoreDataRecipeOrganizationRepository
   var uncertain = true
-  init(base: SwiftDataRecipeOrganizationRepository) { self.base = base }
+  init(base: CoreDataRecipeOrganizationRepository) { self.base = base }
   func load(in kitchenID: Kitchen.ID) throws -> RecipeOrganization { try base.load(in: kitchenID) }
   func accept(_ command: RecipeOrganizationCommand, firstSave: RecipeSaveCommand?) throws {
     try base.accept(command, firstSave: firstSave)

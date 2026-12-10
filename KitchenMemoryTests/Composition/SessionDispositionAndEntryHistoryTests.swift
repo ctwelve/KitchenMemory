@@ -33,7 +33,7 @@ final class SessionDispositionAndEntryHistoryTests: XCTestCase {
     let repository = app.cookingSessionRepository
     let kitchenID = try XCTUnwrap(repository.evidence(id: sessionID)?.roots.first?.kitchenID)
     let boundary = InterruptedProgressHistoryRepository(
-      SwiftDataRecipeOrganizationRepository(modelContainer: app.modelContainer))
+      CoreDataRecipeOrganizationRepository(modelContainer: app.modelContainer))
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: directory) }
     let registry = try OrganizationHistoryRegistry(repository: boundary,
@@ -140,7 +140,7 @@ final class SessionDispositionAndEntryHistoryTests: XCTestCase {
     let directory = testDirectory.appendingPathComponent(String(repeating: "a", count: 64))
     defer { try? FileManager.default.removeItem(at: testDirectory) }
     let boundary = InterruptedProgressHistoryRepository(
-      SwiftDataRecipeOrganizationRepository(modelContainer: app.modelContainer))
+      CoreDataRecipeOrganizationRepository(modelContainer: app.modelContainer))
     let repo = app.cookingSessionRepository
     let kitchenID = try XCTUnwrap(repo.evidence(id: sessionID)?.roots.first?.kitchenID)
     let sceneID = UUID()

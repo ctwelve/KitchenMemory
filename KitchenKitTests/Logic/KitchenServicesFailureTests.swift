@@ -4,7 +4,7 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import XCTest
 
 @MainActor
@@ -45,7 +45,7 @@ final class KitchenServicesFailureTests: XCTestCase {
 
   func testBootstrapConvergesLegacyKitchensOnlyForTheCurrentOwner() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     let legacyKitchenID = Kitchen.ID()
     let recipeID = Recipe.ID()
     let revisionID = RecipeRevision.ID()
@@ -66,7 +66,7 @@ final class KitchenServicesFailureTests: XCTestCase {
     ))
     context.insert(makeRevisionRecord(id: revisionID, recipeID: recipeID))
     try context.save()
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let ownerID = KitchenOwner.ID(rawValue: "cloudkit:production:current-user")
 
     let prepared = try KitchenBootstrapService(repository: repository)
@@ -142,8 +142,8 @@ final class KitchenServicesFailureTests: XCTestCase {
     XCTAssertEqual(try repository.recipes(in: kitchen.id), [stored])
   }
 
-  private func makeRepository() throws -> SwiftDataRecipeRepository {
-    SwiftDataRecipeRepository(
+  private func makeRepository() throws -> CoreDataRecipeRepository {
+    CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
   }

@@ -13,7 +13,7 @@ struct PlannedCookWorkflowTests {
     let fixture = try HistoryFixture(draft: soup)
     defer { fixture.removeFiles() }
     let service = PlannedCooks(kitchenID: fixture.kitchenID, recipeRepository: fixture.recipes,
-                               repository: SwiftDataPlannedCookRepository(modelContainer: fixture.container))
+                               repository: CoreDataPlannedCookRepository(modelContainer: fixture.container))
     let recipe = try #require(try fixture.recipes.recipe(id: fixture.recipeID))
     let onion = try #require(recipe.revision.ingredientSections.first?.ingredients.first?.id)
     let salt = try #require(recipe.revision.ingredientSections.first?.ingredients.last?.id)
@@ -59,7 +59,7 @@ struct PlannedCookWorkflowTests {
     #expect(repeated.requirements.selection == doubled)
     #expect(repeated.ingredients.allSatisfy { $0.decision == .unchecked })
     #expect(repeated.purchases.isEmpty && repeated.sessionLinks.isEmpty)
-    let sessions = SwiftDataCookingSessionRepository(modelContainer: fixture.container)
+    let sessions = CoreDataCookingSessionRepository(modelContainer: fixture.container)
     #expect(try sessions.session(id: finished.id) == .session(finished))
     await history.close()
   }
@@ -93,7 +93,7 @@ struct PlannedCookWorkflowTests {
     let planned = try service.startCooking(id)
     let sessionID = try #require(planned.sessionIDs.first)
     let sessions = CookingSessions(kitchenID: fixture.kitchenID, recipeRepository: fixture.recipes,
-      sessionRepository: SwiftDataCookingSessionRepository(modelContainer: fixture.container))
+      sessionRepository: CoreDataCookingSessionRepository(modelContainer: fixture.container))
     let result = try sessions.perform(.finish(FinishCookingSessionIntention(
       closureID: .init(), sessionID: sessionID, finishedAt: Date(), hasMeaningfulDraft: false
     )))

@@ -51,7 +51,7 @@ final class HistoryReadPresentationTests: XCTestCase {
     app.sessionModel.loadIfNeeded()
     XCTAssertEqual(app.sessionModel.sidebarSessions(for: recipe.recipe.id).map(\.id), [first.id])
 
-    let externalWriter = SwiftDataCookingSessionRepository(modelContainer: app.modelContainer)
+    let externalWriter = CoreDataCookingSessionRepository(modelContainer: app.modelContainer)
     let imported = try makeRoot(121, kitchenID: recipe.recipe.kitchenID, recipeID: recipe.recipe.id)
     try externalWriter.append(.start(imported))
     app.reloadAfterExternalStoreChange()

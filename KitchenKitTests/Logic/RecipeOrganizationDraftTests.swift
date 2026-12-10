@@ -13,8 +13,8 @@ final class RecipeOrganizationDraftTests: XCTestCase {
     defer { try? FileManager.default.removeItem(at: directory) }
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     let container = try KitchenMemorySchema.makeContainer(storeURL: directory.appendingPathComponent("Kitchen.store"))
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
-    let organization = SwiftDataRecipeOrganizationRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
+    let organization = CoreDataRecipeOrganizationRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try recipes.save(kitchen)
     let folder = Folder.ID(), tag = Tag.ID(), secondTag = Tag.ID()
@@ -58,7 +58,7 @@ final class RecipeOrganizationDraftTests: XCTestCase {
 
   func testAbsentAdapterCannotSilentlyDiscardPendingOrganization() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let library = RecipeLibrary(kitchenID: kitchen.id, repository: repository, samples: OrganizationDraftSamples(),

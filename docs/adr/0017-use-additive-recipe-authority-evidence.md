@@ -3,6 +3,10 @@
 - Status: Accepted
 - Date: 2026-09-03
 
+[ADR 0004](0004-apple-persistence-and-portability.md) amended storage on
+2026-12-09. V5 identifies the original evidence contract. Its authority rules
+carry forward into the Core Data model.
+
 Kitchen Memory will represent Recipe creation, Revision ancestry, current
 selection, deletion, restoration, and pruning with immutable additive authority
 evidence behind `RecipeRepository`. Existing Recipe payload rows remain the

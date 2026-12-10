@@ -46,14 +46,14 @@ creates no group or receipt.
 
 KitchenKit owns the typed change, eligibility checks and compensation through
 `RecipeOrganizationHistory` and `RecipeOrganizationHistoryRepository`. The
-SwiftData adapter checks current Recipe, Folder and causal evidence inside the
+Core Data adapter checks current Recipe, Folder and causal evidence inside the
 same transaction that accepts the assignment and its complete-token receipt.
 An exact retained receipt resolves an already accepted outcome before checking
 later interference; recovery does not replay an accepted action.
 
 ### Persistence compatibility
 
-The organization records introduced in V7
+The shared organization records
 carry two additive versioned namespaces: `organization-history-receipts-v1` and
 `organization-history-recoveries-v1`. Their version-1 payloads contain the full
 frozen delivery and outcome witness. The existing `organization-batches`
@@ -68,7 +68,7 @@ frozen delivery. Missing receipts remain unresolved unless rejection is durably
 proved. Recovering a rejected compensation uses the separate recovery receipt
 namespace and retires actionable history instead of inventing Redo. Explicitly
 discarding a proved rejected compensation retains current domain organization.
-These local history files do not replace the authoritative SwiftData receipts.
+These local history files do not replace the authoritative Core Data receipts.
 
 ### Scope and invalidation
 
@@ -131,7 +131,7 @@ it cannot deadlock the earlier ordinary retry owner. Normal Entry delivery retai
 newer-draft rules. Native history availability also consults unresolved Session
 work; final delivery repeats this admission check.
 
-Within one SwiftData transaction, acceptance checks owner/Kitchen scope, Active
+Within one Core Data transaction, acceptance checks owner/Kitchen scope, Active
 lifecycle, ordinary disposition, target validity, exact prior progress, and the
 expected Session evidence. It appends the Fact and complete-token receipt
 together. Receipt lookup precedes eligibility, so an accepted reply loss can be

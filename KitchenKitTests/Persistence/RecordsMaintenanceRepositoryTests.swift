@@ -4,7 +4,7 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import XCTest
 
 @MainActor
@@ -14,7 +14,7 @@ final class RecordsMaintenanceRepositoryTests: XCTestCase {
   func testRecipeSweepsResumePastIneligibleCandidates() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
     let kitchen = Kitchen(name: "Home")
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
     try recipes.save(kitchen)
     let maintenance = RecordsMaintenanceRepository(modelContainer: container, kitchenID: kitchen.id, batchSize: 1)
     for _ in 0..<2 {
@@ -56,8 +56,8 @@ final class RecordsMaintenanceRepositoryTests: XCTestCase {
   func testOrganizationProgressIsIndependentOfStoreSizeAndReusesItsCheckpoint() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
     let kitchen = Kitchen(name: "Home")
-    try SwiftDataRecipeRepository(modelContainer: container).save(kitchen)
-    let writer = ModelContext(container)
+    try CoreDataRecipeRepository(modelContainer: container).save(kitchen)
+    let writer = container.newSiblingContext()
     for _ in 0..<4_097 {
       writer.insert(SessionFactRecord(id: UUID(), sessionID: UUID(), kitchenID: kitchen.id.rawValue,
         kind: "pending", targetSnapshotElementID: nil, authoredAt: date,
@@ -70,29 +70,29 @@ final class RecordsMaintenanceRepositoryTests: XCTestCase {
       writer.insert(try OrganizationActionRecord(action: action, kitchenID: kitchen.id, namespace: "tags"))
     }
     try writer.save()
-    XCTAssertGreaterThan(try writer.fetch(FetchDescriptor<OrganizationActionRecord>())
+    XCTAssertGreaterThan(try writer.fetch(OrganizationActionRecord.request())
       .reduce(0, { $0 + $1.payloadData.count }), 512_000)
     let now = date.addingTimeInterval(40 * 86_400)
     let maintenance = RecordsMaintenanceRepository(modelContainer: container, kitchenID: kitchen.id, batchSize: 32)
     XCTAssertNotNil(try maintenance.run(.tags, at: now, after: nil))
-    XCTAssertEqual(try ModelContext(container).fetchCount(FetchDescriptor<OrganizationActionRecord>()), 868)
+    XCTAssertEqual(try container.newSiblingContext().count(for: OrganizationActionRecord.request()), 868)
     XCTAssertNotNil(try maintenance.run(.tags, at: now, after: "remaining"))
-    XCTAssertEqual(try ModelContext(container).fetchCount(FetchDescriptor<OrganizationActionRecord>()), 836)
-    XCTAssertEqual(try ModelContext(container).fetchCount(FetchDescriptor<OrganizationCheckpointRecord>()), 1)
+    XCTAssertEqual(try container.newSiblingContext().count(for: OrganizationActionRecord.request()), 836)
+    XCTAssertEqual(try container.newSiblingContext().count(for: OrganizationCheckpointRecord.request()), 1)
     let resumed = RecordsMaintenanceRepository(modelContainer: container, kitchenID: kitchen.id, batchSize: 1_000)
     XCTAssertTrue(try resumed.run(.tags, at: now))
-    XCTAssertEqual(try SwiftDataTagRepository(modelContainer: container).library(in: kitchen.id).tags.count, 900)
-    XCTAssertEqual(try ModelContext(container).fetchCount(FetchDescriptor<SessionFactRecord>()), 4_097)
+    XCTAssertEqual(try CoreDataTagRepository(modelContainer: container).library(in: kitchen.id).tags.count, 900)
+    XCTAssertEqual(try container.newSiblingContext().count(for: SessionFactRecord.request()), 4_097)
   }
 
   func testFolderAssignmentDependenciesAndMalformedEvidenceAreRetained() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
     let kitchen = Kitchen(name: "Home")
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
     try recipes.save(kitchen)
     let recipe = try RecipeEditor(repository: recipes).create(in: kitchen.id, from: RecipeDraft(title: "Soup"))
-    let folders = SwiftDataFolderRepository(modelContainer: container)
-    let tags = SwiftDataTagRepository(modelContainer: container)
+    let folders = CoreDataFolderRepository(modelContainer: container)
+    let tags = CoreDataTagRepository(modelContainer: container)
     try folders.append(folders.library(in: kitchen.id).prepare(.assign(recipeID: recipe.id, folderID: nil), at: date))
     let tag = Tag.ID()
     try tags.append(tags.library(in: kitchen.id).prepare(.create(id: tag, name: "Meals"), at: date))
@@ -105,43 +105,43 @@ final class RecordsMaintenanceRepositoryTests: XCTestCase {
     XCTAssertTrue(try limited.run(.folders, at: date.addingTimeInterval(40 * 86_400)))
     XCTAssertTrue(try maintenance.run(.folderOrphans, at: date))
     XCTAssertTrue(try maintenance.run(.tagOrphans, at: date))
-    let context = ModelContext(container)
-    let record = try XCTUnwrap(context.fetch(FetchDescriptor<OrganizationActionRecord>()).first)
+    let context = container.newSiblingContext()
+    let record = try XCTUnwrap(context.fetch(OrganizationActionRecord.request()).first)
     record.payloadData = Data(repeating: 0, count: 512_001)
     try context.save()
     let job: RecordsMaintenanceJob = record.namespace == "tags" ? .tagOrphans : .folderOrphans
     XCTAssertThrowsError(try maintenance.run(job, at: date))
-    XCTAssertEqual(try ModelContext(container).fetchCount(FetchDescriptor<OrganizationActionRecord>()), 2)
+    XCTAssertEqual(try container.newSiblingContext().count(for: OrganizationActionRecord.request()), 2)
   }
 
   func testCheckpointMaintenancePreservesReconstructionAndSuppressesOldRawCopies() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
     let kitchen = Kitchen(name: "Home")
-    try SwiftDataRecipeRepository(modelContainer: container).save(kitchen)
-    let tags = SwiftDataTagRepository(modelContainer: container)
+    try CoreDataRecipeRepository(modelContainer: container).save(kitchen)
+    let tags = CoreDataTagRepository(modelContainer: container)
     let id = Tag.ID()
     let create = try tags.library(in: kitchen.id).prepare(.create(id: id, name: "Meals"), at: date)
     try tags.append(create)
     let maintenance = RecordsMaintenanceRepository(modelContainer: container, kitchenID: kitchen.id)
     XCTAssertTrue(try maintenance.run(.tags, at: date.addingTimeInterval(29 * 86_400)))
-    XCTAssertEqual(try ModelContext(container).fetchCount(FetchDescriptor<OrganizationActionRecord>()), 1)
+    XCTAssertEqual(try container.newSiblingContext().count(for: OrganizationActionRecord.request()), 1)
     XCTAssertTrue(try maintenance.run(.tags, at: date.addingTimeInterval(30 * 86_400)))
     let rename = try tags.library(in: kitchen.id).prepare(.rename(id: id, name: "Dinners"),
       at: date.addingTimeInterval(31 * 86_400))
     try tags.append(rename)
     XCTAssertTrue(try maintenance.run(.tags, at: date.addingTimeInterval(61 * 86_400)))
     let expected = try tags.library(in: kitchen.id).tags
-    let writer = ModelContext(container)
+    let writer = container.newSiblingContext()
     writer.insert(try OrganizationActionRecord(action: create.action, kitchenID: kitchen.id, namespace: "tags"))
     try writer.save()
     XCTAssertTrue(try maintenance.run(.tagOrphans, at: date.addingTimeInterval(365 * 86_400)))
-    XCTAssertEqual(try ModelContext(container).fetchCount(FetchDescriptor<OrganizationActionRecord>()), 1)
+    XCTAssertEqual(try container.newSiblingContext().count(for: OrganizationActionRecord.request()), 1)
     XCTAssertTrue(try maintenance.run(.tagOrphans, at: date.addingTimeInterval(366 * 86_400)))
-    XCTAssertEqual(try ModelContext(container).fetchCount(FetchDescriptor<OrganizationActionRecord>()), 0)
+    XCTAssertEqual(try container.newSiblingContext().count(for: OrganizationActionRecord.request()), 0)
     XCTAssertTrue(try maintenance.run(.tagCheckpoints, at: date.addingTimeInterval(400 * 86_400)))
-    XCTAssertEqual(try ModelContext(container).fetchCount(FetchDescriptor<OrganizationCheckpointRecord>()), 2)
+    XCTAssertEqual(try container.newSiblingContext().count(for: OrganizationCheckpointRecord.request()), 2)
     XCTAssertTrue(try maintenance.run(.tagCheckpoints, at: date.addingTimeInterval(2_000 * 86_400)))
-    XCTAssertEqual(try ModelContext(container).fetchCount(FetchDescriptor<OrganizationCheckpointRecord>()), 1)
+    XCTAssertEqual(try container.newSiblingContext().count(for: OrganizationCheckpointRecord.request()), 1)
     XCTAssertEqual(try tags.library(in: kitchen.id).tags, expected)
     try tags.append(create)
     XCTAssertEqual(try tags.library(in: kitchen.id).tags, expected)

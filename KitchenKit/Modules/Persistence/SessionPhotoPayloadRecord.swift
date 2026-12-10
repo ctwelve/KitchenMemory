@@ -2,18 +2,20 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 
 /// The independently synchronized private payload. Photo Facts carry its logical reference.
-@Model final class SessionPhotoPayloadRecord {
-  var kitchenID: UUID = UUID()
-  var sessionID: UUID = UUID()
-  var photoID: UUID = UUID()
-  var digest: Data = Data()
-  @Attribute(.externalStorage) var jpeg: Data?
+@objc(SessionPhotoPayloadRecord)
+final class SessionPhotoPayloadRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var kitchenID: UUID
+  @NSManaged var sessionID: UUID
+  @NSManaged var photoID: UUID
+  @NSManaged var digest: Data
+  @NSManaged var jpeg: Data?
 
-  init(_ evidence: SessionPhotoPayloadEvidence) {
+  convenience init(_ evidence: SessionPhotoPayloadEvidence) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     kitchenID = evidence.kitchenID.rawValue
     sessionID = evidence.sessionID.rawValue
     photoID = evidence.photoID.rawValue

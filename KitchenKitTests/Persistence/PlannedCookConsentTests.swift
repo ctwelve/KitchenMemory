@@ -13,7 +13,7 @@ struct PlannedCookConsentTests {
     defer { fixture.removeFiles() }
     let service = PlannedCooks(
       kitchenID: fixture.kitchenID, recipeRepository: fixture.recipes,
-      repository: SwiftDataPlannedCookRepository(modelContainer: fixture.container)
+      repository: CoreDataPlannedCookRepository(modelContainer: fixture.container)
     )
     let recipe = try #require(try fixture.recipes.recipe(id: fixture.recipeID))
     let plan = try service.create(id: .init(), selection: .init(recipeID: recipe.id, revisionID: recipe.revision.id))
@@ -40,7 +40,7 @@ struct PlannedCookConsentTests {
     defer { fixture.removeFiles() }
     let service = PlannedCooks(
       kitchenID: fixture.kitchenID, recipeRepository: fixture.recipes,
-      repository: SwiftDataPlannedCookRepository(modelContainer: fixture.container)
+      repository: CoreDataPlannedCookRepository(modelContainer: fixture.container)
     )
     let recipe = try #require(try fixture.recipes.recipe(id: fixture.recipeID))
     let displayed = try service.create(
@@ -68,7 +68,7 @@ struct PlannedCookConsentTests {
     let fixture = try HistoryFixture(draft: RecipeDraft(title: "Soup", ingredientLines: ["onions"]))
     defer { fixture.removeFiles() }
     let plans = PlannedCooks(kitchenID: fixture.kitchenID, recipeRepository: fixture.recipes,
-      repository: SwiftDataPlannedCookRepository(modelContainer: fixture.container))
+      repository: CoreDataPlannedCookRepository(modelContainer: fixture.container))
     let recipe = try #require(try fixture.recipes.recipe(id: fixture.recipeID))
     let plan = try plans.create(id: .init(), selection: .init(recipeID: recipe.id, revisionID: recipe.revision.id))
     let row = try #require(plan.ingredients.first?.id)

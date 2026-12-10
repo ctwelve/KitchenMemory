@@ -4,7 +4,7 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import Testing
 
 @MainActor
@@ -80,16 +80,16 @@ struct PlannedCookEvidenceAcceptanceTests {
 
   @Test func rehydrationRejectsCorruptEnvelopesAndMisroutedPayloads() throws {
     let model = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataPlannedCookRepository(modelContainer: model)
+    let repository = CoreDataPlannedCookRepository(modelContainer: model)
     let kitchen = Kitchen(name: "Kitchen")
-    let recipes = SwiftDataRecipeRepository(modelContainer: model)
+    let recipes = CoreDataRecipeRepository(modelContainer: model)
     try recipes.save(kitchen)
     let recipe = try RecipeEditor(repository: recipes).create(in: kitchen.id, from: RecipeDraft(title: "Soup"))
     let service = PlannedCooks(kitchenID: kitchen.id, recipeRepository: recipes, repository: repository)
     let selected = PlannedCookSelection(recipeID: recipe.id, revisionID: recipe.revision.id)
     let plan = try service.create(id: .init(), selection: selected)
-    let writer = ModelContext(model)
-    let row = try #require(try writer.fetch(FetchDescriptor<PlannedCookEvidenceRecord>()).first)
+    let writer = model.newSiblingContext()
+    let row = try #require(try writer.fetch(PlannedCookEvidenceRecord.request()).first)
     let correctDigest = row.payloadDigest
     row.payloadDigest = Data([0])
     try writer.save()
@@ -168,20 +168,20 @@ extension PlannedCookEvidenceAcceptanceTests {
   @Test func aLegacyRecipeWithAmbiguousIngredientIdentityCannotBePinned() throws {
     let model = try KitchenMemorySchema.makeContainer(inMemory: true)
     let kitchen = Kitchen(name: "Kitchen")
-    let recipes = SwiftDataRecipeRepository(modelContainer: model)
+    let recipes = CoreDataRecipeRepository(modelContainer: model)
     try recipes.save(kitchen)
     let row = RecipeIngredient(originalText: "oil")
     let revision = RecipeRevision(recipeID: .init(), revisionNumber: 1, title: "Legacy soup",
                                  ingredientSections: [.init(ingredients: [row]), .init(ingredients: [row])])
     // Historical compatibility rows have no V5 manifest to reject duplicate cross-section IDs.
-    let writer = ModelContext(model)
+    let writer = model.newSiblingContext()
     writer.insert(RecipeRecord(id: revision.recipeID.rawValue, kitchenID: kitchen.id.rawValue,
                                currentRevisionID: revision.id.rawValue))
     try RecipePayloadStore(context: writer).replace(revision)
     try writer.save()
 
     let service = PlannedCooks(kitchenID: kitchen.id, recipeRepository: recipes,
-                               repository: SwiftDataPlannedCookRepository(modelContainer: model))
+                               repository: CoreDataPlannedCookRepository(modelContainer: model))
     #expect(throws: PlannedCookError.invalidRetainedEvidence) {
       try service.create(id: .init(), selection: .init(recipeID: revision.recipeID, revisionID: revision.id))
     }

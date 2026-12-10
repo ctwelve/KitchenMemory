@@ -434,12 +434,8 @@ fetch. Login-gated or client-rendered pages can therefore fail even when the
 person can see a recipe in Safari. The existing importer and draft store
 remain the authority for whether enough work was captured for review.
 
-For an inbox-only App Group, verify existing SwiftData store placement before
-signing or staging any upgrade. The current schema configuration omits the
-`groupContainer` argument, which the installed SDK defaults to `.automatic`.
-[Apple documents](https://developer.apple.com/documentation/coredata/adopting-swiftdata-for-a-core-data-app)
-that enabling App Groups can change the default store location and copy
-an existing store. Keep the Recipe store and draft document app-owned, and
+For an inbox-only App Group, verify the Core Data store URL before and after
+enabling the entitlement. Keep the Recipe store and draft document app-owned, and
 verify upgrade and restore behavior before deploying a new entitlement.
 The app's [App Groups entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.application-groups)
 must match the extension's for the inbox.

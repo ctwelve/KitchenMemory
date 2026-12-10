@@ -5,7 +5,7 @@
 import CryptoKit
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import Testing
 
 @MainActor
@@ -43,7 +43,7 @@ struct SmartFolderEvidenceBoundaryTests {
     var old = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(original)) as? [String: Any])
     old["version"] = 0
     let unsupported = try JSONDecoder().decode(SmartFolderQuery.self, from: JSONSerialization.data(withJSONObject: old))
-    let projection = try SwiftDataRecipeOrganizationRepository(modelContainer: fixture.container)
+    let projection = try CoreDataRecipeOrganizationRepository(modelContainer: fixture.container)
       .load(in: fixture.kitchenID)
     #expect(unsupported.resolution(in: projection) == .unsupportedVersion)
     #expect(unsupported.matches([], organization: projection) == nil)
@@ -80,7 +80,7 @@ struct SmartFolderEvidenceBoundaryTests {
     try fixture.insert(update) { try Self.futureQuery(in: $0, scope: "north") }
 
     let folders = try fixture.service.load()
-    let organization = try SwiftDataRecipeOrganizationRepository(modelContainer: fixture.container)
+    let organization = try CoreDataRecipeOrganizationRepository(modelContainer: fixture.container)
       .load(in: fixture.kitchenID)
     let available = try #require(folders.first { $0.id == availableID }?.definition?.query)
     #expect(available.resolution(in: organization) == .resolved)
@@ -124,7 +124,7 @@ struct SmartFolderEvidenceBoundaryTests {
     let operation = SmartFolderOperation(folderID: fixture.id, parents: [], choice: .definition(fixture.definition))
     try fixture.insert(operation) { $0.digest = Data() }
     #expect(throws: SmartFolderError.invalidEvidence) { try fixture.service.load() }
-    try SwiftDataKitchenResetRepository(modelContainer: fixture.container).reset(kitchenID: fixture.kitchenID, to: [])
+    try CoreDataKitchenResetRepository(modelContainer: fixture.container).reset(kitchenID: fixture.kitchenID, to: [])
     try fixture.insert(operation) { $0.id = UUID() }
     #expect(throws: SmartFolderError.invalidEvidence) { try fixture.service.load() }
   }
@@ -152,7 +152,7 @@ struct SmartFolderEvidenceBoundaryTests {
     let another = SmartFolderOperation(folderID: fixture.id, parents: [], choice: .deleted)
     try fixture.repository.append(another, in: fixture.kitchenID)
     #expect(throws: SmartFolderError.invalidEvidence) { try fixture.service.load() }
-    try SwiftDataKitchenResetRepository(modelContainer: fixture.container).reset(kitchenID: fixture.kitchenID, to: [])
+    try CoreDataKitchenResetRepository(modelContainer: fixture.container).reset(kitchenID: fixture.kitchenID, to: [])
     try fixture.repository.append(.init(id: root.id, folderID: fixture.id, parents: [root.id],
                                        choice: .definition(fixture.definition)), in: fixture.kitchenID)
     #expect(throws: SmartFolderError.invalidEvidence) { try fixture.service.load() }
@@ -161,7 +161,7 @@ struct SmartFolderEvidenceBoundaryTests {
   private func makeFixture() throws -> Fixture {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
     let kitchen = Kitchen(name: "Kitchen")
-    try SwiftDataRecipeRepository(modelContainer: container).save(kitchen)
+    try CoreDataRecipeRepository(modelContainer: container).save(kitchen)
     let query = SmartFolderQuery(locale: Locale(identifier: "en_US"))
     return .init(container: container, kitchenID: kitchen.id,
       definition: try SmartFolderDefinition(name: "Dinner", query: query))
@@ -190,17 +190,17 @@ struct SmartFolderEvidenceBoundaryTests {
   }
 
   private struct Fixture {
-    let container: ModelContainer
+    let container: NSPersistentContainer
     let kitchenID: Kitchen.ID
     let definition: SmartFolderDefinition
     let id = SmartFolder.ID()
 
-    @MainActor var repository: SwiftDataSmartFolderRepository { .init(modelContainer: container) }
+    @MainActor var repository: CoreDataSmartFolderRepository { .init(modelContainer: container) }
     @MainActor var service: SmartFolders { .init(kitchenID: kitchenID, repository: repository) }
 
     @MainActor func insert(_ operation: SmartFolderOperation,
                            change: (SmartFolderEvidenceRecord) throws -> Void = { _ in }) throws {
-      let context = ModelContext(container)
+      let context = container.newSiblingContext()
       let record = try SmartFolderEvidenceRecord(operation, in: kitchenID)
       try change(record)
       context.insert(record)

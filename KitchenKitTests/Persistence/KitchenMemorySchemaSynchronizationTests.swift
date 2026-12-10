@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: MIT
 
 @testable import KitchenKit
+import CloudKit
 import CoreData
 import Foundation
-import SwiftData
 import XCTest
 
 // Explicit schema manifests make every intentional alpha change reviewable.
@@ -14,59 +14,40 @@ import XCTest
 @MainActor
 // swiftlint:disable:next type_body_length
 final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
-  func testV9AddsOnlySmartFolderOperations() throws {
-    let previous = try XCTUnwrap(NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV8.models))
-    let current = try XCTUnwrap(NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV9.models))
-    let added = Set(current.entitiesByName.keys).subtracting(previous.entitiesByName.keys)
-    XCTAssertEqual(added, ["SmartFolderEvidenceRecord"])
-    let entity = try XCTUnwrap(current.entitiesByName["SmartFolderEvidenceRecord"])
-    XCTAssertEqual(Set(entity.attributesByName.keys),
-      ["id", "folderID", "kitchenID", "formatVersion", "payload", "digest"])
-    XCTAssertTrue(entity.relationshipsByName.isEmpty)
-    XCTAssertTrue(entity.uniquenessConstraints.isEmpty)
-    for entity in previous.entities {
-      XCTAssertEqual(current.entitiesByName[try XCTUnwrap(entity.name)]?.versionHash, entity.versionHash)
+  func testCompiledModelContainsAllPersonalLibraryEntities() throws {
+    let model = try KitchenMemorySchema.loadModel()
+    XCTAssertEqual(model.versionIdentifiers, ["KitchenMemoryV1"])
+    XCTAssertEqual(Set(model.entitiesByName.keys), [
+      "KitchenRecord", "KitchenOwnershipRecord", "RecipeRecord", "RecipeRevisionRecord",
+      "RecipeDeletionRecord", "RecipeDeletionResolutionRecord", "RecipeMediaRecord",
+      "EquipmentRecord", "IngredientSectionRecord", "RecipeIngredientRecord",
+      "InstructionSectionRecord", "InstructionStepRecord", "RecipeImagePayloadRecord",
+      "RecipeSaveRecord", "RecipeSelectionRecord", "RecipePruneRecord",
+      "CookingSessionRecord", "SessionFactRecord", "SessionClosureRecord",
+      "SessionDeletionRecord", "SessionDeletionResolutionRecord", "OrganizationActionRecord",
+      "OrganizationCheckpointRecord", "PlannedCookEvidenceRecord", "SmartFolderEvidenceRecord",
+      "SessionPhotoPayloadRecord",
+    ])
+    for entity in model.entities {
+      XCTAssertTrue(entity.relationshipsByName.isEmpty)
+      XCTAssertTrue(entity.uniquenessConstraints.isEmpty)
+      for attribute in entity.attributesByName.values {
+        XCTAssertTrue(attribute.isOptional || attribute.defaultValue != nil,
+          "\(entity.name ?? "").\(attribute.name) needs a CloudKit default")
+      }
     }
   }
 
-  func testV10AddsOnlySessionPhotoPayloads() throws {
-    let previous = try XCTUnwrap(NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV9.models))
-    let current = try XCTUnwrap(NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV10.models))
-    let added = Set(current.entitiesByName.keys).subtracting(previous.entitiesByName.keys)
-    XCTAssertEqual(added, ["SessionPhotoPayloadRecord"])
-    let entity = try XCTUnwrap(current.entitiesByName["SessionPhotoPayloadRecord"])
-    XCTAssertEqual(Set(entity.attributesByName.keys),
-      ["kitchenID", "sessionID", "photoID", "digest", "jpeg"])
-    XCTAssertTrue(entity.relationshipsByName.isEmpty)
-    XCTAssertTrue(entity.uniquenessConstraints.isEmpty)
-    for entity in previous.entities {
-      XCTAssertEqual(current.entitiesByName[try XCTUnwrap(entity.name)]?.versionHash, entity.versionHash)
-    }
-  }
-
-  func testV8AddsScalarPlannedCookEvidenceWithoutChangingV7Entities() throws {
-    let previous = try XCTUnwrap(NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV7.models))
-    let current = try XCTUnwrap(NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV8.models))
-    let expected: Set<String> = [
-      "id", "planID", "recipeID", "kitchenID", "formatVersion", "payloadData", "payloadDigest",
-    ]
-    let record = try XCTUnwrap(current.entitiesByName["PlannedCookEvidenceRecord"])
-
-    XCTAssertEqual(
-      Set(current.entitiesByName.keys).subtracting(previous.entitiesByName.keys), ["PlannedCookEvidenceRecord"]
-    )
-    XCTAssertEqual(Set(record.attributesByName.keys), expected)
-    XCTAssertTrue(record.relationshipsByName.isEmpty)
-    XCTAssertTrue(record.uniquenessConstraints.isEmpty)
-    for entity in previous.entities {
-      XCTAssertEqual(current.entitiesByName[try XCTUnwrap(entity.name)]?.versionHash, entity.versionHash)
-    }
-  }
-
-  func testV7AddsOnlyScalarOrganizationEvidenceAndPreservesV6Entities() throws {
-    let previous = try XCTUnwrap(NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV6.models))
-    let current = try XCTUnwrap(NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV7.models))
+  func testCompiledModelPreservesEvidenceAndExternalPayloadFields() throws {
+    let current = try KitchenMemorySchema.loadModel()
     let fields: [String: Set<String>] = [
+      "SmartFolderEvidenceRecord": ["id", "folderID", "kitchenID", "formatVersion", "payload", "digest"],
+      "SessionPhotoPayloadRecord": ["kitchenID", "sessionID", "photoID", "digest", "jpeg"],
+      "PlannedCookEvidenceRecord": [
+        "id", "planID", "recipeID", "kitchenID", "formatVersion", "payloadData", "payloadDigest",
+      ],
+      "KitchenOwnershipRecord": ["id", "kitchenID", "ownerID"],
+      "RecipeImagePayloadRecord": ["revisionID", "mediaID", "imageData"],
       "OrganizationActionRecord": [
         "id", "kitchenID", "namespace", "authoredAt", "formatVersion", "payloadData", "payloadDigest",
       ],
@@ -75,55 +56,21 @@ final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
         "formatVersion", "checkpointData", "checkpointDigest",
       ],
     ]
-    XCTAssertEqual(Set(current.entitiesByName.keys).subtracting(previous.entitiesByName.keys), Set(fields.keys))
-    for entity in previous.entities {
-      XCTAssertEqual(current.entitiesByName[try XCTUnwrap(entity.name)]?.versionHash, entity.versionHash)
-    }
     for (name, expected) in fields {
       let entity = try XCTUnwrap(current.entitiesByName[name])
       XCTAssertEqual(Set(entity.attributesByName.keys), expected)
       XCTAssertTrue(entity.relationshipsByName.isEmpty)
       XCTAssertTrue(entity.uniquenessConstraints.isEmpty)
     }
+    for (record, field) in [("RecipeImagePayloadRecord", "imageData"), ("SessionPhotoPayloadRecord", "jpeg")] {
+      let attribute = try XCTUnwrap(current.entitiesByName[record]?.attributesByName[field])
+      XCTAssertTrue(attribute.isOptional)
+      XCTAssertTrue(attribute.allowsExternalBinaryDataStorage)
+    }
   }
 
-  func testV6AddsOnlyOptionalExternalImagePayloads() throws {
-    let old = Set(KitchenMemorySchemaV5.models.map { String(describing: $0) })
-    let current = Set(KitchenMemorySchemaV6.models.map { String(describing: $0) })
-    XCTAssertEqual(current.subtracting(old), ["RecipeImagePayloadRecord"])
-    let model = try XCTUnwrap(NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV6.models))
-    let entity = try XCTUnwrap(model.entitiesByName["RecipeImagePayloadRecord"])
-    XCTAssertEqual(Set(entity.attributesByName.keys), ["revisionID", "mediaID", "imageData"])
-    XCTAssertTrue(entity.relationshipsByName.isEmpty)
-    XCTAssertTrue(entity.uniquenessConstraints.isEmpty)
-    XCTAssertTrue(try XCTUnwrap(entity.attributesByName["imageData"]).isOptional)
-    XCTAssertTrue(try XCTUnwrap(entity.attributesByName["imageData"]).allowsExternalBinaryDataStorage)
-  }
-
-  func testV4AddsOnlyKitchenOwnershipEvidence() throws {
-    let v3Names = Set(KitchenMemorySchemaV3.models.map { String(describing: $0) })
-    let v4Names = Set(KitchenMemorySchemaV4.models.map { String(describing: $0) })
-
-    XCTAssertEqual(v4Names.subtracting(v3Names), ["KitchenOwnershipRecord"])
-    XCTAssertEqual(KitchenMemorySchemaV4.models.count, KitchenMemorySchemaV3.models.count + 1)
-    let model = try XCTUnwrap(
-      NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV4.models)
-    )
-    let entity = try XCTUnwrap(model.entitiesByName["KitchenOwnershipRecord"])
-    XCTAssertEqual(Set(entity.attributesByName.keys), ["id", "kitchenID", "ownerID"])
-    XCTAssertTrue(entity.relationshipsByName.isEmpty)
-  }
-
-  func testV5AddsTheFrozenRecipeAuthorityShape() throws {
-    let v4Names = Set(KitchenMemorySchemaV4.models.map { String(describing: $0) })
-    let v5Names = Set(KitchenMemorySchemaV5.models.map { String(describing: $0) })
-    XCTAssertEqual(v5Names.subtracting(v4Names), [
-      "RecipePruneRecord", "RecipeSaveRecord", "RecipeSelectionRecord",
-    ])
-
-    let model = try XCTUnwrap(
-      NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV5.models)
-    )
+  func testRecipeAuthorityShape() throws {
+    let model = try KitchenMemorySchema.loadModel()
     let expectedFields: [String: Set<String>] = [
       "RecipeSaveRecord": [
         "id", "kitchenID", "recipeID", "revisionID", "savedAt",
@@ -154,7 +101,7 @@ final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
 
   // Every assignment is part of the frozen persistence contract.
   // swiftlint:disable:next function_body_length
-  func testV5RecipeAuthorityInitializersPreserveEveryFrozenField() throws {
+  func testRecipeAuthorityInitializersPreserveEveryFrozenField() throws {
     let kitchenID = try XCTUnwrap(
       UUID(uuidString: "00000000-0000-0000-0000-000000000001")
     )
@@ -235,27 +182,8 @@ final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
     XCTAssertEqual(prune.frontierDigest, thirdData)
   }
 
-  func testV3AddsExactlyTheFiveFrozenCookingSessionRecordFamilies() {
-    let v2Names = Set(KitchenMemorySchemaV2.models.map { String(describing: $0) })
-    let v3Names = Set(KitchenMemorySchemaV3.models.map { String(describing: $0) })
-
-    XCTAssertEqual(
-      v3Names.subtracting(v2Names),
-      [
-        "CookingSessionRecord",
-        "SessionClosureRecord",
-        "SessionDeletionRecord",
-        "SessionDeletionResolutionRecord",
-        "SessionFactRecord",
-      ]
-    )
-    XCTAssertEqual(KitchenMemorySchemaV3.models.count, KitchenMemorySchemaV2.models.count + 5)
-  }
-
-  func testV3GeneratedSessionSchemaMatchesTheFrozenPhysicalContract() throws {
-    let model = try XCTUnwrap(
-      NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV3.models)
-    )
+  func testSessionSchemaMatchesThePhysicalContract() throws {
+    let model = try KitchenMemorySchema.loadModel()
     let expectedFields: [String: Set<String>] = [
       "CookingSessionRecord": [
         "id", "kitchenID", "recipeID", "recipeRevisionID", "startedAt",
@@ -300,10 +228,8 @@ final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
 
   // Keeping the complete released manifest together makes field drift visible.
   // swiftlint:disable:next function_body_length
-  func testGeneratedV1AndV2ModelIncludesDeclaredAlphaPayloadFields() throws {
-    let model = try XCTUnwrap(
-      NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV2.models)
-    )
+  func testRecipeModelIncludesDeclaredPayloadFields() throws {
+    let model = try KitchenMemorySchema.loadModel()
     let expectedTypes: [String: [String: NSAttributeType]] = [
       "KitchenRecord": ["id": .UUIDAttributeType, "name": .stringAttributeType],
       "RecipeRecord": [
@@ -386,7 +312,6 @@ final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
       "RecipeDeletionResolutionRecord": ["kitchenID", "restoredAt"],
     ]
 
-    XCTAssertEqual(Set(model.entitiesByName.keys), Set(expectedTypes.keys))
     for (entityName, fields) in expectedTypes {
       let entity = try XCTUnwrap(model.entitiesByName[entityName])
       XCTAssertEqual(Set(entity.attributesByName.keys), Set(fields.keys), entityName)
@@ -410,44 +335,42 @@ final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
 
   func testLocalConfigurationDisablesCloudKit() throws {
     let configuration = try KitchenMemorySchema.makeConfiguration(
-      schema: Schema(versionedSchema: KitchenMemorySchemaV1.self),
       inMemory: true,
       storeURL: nil,
       synchronization: .localOnly
     )
 
-    XCTAssertTrue(configuration.isStoredInMemoryOnly)
-    XCTAssertNil(configuration.cloudKitContainerIdentifier)
+    XCTAssertEqual(configuration.type, NSInMemoryStoreType)
+    XCTAssertNil(configuration.cloudKitContainerOptions?.containerIdentifier)
   }
 
   func testPersonalCloudConfigurationUsesTheNamedPrivateContainer() throws {
     let configuration = try KitchenMemorySchema.makeConfiguration(
-      schema: Schema(versionedSchema: KitchenMemorySchemaV1.self),
       inMemory: false,
       storeURL: nil,
       synchronization: .personalCloud(containerIdentifier: "iCloud.example.Kitchen")
     )
 
-    XCTAssertFalse(configuration.isStoredInMemoryOnly)
-    XCTAssertEqual(configuration.cloudKitContainerIdentifier, "iCloud.example.Kitchen")
+    XCTAssertEqual(configuration.type, NSSQLiteStoreType)
+    XCTAssertEqual(configuration.cloudKitContainerOptions?.containerIdentifier, "iCloud.example.Kitchen")
   }
 
   func testLocalAndPersonalCloudConfigurationsUseTheSameDurableStore() throws {
-    let schema = Schema(versionedSchema: KitchenMemorySchemaV2.self)
     let localConfiguration = try KitchenMemorySchema.makeConfiguration(
-      schema: schema,
       inMemory: false,
       storeURL: nil,
       synchronization: .localOnly
     )
     let cloudConfiguration = try KitchenMemorySchema.makeConfiguration(
-      schema: schema,
       inMemory: false,
       storeURL: nil,
       synchronization: .personalCloud(containerIdentifier: "iCloud.example.Kitchen")
     )
 
-    XCTAssertEqual(localConfiguration.url, cloudConfiguration.url)
+    XCTAssertEqual(try XCTUnwrap(localConfiguration.url), cloudConfiguration.url)
+    XCTAssertEqual(cloudConfiguration.cloudKitContainerOptions?.databaseScope, .private)
+    XCTAssertEqual(localConfiguration.options[NSPersistentHistoryTrackingKey] as? Bool, true)
+    XCTAssertEqual(cloudConfiguration.options[NSPersistentStoreRemoteChangeNotificationPostOptionKey] as? Bool, true)
   }
 
   func testLocalOnlyChangesRemainInHistoryForFutureCloudReconnection() throws {
@@ -460,24 +383,21 @@ final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
 
     do {
       let container = try KitchenMemorySchema.makeContainer(storeURL: storeURL)
-      let repository = SwiftDataRecipeRepository(modelContainer: container)
+      let repository = CoreDataRecipeRepository(modelContainer: container)
       try repository.save(Kitchen(name: "Offline kitchen"))
     }
 
     let reopenedContainer = try KitchenMemorySchema.makeContainer(storeURL: storeURL)
-    let history = try ModelContext(reopenedContainer).fetchHistory(
-      HistoryDescriptor<DefaultHistoryTransaction>()
-    )
-
+    let request = NSPersistentHistoryChangeRequest.fetchHistory(after: nil as NSPersistentHistoryToken?)
+    let result = try reopenedContainer.viewContext.execute(request) as? NSPersistentHistoryResult
+    let history = try XCTUnwrap(result?.result as? [NSPersistentHistoryTransaction])
     XCTAssertFalse(history.isEmpty)
   }
 
   func testPersonalCloudRejectsDisposableAndExplicitlyLocatedStores() throws {
-    let schema = Schema(versionedSchema: KitchenMemorySchemaV1.self)
     let temporaryURL = FileManager.default.temporaryDirectory.appending(path: "Kitchen.store")
 
     XCTAssertThrowsError(try KitchenMemorySchema.makeConfiguration(
-      schema: schema,
       inMemory: true,
       storeURL: nil,
       synchronization: .personalCloud(containerIdentifier: "iCloud.example.Kitchen")
@@ -488,7 +408,6 @@ final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
       )
     }
     XCTAssertThrowsError(try KitchenMemorySchema.makeConfiguration(
-      schema: schema,
       inMemory: false,
       storeURL: temporaryURL,
       synchronization: .personalCloud(containerIdentifier: "iCloud.example.Kitchen")
@@ -503,138 +422,105 @@ final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
   func testExplicitLocalStoreRetainsItsRequestedURL() throws {
     let storeURL = FileManager.default.temporaryDirectory.appending(path: "Explicit.store")
     let configuration = try KitchenMemorySchema.makeConfiguration(
-      schema: Schema(versionedSchema: KitchenMemorySchemaV1.self),
       inMemory: false,
       storeURL: storeURL,
       synchronization: .localOnly
     )
 
     XCTAssertEqual(configuration.url, storeURL)
-    XCTAssertNil(configuration.cloudKitContainerIdentifier)
+    XCTAssertNil(configuration.cloudKitContainerOptions?.containerIdentifier)
   }
 
-  func testReleasedV1StoreMigratesWithoutChangingRecipeContent() throws {
-    let fixture = try MigrationFixtureStore.make(version: .releasedV1, title: "V1 Soup")
+  func testReopeningStorePreservesRecipeContent() throws {
+    let fixture = try DurableFixtureStore.make(restored: false, title: "Soup")
     defer { fixture.remove() }
-    let migratedContainer = try KitchenMemorySchema.makeContainer(storeURL: fixture.storeURL)
-    let repository = SwiftDataRecipeRepository(modelContainer: migratedContainer)
+    let reopenedContainer = try KitchenMemorySchema.makeContainer(storeURL: fixture.storeURL)
+    let repository = CoreDataRecipeRepository(modelContainer: reopenedContainer)
     let stored = try XCTUnwrap(
       repository.recipe(id: Recipe.ID(rawValue: fixture.recipeID))
     )
 
-    XCTAssertEqual(migratedContainer.schema.version, Schema.Version(10, 0, 0))
-    XCTAssertEqual(stored.revision.title, "V1 Soup")
-    try assertFixtureGraph(repository, fixture: fixture, title: "V1 Soup")
+    XCTAssertEqual(reopenedContainer.managedObjectModel.versionIdentifiers, ["KitchenMemoryV1"])
+    XCTAssertEqual(stored.revision.title, "Soup")
+    try assertFixtureGraph(repository, fixture: fixture, title: "Soup")
     XCTAssertTrue(
-      try ModelContext(migratedContainer)
-        .fetch(FetchDescriptor<RecipeDeletionRecord>())
+      try reopenedContainer.newSiblingContext()
+        .fetch(RecipeDeletionRecord.request())
         .isEmpty
     )
   }
 
-  func testReleasedV2StoreMigratesWithDeletionAndRestorationEvidenceIntact() throws {
-    let fixture = try MigrationFixtureStore.make(version: .releasedV2, title: "V2 Soup")
+  func testReopeningStorePreservesDeletionAndRestorationEvidence() throws {
+    let fixture = try DurableFixtureStore.make(restored: true, title: "Restored Soup")
     defer { fixture.remove() }
-    let migratedContainer = try KitchenMemorySchema.makeContainer(storeURL: fixture.storeURL)
-    let repository = SwiftDataRecipeRepository(modelContainer: migratedContainer)
+    let reopenedContainer = try KitchenMemorySchema.makeContainer(storeURL: fixture.storeURL)
+    let repository = CoreDataRecipeRepository(modelContainer: reopenedContainer)
 
-    XCTAssertEqual(migratedContainer.schema.version, Schema.Version(10, 0, 0))
+    XCTAssertEqual(reopenedContainer.managedObjectModel.versionIdentifiers, ["KitchenMemoryV1"])
     XCTAssertEqual(
       try repository.recipe(id: Recipe.ID(rawValue: fixture.recipeID))?.revision.title,
-      "V2 Soup"
+      "Restored Soup"
     )
-    try assertFixtureGraph(repository, fixture: fixture, title: "V2 Soup")
-    let context = ModelContext(migratedContainer)
-    XCTAssertEqual(try context.fetch(FetchDescriptor<RecipeDeletionRecord>()).map(\.id), [
+    try assertFixtureGraph(repository, fixture: fixture, title: "Restored Soup")
+    let context = reopenedContainer.newSiblingContext()
+    XCTAssertEqual(try context.fetch(RecipeDeletionRecord.request()).map(\.id), [
       try XCTUnwrap(fixture.deletionID),
     ])
     XCTAssertEqual(
-      try context.fetch(FetchDescriptor<RecipeDeletionResolutionRecord>()).map(\.id),
+      try context.fetch(RecipeDeletionResolutionRecord.request()).map(\.id),
       [try XCTUnwrap(fixture.resolutionID)]
     )
-    XCTAssertTrue(try context.fetch(FetchDescriptor<CookingSessionRecord>()).isEmpty)
+    XCTAssertTrue(try context.fetch(CookingSessionRecord.request()).isEmpty)
   }
 
-  func testReleasedV3StoreMigratesToV4WithoutInventingAnOwner() throws {
+  func testReopeningStoreDoesNotInventAnOwner() throws {
     let directory = FileManager.default.temporaryDirectory
-      .appending(path: "KitchenMemoryV3ToV4Tests")
+      .appending(path: "KitchenMemoryUnownedStoreTests")
       .appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let storeURL = directory.appending(path: "KitchenMemory.store")
     let kitchenID = UUID()
     do {
-      let schema = Schema(versionedSchema: KitchenMemorySchemaV3.self)
-      let configuration = ModelConfiguration(
-        "KitchenMemory",
-        schema: schema,
-        url: storeURL,
-        cloudKitDatabase: .none
-      )
-      let container = try ModelContainer(for: schema, configurations: [configuration])
-      let context = ModelContext(container)
-      context.insert(KitchenRecord(id: kitchenID, name: "V3 Kitchen"))
+      let container = try KitchenMemorySchema.makeContainer(storeURL: storeURL)
+      let context = container.newSiblingContext()
+      context.insert(KitchenRecord(id: kitchenID, name: "Unowned Kitchen"))
       try context.save()
     }
 
-    let migrated = try KitchenMemorySchema.makeContainer(storeURL: storeURL)
-    let repository = SwiftDataRecipeRepository(modelContainer: migrated)
+    let reopened = try KitchenMemorySchema.makeContainer(storeURL: storeURL)
+    let repository = CoreDataRecipeRepository(modelContainer: reopened)
 
-    XCTAssertEqual(migrated.schema.version, Schema.Version(10, 0, 0))
+    XCTAssertEqual(reopened.managedObjectModel.versionIdentifiers, ["KitchenMemoryV1"])
     XCTAssertEqual(
       try repository.kitchen(id: Kitchen.ID(rawValue: kitchenID)),
-      Kitchen(id: Kitchen.ID(rawValue: kitchenID), name: "V3 Kitchen")
+      Kitchen(id: Kitchen.ID(rawValue: kitchenID), name: "Unowned Kitchen")
     )
     XCTAssertTrue(
-      try ModelContext(migrated).fetch(FetchDescriptor<KitchenOwnershipRecord>()).isEmpty
+      try reopened.newSiblingContext().fetch(KitchenOwnershipRecord.request()).isEmpty
     )
   }
 
-  func testInterruptedV2ToV3MigrationLeavesTheReleasedStoreRecoverable() throws {
-    let fixture = try MigrationFixtureStore.make(version: .releasedV2, title: "Interrupted Soup")
+  func testFailedWriteLeavesTheDurableGraphRecoverable() throws {
+    let fixture = try DurableFixtureStore.make(restored: true, title: "Interrupted Soup")
     defer { fixture.remove() }
-    let v3Schema = Schema(versionedSchema: KitchenMemorySchemaV3.self)
-    let interruptedConfiguration = ModelConfiguration(
-      "KitchenMemory",
-      schema: v3Schema,
-      url: fixture.storeURL,
-      cloudKitDatabase: .none
-    )
-
-    XCTAssertThrowsError(try ModelContainer(
-      for: v3Schema,
-      migrationPlan: InterruptedV3MigrationPlan.self,
-      configurations: [interruptedConfiguration]
-    ))
-
     do {
-      let v2Schema = Schema(versionedSchema: KitchenMemorySchemaV2.self)
-      let configuration = ModelConfiguration(
-        "KitchenMemory",
-        schema: v2Schema,
-        url: fixture.storeURL,
-        cloudKitDatabase: .none
-      )
-      let releasedContainer = try ModelContainer(
-        for: v2Schema,
-        configurations: [configuration]
-      )
-      let revisions = try ModelContext(releasedContainer).fetch(
-        FetchDescriptor<RecipeRevisionRecord>()
-      )
-      XCTAssertEqual(
-        Set(revisions.map(\.title)),
-        ["Interrupted Soup", "Original Interrupted Soup"]
-      )
+      let container = try DurableFixtureStore.readOnlyContainer(at: fixture.storeURL)
+      let context = container.newSiblingContext()
+      let revisions = try context.fetch(RecipeRevisionRecord.request())
+      XCTAssertEqual(Set(revisions.map(\.title)), ["Interrupted Soup", "Original Interrupted Soup"])
+      for revision in revisions { context.delete(revision) }
+      XCTAssertThrowsError(try context.save())
+      context.rollback()
     }
-
-    let migratedContainer = try KitchenMemorySchema.makeContainer(storeURL: fixture.storeURL)
-    XCTAssertEqual(migratedContainer.schema.version, Schema.Version(10, 0, 0))
+    let reopened = try KitchenMemorySchema.makeContainer(storeURL: fixture.storeURL)
+    try assertFixtureGraph(CoreDataRecipeRepository(modelContainer: reopened),
+      fixture: fixture, title: "Interrupted Soup")
   }
 
   private func assertFixtureGraph(
-    _ repository: SwiftDataRecipeRepository,
-    fixture: MigrationFixtureStore,
+    _ repository: CoreDataRecipeRepository,
+    fixture: DurableFixtureStore,
     title: String
   ) throws {
     let stored = try XCTUnwrap(repository.recipe(id: Recipe.ID(rawValue: fixture.recipeID)))
@@ -655,27 +541,6 @@ final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
       try repository.revisions(for: Recipe.ID(rawValue: fixture.recipeID)).map(\.id.rawValue),
       [fixture.revisionID, fixture.olderRevisionID]
     )
-  }
-}
-
-private enum InjectedMigrationError: Error, Equatable {
-  case interrupted
-}
-
-private enum InterruptedV3MigrationPlan: SchemaMigrationPlan {
-  static var schemas: [any VersionedSchema.Type] {
-    [KitchenMemorySchemaV2.self, KitchenMemorySchemaV3.self]
-  }
-
-  static var stages: [MigrationStage] {
-    [
-      .custom(
-        fromVersion: KitchenMemorySchemaV2.self,
-        toVersion: KitchenMemorySchemaV3.self,
-        willMigrate: { _ in throw InjectedMigrationError.interrupted },
-        didMigrate: nil
-      ),
-    ]
   }
 }
 

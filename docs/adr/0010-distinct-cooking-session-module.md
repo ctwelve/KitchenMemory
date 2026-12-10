@@ -14,10 +14,12 @@ distinct Cooking Sessions interface and persistence seam remain, but they now
 live in `KitchenKit/Logic` and `KitchenKit/Persistence` rather than a separately
 imported `KitchenMemoryLogic` module.
 
+[ADR 0004](0004-apple-persistence-and-portability.md) amended the persistence adapter choice on 2026-12-09.
+
 `CookingSession` is a top-level aggregate with lifecycle, snapshot, progress,
 terminal-action, and convergence rules that differ from maintained recipes.
 Kitchen Memory will therefore place those rules behind a distinct
-`KitchenMemoryLogic` interface and persistence seam. The SwiftData adapter may
+`KitchenMemoryLogic` interface and persistence seam. The Core Data adapter may
 share the application's model container, but `RecipeRepository` will remain the
 interface for Kitchens, Recipes, and RecipeRevisions rather than growing
 session operations. Starting a session from a recipe revision is the deliberate

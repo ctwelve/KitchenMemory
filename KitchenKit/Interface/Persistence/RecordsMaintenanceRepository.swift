@@ -3,20 +3,20 @@
 // SPDX-License-Identifier: MIT
 
 import Algorithms
+import CoreData
 import Foundation
-import SwiftData
 
 /// One maintenance boundary for accepted Kitchen evidence and retained dependencies.
 /// Each opportunity limits complete aggregate transactions, never dependency evidence.
 @MainActor
 public final class RecordsMaintenanceRepository {
-  private let container: ModelContainer
+  private let container: NSPersistentContainer
   private let kitchenID: Kitchen.ID
   private let batchSize: Int
 
   /// Scopes opportunistic maintenance to one Kitchen and a candidate/removal batch size of at least one.
   /// Batch count is bounded; reconstructing each complete evidence aggregate is not constant-cost.
-  public init(modelContainer: ModelContainer, kitchenID: Kitchen.ID, batchSize: Int = 16) {
+  public init(modelContainer: NSPersistentContainer, kitchenID: Kitchen.ID, batchSize: Int = 16) {
     container = modelContainer
     self.kitchenID = kitchenID
     self.batchSize = max(1, batchSize)
@@ -54,19 +54,19 @@ public final class RecordsMaintenanceRepository {
   }
 
   private func maintainRecipes(at date: Date, after: String?, expireTombstone: Bool) throws -> String? {
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     let identifier = kitchenID.rawValue
     let ids: [UUID]
     if expireTombstone {
-      ids = try context.fetch(FetchDescriptor<RecipePruneRecord>(
-        predicate: #Predicate { $0.kitchenID == identifier }
+      ids = try context.fetch(RecipePruneRecord.request(
+        predicate: NSPredicate(format: "kitchenID == %@", identifier as NSUUID)
       )).map(\.recipeID)
     } else {
-      ids = try context.fetch(FetchDescriptor<RecipeDeletionRecord>(
-        predicate: #Predicate { $0.kitchenID == identifier }
+      ids = try context.fetch(RecipeDeletionRecord.request(
+        predicate: NSPredicate(format: "kitchenID == %@", identifier as NSUUID)
       )).map(\.recipeID)
     }
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     return try maintainPage(ids, after: after, limit: batchSize) { id in
       try repository.maintainRecipeCandidate(.init(rawValue: id), in: kitchenID, at: date,
                                             expireTombstone: expireTombstone)
@@ -75,7 +75,7 @@ public final class RecordsMaintenanceRepository {
 
   private func compactFolders(at date: Date) throws -> String? {
     let before = try rawCount(namespace: "folders")
-    _ = try SwiftDataFolderRepository(modelContainer: container)
+    _ = try CoreDataFolderRepository(modelContainer: container)
       .compact(in: kitchenID, at: date, maximumRemovals: batchSize)
     let after = try rawCount(namespace: "folders")
     return after > 0 && after < before ? "remaining" : nil
@@ -83,7 +83,7 @@ public final class RecordsMaintenanceRepository {
 
   private func compactTags(at date: Date) throws -> String? {
     let before = try rawCount(namespace: "tags")
-    _ = try SwiftDataTagRepository(modelContainer: container)
+    _ = try CoreDataTagRepository(modelContainer: container)
       .compact(in: kitchenID, at: date, maximumRemovals: batchSize)
     let after = try rawCount(namespace: "tags")
     return after > 0 && after < before ? "remaining" : nil
@@ -91,9 +91,9 @@ public final class RecordsMaintenanceRepository {
 
   private func rawCount(namespace: String) throws -> Int {
     let identifier = kitchenID.rawValue
-    return try ModelContext(container).fetchCount(FetchDescriptor<OrganizationActionRecord>(predicate: #Predicate {
-      $0.kitchenID == identifier && $0.namespace == namespace
-    }))
+    return try container.newSiblingContext().count(for: OrganizationActionRecord.request(
+      predicate: NSPredicate(format: "kitchenID == %@ AND namespace == %@", identifier as NSUUID, namespace)
+    ))
   }
 }
 

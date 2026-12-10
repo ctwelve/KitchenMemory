@@ -5,7 +5,6 @@
 import CoreData
 import Foundation
 import KitchenKit
-import SwiftData
 
 @main
 private enum CloudKitProductionSchemaAdmin {
@@ -13,9 +12,17 @@ private enum CloudKitProductionSchemaAdmin {
   static let expectedArguments = ["initialize", "--candidate"]
 
   static func main() {
+    if CommandLine.arguments.dropFirst() == ["schema"] {
+      do { try SchemaInspection.printCurrent() }
+      catch {
+        fputs("Schema inspection failed: \(type(of: error))\n", stderr)
+        exit(1)
+      }
+      return
+    }
     guard CommandLine.arguments.count == 4,
           Array(CommandLine.arguments[1...2]) == expectedArguments else {
-      fputs("Usage: CloudKitProductionSchemaAdmin initialize --candidate <commit>\n", stderr)
+      fputs("Usage: CloudKitProductionSchemaAdmin schema | initialize --candidate <commit>\n", stderr)
       exit(64)
     }
 
@@ -34,13 +41,8 @@ private enum CloudKitProductionSchemaAdmin {
   }
 
   private static func initialize(candidate: String) throws {
-    let schema = Schema(versionedSchema: KitchenMemorySchemaV7.self)
-    guard let model = NSManagedObjectModel.makeManagedObjectModel(
-      for: KitchenMemorySchemaV7.models
-    ) else {
-      throw SchemaAdministrationError.managedObjectModelUnavailable
-    }
-
+    let model = try KitchenMemorySchema.loadModel()
+    let version = try SchemaInspection.version(model)
     let disposableRoot = FileManager.default.temporaryDirectory.appending(
       path: "KitchenMemoryProductionSchemaAdmin-\(UUID().uuidString)",
       directoryHint: .isDirectory
@@ -51,13 +53,7 @@ private enum CloudKitProductionSchemaAdmin {
     )
     defer { try? FileManager.default.removeItem(at: disposableRoot) }
 
-    let configuration = ModelConfiguration(
-      "KitchenMemoryProductionSchemaAdmin",
-      schema: schema,
-      url: disposableRoot.appending(path: "Schema.sqlite"),
-      cloudKitDatabase: .private(acceptedContainer)
-    )
-    let description = NSPersistentStoreDescription(url: configuration.url)
+    let description = NSPersistentStoreDescription(url: disposableRoot.appending(path: "Schema.sqlite"))
     description.cloudKitContainerOptions = NSPersistentCloudKitContainerOptions(
       containerIdentifier: acceptedContainer
     )
@@ -78,15 +74,18 @@ private enum CloudKitProductionSchemaAdmin {
     }
     try container.persistentStoreCoordinator.remove(store)
 
-    let output = "{\"candidate\":\"\(candidate)\","
-      + "\"container\":\"production-container\",\"environment\":\"development\","
-      + "\"schema\":\"V7\",\"result\":\"operation-succeeded\","
-      + "\"productionDeployed\":false}"
-    print(output)
+    let output = try JSONSerialization.data(withJSONObject: [
+      "candidate": candidate,
+      "container": "production-container",
+      "environment": "development",
+      "schema": version,
+      "result": "operation-succeeded",
+      "productionDeployed": false,
+    ] as [String: Any], options: [.sortedKeys])
+    print(String(decoding: output, as: UTF8.self))
   }
 }
 
 private enum SchemaAdministrationError: Error {
-  case managedObjectModelUnavailable
   case persistentStoreUnavailable
 }

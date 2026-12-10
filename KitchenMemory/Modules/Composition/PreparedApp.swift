@@ -4,7 +4,7 @@
 
 import Foundation
 import KitchenKit
-import SwiftData
+import CoreData
 
 /// The complete dependency graph consumed by the prepared application shell.
 ///
@@ -20,15 +20,15 @@ import SwiftData
 @MainActor
 struct PreparedApp {
   let organizationHistory: OrganizationHistoryRegistry
-  let modelContainer: ModelContainer
+  let modelContainer: NSPersistentContainer
   let libraryModel: RecipeLibraryModel
-  let cookingSessionRepository: SwiftDataCookingSessionRepository
+  let cookingSessionRepository: CoreDataCookingSessionRepository
   let cookingSessions: CookingSessions
   let cookingTimers: CookingTimers
   let plannedCooks: PlannedCooks
   let plannedStartDelivery: PlannedCookStartDelivery
   let smartFolders: SmartFolderCatalog
-  let recipeRepository: SwiftDataRecipeRepository
+  let recipeRepository: CoreDataRecipeRepository
   let ownerID: KitchenOwner.ID
   let locale: Locale
   let sessionModel: CookingSessionPresentationModel
@@ -145,9 +145,8 @@ private func prepareCookingPresentation(
   let localWorkRoot = plan.store.isInMemory
     ? FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     : URL.applicationSupportDirectory
-  let storeID = try plan.store.isInMemory
-    ? "in-memory"
-    : LocalCookingWorkScope.storeIdentity(for: core.modelContainer.configurations.map(\.url))
+  let storeID = try LocalCookingWorkScope.storeIdentity(
+    for: core.modelContainer, inMemory: plan.store.isInMemory)
   let scope = LocalCookingWorkScope(
     ownerID: core.ownerID, storeID: storeID, kitchenID: core.kitchenID, baseURL: localWorkRoot)
   let plannedStarts = PlannedCookStartDelivery(service: core.plannedCooks,

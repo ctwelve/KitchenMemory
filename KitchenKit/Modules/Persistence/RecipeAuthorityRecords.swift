@@ -2,33 +2,35 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 
 // Recipe authority rows are immutable operation envelopes joined to the
 // existing Recipe payload graph only by stable application-owned identifiers.
-// Declaration defaults satisfy managed CloudKit; repository mapping must reject
+// Model defaults satisfy managed CloudKit; repository mapping must reject
 // them rather than treating placeholders as accepted domain evidence.
 
-@Model final class RecipeSaveRecord {
-  var id: UUID = UUID()
-  var kitchenID: UUID = UUID()
-  var recipeID: UUID = UUID()
-  var revisionID: UUID = UUID()
-  var savedAt: Date = Date.distantPast
-  var ancestryFormatVersion: Int = -1
-  var parentRevisionIDsData: Data = Data()
-  var payloadManifestFormatVersion: Int = -1
-  var payloadManifestData: Data = Data()
-  var revisionFormatVersion: Int = -1
-  var revisionDigest: Data = Data()
+@objc(RecipeSaveRecord)
+final class RecipeSaveRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var kitchenID: UUID
+  @NSManaged var recipeID: UUID
+  @NSManaged var revisionID: UUID
+  @NSManaged var savedAt: Date
+  @NSManaged var ancestryFormatVersion: Int
+  @NSManaged var parentRevisionIDsData: Data
+  @NSManaged var payloadManifestFormatVersion: Int
+  @NSManaged var payloadManifestData: Data
+  @NSManaged var revisionFormatVersion: Int
+  @NSManaged var revisionDigest: Data
 
-  init(
+  convenience init(
     id: UUID, kitchenID: UUID, recipeID: UUID, revisionID: UUID,
     savedAt: Date, ancestryFormatVersion: Int, parentRevisionIDsData: Data,
     payloadManifestFormatVersion: Int, payloadManifestData: Data,
     revisionFormatVersion: Int, revisionDigest: Data
   ) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.kitchenID = kitchenID
     self.recipeID = recipeID
@@ -43,20 +45,22 @@ import SwiftData
   }
 }
 
-@Model final class RecipeSelectionRecord {
-  var id: UUID = UUID()
-  var kitchenID: UUID = UUID()
-  var recipeID: UUID = UUID()
-  var selectedRevisionID: UUID = UUID()
-  var selectedAt: Date = Date.distantPast
-  var frontierFormatVersion: Int = -1
-  var observedSelectionIDsData: Data = Data()
+@objc(RecipeSelectionRecord)
+final class RecipeSelectionRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var kitchenID: UUID
+  @NSManaged var recipeID: UUID
+  @NSManaged var selectedRevisionID: UUID
+  @NSManaged var selectedAt: Date
+  @NSManaged var frontierFormatVersion: Int
+  @NSManaged var observedSelectionIDsData: Data
 
-  init(
+  convenience init(
     id: UUID, kitchenID: UUID, recipeID: UUID, selectedRevisionID: UUID,
     selectedAt: Date, frontierFormatVersion: Int,
     observedSelectionIDsData: Data
   ) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.kitchenID = kitchenID
     self.recipeID = recipeID
@@ -67,21 +71,23 @@ import SwiftData
   }
 }
 
-@Model final class RecipePruneRecord {
-  var id: UUID = UUID()
-  var kitchenID: UUID = UUID()
-  var recipeID: UUID = UUID()
-  var prunedAt: Date = Date.distantPast
-  var antiResurrectionUntil: Date = Date.distantPast
-  var frontierFormatVersion: Int = -1
-  var frontierData: Data = Data()
-  var frontierDigest: Data = Data()
+@objc(RecipePruneRecord)
+final class RecipePruneRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var kitchenID: UUID
+  @NSManaged var recipeID: UUID
+  @NSManaged var prunedAt: Date
+  @NSManaged var antiResurrectionUntil: Date
+  @NSManaged var frontierFormatVersion: Int
+  @NSManaged var frontierData: Data
+  @NSManaged var frontierDigest: Data
 
-  init(
+  convenience init(
     id: UUID, kitchenID: UUID, recipeID: UUID, prunedAt: Date,
     antiResurrectionUntil: Date, frontierFormatVersion: Int,
     frontierData: Data, frontierDigest: Data
   ) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.kitchenID = kitchenID
     self.recipeID = recipeID

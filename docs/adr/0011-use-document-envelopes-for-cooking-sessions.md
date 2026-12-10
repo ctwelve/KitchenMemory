@@ -9,6 +9,8 @@ SPDX-License-Identifier: MIT
 - Status: Accepted
 - Date: 2026-08-27
 
+[ADR 0004](0004-apple-persistence-and-portability.md) amended the persistence adapter choice on 2026-12-09.
+
 ## Context
 
 A SwiftData object graph would make Cooking Session navigation and ownership
@@ -25,10 +27,10 @@ Persist each Cooking Session as immutable, versioned document envelopes joined
 by application-owned UUIDs. The Session root owns one self-contained Execution
 Snapshot. Independently arriving Session Facts, Closure evidence, and deletion
 evidence refer to the aggregate through scalar identities and causal identity
-sets rather than SwiftData relationships. The persistence adapter reconstructs
+sets rather than Core Data relationships. The persistence adapter reconstructs
 and validates the aggregate before exposing a domain value.
 
-SwiftData and CloudKit relationships may later appear in disposable local
+Core Data and CloudKit relationships may later appear in disposable local
 projections when measured read performance justifies them. Such projections
 remain rebuildable conveniences and never become ownership, ordering,
 completeness, lifecycle, or deletion authority.

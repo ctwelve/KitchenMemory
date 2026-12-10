@@ -119,7 +119,7 @@ final class LocalizationFormattingContractTests: XCTestCase {
     XCTAssertEqual(text.document.lines.first?.source, edited)
     let publication = try XCTUnwrap(drafts.save(draft.id))
     XCTAssertTrue(publication.removedDraft)
-    let reopened = SwiftDataRecipeRepository(modelContainer: app.modelContainer)
+    let reopened = CoreDataRecipeRepository(modelContainer: app.modelContainer)
     let saved = try XCTUnwrap(reopened.recipe(id: publication.recipeID))
     let ingredient = try XCTUnwrap(saved.revision.ingredientSections.first?.ingredients.first)
     XCTAssertEqual(saved.revision.contentLanguage?.rawValue, "ja-JP")

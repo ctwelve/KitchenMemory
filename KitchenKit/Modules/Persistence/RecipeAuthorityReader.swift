@@ -3,16 +3,16 @@
 // SPDX-License-Identifier: MIT
 
 import Algorithms
+import CoreData
 import Foundation
-import SwiftData
 
 /// Reconstructs complete retained evidence before the pure authority projector classifies it.
 @MainActor
 final class RecipeAuthorityReader {
-  private let context: ModelContext
+  private let context: NSManagedObjectContext
   private let payloads: RecipePayloadStore
 
-  init(context: ModelContext, payloads: RecipePayloadStore) {
+  init(context: NSManagedObjectContext, payloads: RecipePayloadStore) {
     self.context = context
     self.payloads = payloads
   }
@@ -25,10 +25,10 @@ final class RecipeAuthorityReader {
   ) throws -> RecipeAuthorityProjection? {
     let recipeID = id.rawValue
     let recipeRecords = try context.fetch(
-      FetchDescriptor<RecipeRecord>(predicate: #Predicate { $0.id == recipeID })
+      RecipeRecord.request(predicate: NSPredicate(format: "id == %@", recipeID as NSUUID))
     )
     let scopedSaveRecords = try context.fetch(
-      FetchDescriptor<RecipeSaveRecord>(predicate: #Predicate { $0.recipeID == recipeID })
+      RecipeSaveRecord.request(predicate: NSPredicate(format: "recipeID == %@", recipeID as NSUUID))
     )
     let saveIDs = Set(scopedSaveRecords.map(\.id))
     let parentRevisionIDs = Set(scopedSaveRecords.flatMap { record in
@@ -37,16 +37,16 @@ final class RecipeAuthorityReader {
         data: record.parentRevisionIDsData
       )) ?? []
     })
-    let saveRecords = try context.fetch(FetchDescriptor<RecipeSaveRecord>())
+    let saveRecords = try context.fetch(RecipeSaveRecord.request())
       .filter { saveIDs.contains($0.id) || parentRevisionIDs.contains($0.revisionID) }
     let scopedPruneRecords = try context.fetch(
-      FetchDescriptor<RecipePruneRecord>(predicate: #Predicate { $0.recipeID == recipeID })
+      RecipePruneRecord.request(predicate: NSPredicate(format: "recipeID == %@", recipeID as NSUUID))
     )
     let pruneIDs = Set(scopedPruneRecords.map(\.id))
-    let pruneRecords = try context.fetch(FetchDescriptor<RecipePruneRecord>())
+    let pruneRecords = try context.fetch(RecipePruneRecord.request())
       .filter { pruneIDs.contains($0.id) }
     let scopedSelectionRecords = try context.fetch(
-      FetchDescriptor<RecipeSelectionRecord>(predicate: #Predicate { $0.recipeID == recipeID })
+      RecipeSelectionRecord.request(predicate: NSPredicate(format: "recipeID == %@", recipeID as NSUUID))
     )
     let selectionIDs = Set(scopedSelectionRecords.map(\.id))
     let observedSelectionIDs = Set(scopedSelectionRecords.flatMap { record in
@@ -55,32 +55,32 @@ final class RecipeAuthorityReader {
         data: record.observedSelectionIDsData
       )) ?? []
     })
-    let selectionRecords = try context.fetch(FetchDescriptor<RecipeSelectionRecord>())
+    let selectionRecords = try context.fetch(RecipeSelectionRecord.request())
       .filter { selectionIDs.contains($0.id) || observedSelectionIDs.contains($0.id) }
     let scopedRevisionRecords = try context.fetch(
-      FetchDescriptor<RecipeRevisionRecord>(predicate: #Predicate { $0.recipeID == recipeID })
+      RecipeRevisionRecord.request(predicate: NSPredicate(format: "recipeID == %@", recipeID as NSUUID))
     )
     var revisionIDs = Set(scopedRevisionRecords.map(\.id))
     revisionIDs.formUnion(scopedSaveRecords.map(\.revisionID))
     revisionIDs.formUnion(scopedSelectionRecords.map(\.selectedRevisionID))
     revisionIDs.formUnion(parentRevisionIDs)
-    let revisionRecords = try context.fetch(FetchDescriptor<RecipeRevisionRecord>())
+    let revisionRecords = try context.fetch(RecipeRevisionRecord.request())
       .filter { revisionIDs.contains($0.id) }
     let scopedDeletionRecords = try context.fetch(
-      FetchDescriptor<RecipeDeletionRecord>(predicate: #Predicate { $0.recipeID == recipeID })
+      RecipeDeletionRecord.request(predicate: NSPredicate(format: "recipeID == %@", recipeID as NSUUID))
     )
     let scopedRestorationRecords = try context.fetch(
-      FetchDescriptor<RecipeDeletionResolutionRecord>(
-        predicate: #Predicate { $0.recipeID == recipeID }
+      RecipeDeletionResolutionRecord.request(
+        predicate: NSPredicate(format: "recipeID == %@", recipeID as NSUUID)
       )
     )
     var deletionIDs = Set(scopedDeletionRecords.map(\.id))
     deletionIDs.formUnion(scopedRestorationRecords.map(\.deletionID))
-    let deletionRecords = try context.fetch(FetchDescriptor<RecipeDeletionRecord>())
+    let deletionRecords = try context.fetch(RecipeDeletionRecord.request())
       .filter { deletionIDs.contains($0.id) }
     let restorationIDs = Set(scopedRestorationRecords.map(\.id))
     let restorationRecords = try context.fetch(
-      FetchDescriptor<RecipeDeletionResolutionRecord>()
+      RecipeDeletionResolutionRecord.request()
     ).filter { restorationIDs.contains($0.id) }
     let kitchenIdentifiers = recipeRecords.map(\.kitchenID)
       + saveRecords.map(\.kitchenID)
@@ -195,14 +195,14 @@ final class RecipeAuthorityReader {
 
   private func legacyRecipe(id: Recipe.ID) throws -> StoredRecipe? {
     let identifier = id.rawValue
-    let recipeDescriptor = FetchDescriptor<RecipeRecord>(
-      predicate: #Predicate { $0.id == identifier })
+    let recipeDescriptor = RecipeRecord.request(
+      predicate: NSPredicate(format: "id == %@", identifier as NSUUID))
     let recipeRecords = try context.fetch(recipeDescriptor)
     // The caller establishes that at least one compatibility Recipe row exists.
     let recipeRecord = recipeRecords[0]
     guard try activeDeletionIDs(for: id).isEmpty else { return nil }
     let currentRevisionIDs = Set(recipeRecords.map(\.currentRevisionID))
-    let currentRevisionRecords = try context.fetch(FetchDescriptor<RecipeRevisionRecord>())
+    let currentRevisionRecords = try context.fetch(RecipeRevisionRecord.request())
       .filter { currentRevisionIDs.contains($0.id) }
     if let mismatched = currentRevisionRecords.first(where: { $0.recipeID != identifier }) {
       throw KitchenMemoryPersistenceError.inconsistentStoredRecipeIdentity(
@@ -215,8 +215,8 @@ final class RecipeAuthorityReader {
     // every revision for the stable recipe identity so the mutable pointer can
     // never erase a valid branch from product-level reconciliation.
     let revisionRecords = try context.fetch(
-      FetchDescriptor<RecipeRevisionRecord>(
-        predicate: #Predicate { $0.recipeID == identifier }
+      RecipeRevisionRecord.request(
+        predicate: NSPredicate(format: "recipeID == %@", identifier as NSUUID)
       )
     )
     guard let revisionRecord = revisionRecords.max(by: Self.precedesForCurrentRevision) else {
@@ -232,32 +232,32 @@ final class RecipeAuthorityReader {
 
   func recipeIdentifiers(in kitchenID: UUID) throws -> [UUID] {
     var identifiers = Set(try context.fetch(
-      FetchDescriptor<RecipeRecord>(predicate: #Predicate { $0.kitchenID == kitchenID })
+      RecipeRecord.request(predicate: NSPredicate(format: "kitchenID == %@", kitchenID as NSUUID))
     ).map(\.id))
     identifiers.formUnion(try context.fetch(
-      FetchDescriptor<RecipeSaveRecord>(predicate: #Predicate { $0.kitchenID == kitchenID })
+      RecipeSaveRecord.request(predicate: NSPredicate(format: "kitchenID == %@", kitchenID as NSUUID))
     ).map(\.recipeID))
     identifiers.formUnion(try context.fetch(
-      FetchDescriptor<RecipeSelectionRecord>(predicate: #Predicate { $0.kitchenID == kitchenID })
+      RecipeSelectionRecord.request(predicate: NSPredicate(format: "kitchenID == %@", kitchenID as NSUUID))
     ).map(\.recipeID))
     identifiers.formUnion(try context.fetch(
-      FetchDescriptor<RecipeDeletionRecord>(predicate: #Predicate { $0.kitchenID == kitchenID })
+      RecipeDeletionRecord.request(predicate: NSPredicate(format: "kitchenID == %@", kitchenID as NSUUID))
     ).map(\.recipeID))
     identifiers.formUnion(try context.fetch(
-      FetchDescriptor<RecipeDeletionResolutionRecord>(
-        predicate: #Predicate { $0.kitchenID == kitchenID }
+      RecipeDeletionResolutionRecord.request(
+        predicate: NSPredicate(format: "kitchenID == %@", kitchenID as NSUUID)
       )
     ).map(\.recipeID))
     identifiers.formUnion(try context.fetch(
-      FetchDescriptor<RecipePruneRecord>(predicate: #Predicate { $0.kitchenID == kitchenID })
+      RecipePruneRecord.request(predicate: NSPredicate(format: "kitchenID == %@", kitchenID as NSUUID))
     ).map(\.recipeID))
     return identifiers.sorted { $0.uuidString < $1.uuidString }
   }
 
   func revisions(for recipeID: Recipe.ID) throws -> [RecipeRevision] {
     let identifier = recipeID.rawValue
-    let descriptor = FetchDescriptor<RecipeRevisionRecord>(
-      predicate: #Predicate { $0.recipeID == identifier }
+    let descriptor = RecipeRevisionRecord.request(
+      predicate: NSPredicate(format: "recipeID == %@", identifier as NSUUID)
     )
     return try context.fetch(descriptor)
       .uniqued(on: \.id)
@@ -285,7 +285,7 @@ final class RecipeAuthorityReader {
   ) throws -> [RecipeSelectionCommand.ID] {
     let identifier = recipeID.rawValue
     let records = try context.fetch(
-      FetchDescriptor<RecipeSelectionRecord>(predicate: #Predicate { $0.recipeID == identifier })
+      RecipeSelectionRecord.request(predicate: NSPredicate(format: "recipeID == %@", identifier as NSUUID))
     )
     do {
       let observed = try records.flatMap { record in
@@ -306,13 +306,13 @@ final class RecipeAuthorityReader {
   func activeDeletionIDs(for recipeID: Recipe.ID) throws -> Set<UUID> {
     let identifier = recipeID.rawValue
     let deletions = try context.fetch(
-      FetchDescriptor<RecipeDeletionRecord>(
-        predicate: #Predicate { $0.recipeID == identifier }
+      RecipeDeletionRecord.request(
+        predicate: NSPredicate(format: "recipeID == %@", identifier as NSUUID)
       )
     )
     let resolutions = try context.fetch(
-      FetchDescriptor<RecipeDeletionResolutionRecord>(
-        predicate: #Predicate { $0.recipeID == identifier }
+      RecipeDeletionResolutionRecord.request(
+        predicate: NSPredicate(format: "recipeID == %@", identifier as NSUUID)
       )
     )
     return Set(deletions.map(\.id)).subtracting(resolutions.map(\.deletionID))

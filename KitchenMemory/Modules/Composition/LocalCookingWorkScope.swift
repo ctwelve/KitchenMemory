@@ -2,12 +2,19 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import CryptoKit
 import Foundation
 import KitchenKit
 
 /// Device-local cooking work belongs to one owner, store, and Kitchen.
 nonisolated struct LocalCookingWorkScope {
+  @MainActor
+  static func storeIdentity(for container: NSPersistentContainer, inMemory: Bool) throws -> String {
+    if inMemory { return "in-memory" }
+    return try storeIdentity(for: container.persistentStoreCoordinator.persistentStores.compactMap(\.url))
+  }
+
   @MainActor
   static func storeIdentity(for urls: [URL]) throws -> String {
     try ManagedStoreIdentity.read(at: urls)

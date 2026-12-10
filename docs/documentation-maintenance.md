@@ -78,7 +78,7 @@ External URLs are deliberately not fetched. Skill-internal templates are not
 repository-authored documentation and have their own workflow semantics.
 
 Current implementation tables are compared with native project targets,
-KitchenKit responsibility directories, current schema alias, checked-in test
+KitchenKit responsibility directories, current Xcode model version, checked-in test
 plans and scheme references, and the localization inventory. Deprecated module
 and target names are rejected in current guidance; historical records, ADRs and
 research may retain them. Local historical links must still resolve; inspect

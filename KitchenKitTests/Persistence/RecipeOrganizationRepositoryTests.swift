@@ -10,8 +10,8 @@ import XCTest
 final class RecipeOrganizationRepositoryTests: XCTestCase {
   func testFirstSaveAndOrganizationRollbackTogetherAndRetryIsExact() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
-    let repository = SwiftDataRecipeOrganizationRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeOrganizationRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try recipes.save(kitchen)
     let folderID = Folder.ID()
@@ -51,8 +51,8 @@ final class RecipeOrganizationRepositoryTests: XCTestCase {
 
   func testBulkClassificationMoveRemovalAndStableBatchIdentity() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
-    let repository = SwiftDataRecipeOrganizationRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeOrganizationRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try recipes.save(kitchen)
     let folder = Folder.ID(), tag = Tag.ID()

@@ -157,23 +157,23 @@ extension PlannedCookSynchronizationTests {
 
     @MainActor func device() throws -> Device {
       let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-      let recipes = SwiftDataRecipeRepository(modelContainer: container)
-      let repository = SwiftDataPlannedCookRepository(modelContainer: container)
+      let recipes = CoreDataRecipeRepository(modelContainer: container)
+      let repository = CoreDataPlannedCookRepository(modelContainer: container)
       try recipes.save(kitchen)
       try recipes.save(recipe: Recipe(id: revision.recipeID, kitchenID: kitchen.id, currentRevisionID: revision.id),
                        revision: revision)
       let plans = PlannedCooks(kitchenID: kitchen.id, recipeRepository: recipes, repository: repository)
       return Device(kitchenID: kitchen.id, plans: plans, repository: repository, recipes: recipes,
-                    sessions: SwiftDataCookingSessionRepository(modelContainer: container))
+                    sessions: CoreDataCookingSessionRepository(modelContainer: container))
     }
   }
 
   struct Device {
     let kitchenID: Kitchen.ID
     let plans: PlannedCooks
-    let repository: SwiftDataPlannedCookRepository
-    let recipes: SwiftDataRecipeRepository
-    let sessions: SwiftDataCookingSessionRepository
+    let repository: CoreDataPlannedCookRepository
+    let recipes: CoreDataRecipeRepository
+    let sessions: CoreDataCookingSessionRepository
 
     @MainActor func sync(_ id: PlannedCook.ID, to target: Device, ids: [PlannedCookOperation.ID]? = nil) throws {
       let operations = try repository.operations(for: id, in: kitchenID)

@@ -81,7 +81,7 @@ struct PlannedCookHistoryTests {
     )
     let onion = try #require(plan.ingredients.first?.id)
     let peer = try PlannedCookSynchronizationTests.Fixture().device()
-    let origin = SwiftDataPlannedCookRepository(modelContainer: fixture.container)
+    let origin = CoreDataPlannedCookRepository(modelContainer: fixture.container)
     let initial = try origin.operations(for: plan.id, in: fixture.kitchenID)
     for operation in initial {
       try peer.repository.append(operation, in: fixture.kitchenID)
@@ -112,7 +112,7 @@ struct PlannedCookHistoryTests {
     let onion = try #require(plan.ingredients.first?.id)
     let oil = try #require(plan.ingredients.last?.id)
     let peer = try PlannedCookSynchronizationTests.Fixture().device()
-    let origin = SwiftDataPlannedCookRepository(modelContainer: fixture.container)
+    let origin = CoreDataPlannedCookRepository(modelContainer: fixture.container)
     for operation in try origin.operations(for: plan.id, in: fixture.kitchenID) {
       try peer.repository.append(operation, in: fixture.kitchenID)
     }
@@ -176,7 +176,7 @@ struct PlannedCookHistoryTests {
       id: .init(), selection: .init(recipeID: recipe.id, revisionID: recipe.revision.id)
     )
     let oil = try #require(plan.ingredients.first?.id)
-    let interrupted = InterruptedPlanningRepository(base: SwiftDataPlannedCookRepository(
+    let interrupted = InterruptedPlanningRepository(base: CoreDataPlannedCookRepository(
       modelContainer: fixture.container
     ), interruptionAfter: duringUndo ? 2 : 1)
     let interruptedService = PlannedCooks(
@@ -205,7 +205,7 @@ struct PlannedCookHistoryTests {
 
   private func plans(in fixture: HistoryFixture) -> PlannedCooks {
     PlannedCooks(kitchenID: fixture.kitchenID, recipeRepository: fixture.recipes,
-                 repository: SwiftDataPlannedCookRepository(modelContainer: fixture.container))
+                 repository: CoreDataPlannedCookRepository(modelContainer: fixture.container))
   }
 
   private func open(
@@ -236,7 +236,7 @@ final class PlannedCookOwnerAdmissionTests: XCTestCase {
   private func changeReadinessWhileOwnerAdmissionIsClosed(readmitted: Bool) async throws {
     let fixture = try HistoryFixture(draft: RecipeDraft(title: "Soup", ingredientLines: ["4 onions"]))
     defer { fixture.removeFiles() }
-    let repository = SwiftDataPlannedCookRepository(modelContainer: fixture.container)
+    let repository = CoreDataPlannedCookRepository(modelContainer: fixture.container)
     let service = PlannedCooks(kitchenID: fixture.kitchenID, recipeRepository: fixture.recipes, repository: repository)
     let recipe = try XCTUnwrap(try fixture.recipes.recipe(id: fixture.recipeID))
     let plan = try service.create(id: .init(), selection: .init(recipeID: recipe.id, revisionID: recipe.revision.id))
@@ -278,12 +278,12 @@ final class PlannedCookOwnerAdmissionTests: XCTestCase {
 /// The real repository commits the evidence. Only delivery of its reply is interrupted.
 @MainActor
 private final class InterruptedPlanningRepository: PlannedCookRepository {
-  let base: SwiftDataPlannedCookRepository
+  let base: CoreDataPlannedCookRepository
   private let interruptionAfter: Int
   private var acceptedCount = 0
   private var interrupted: Bool { acceptedCount == interruptionAfter }
 
-  init(base: SwiftDataPlannedCookRepository, interruptionAfter: Int) {
+  init(base: CoreDataPlannedCookRepository, interruptionAfter: Int) {
     self.base = base
     self.interruptionAfter = interruptionAfter
   }

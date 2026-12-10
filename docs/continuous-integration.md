@@ -16,12 +16,12 @@ sets the Xcode 27 and macOS/iOS 27 baseline.
 | --- | --- | --- | --- |
 | `KitchenKit` with `KitchenKit.xctestplan` | `KitchenKit` | `KitchenKitTests` | native macOS for canonical coverage; iOS as needed |
 | `KitchenMemory Release` with `KitchenMemoryCloud.xctestplan` | `KitchenMemory` | `KitchenKitTests`, `KitchenMemoryTests`, `KitchenMemoryUITests` | Cloud iOS or native macOS, `ProductionTesting` |
-| `KitchenMemory` with `KitchenMemory.xctestplan` | `KitchenMemory` | `KitchenMemoryTests`, `KitchenMemoryUITests` | iOS device, Simulator, or native macOS |
+| `KitchenMemory` with `KitchenMemory.xctestplan` | `KitchenMemory` | `KitchenMemoryTests`, `KitchenMemoryUITests` (disabled) | iOS device, Simulator, or native macOS |
 
 Each shared scheme has one top-level product buildable; Xcode adds dependencies
 through ordinary resolution. Its selected plan is the sole owner of test-target
 membership: `KitchenKit.xctestplan` contains the unhosted framework target,
-while the default local application plan includes hosted and UI tests, and the
+the default local and GitHub plan runs hosted tests, and the
 Cloud release plan includes framework, hosted, and serial UI tests. Development
 application tests use `Testing`; the standalone `KitchenKit` Test action uses
 `Debug`. `KitchenMemory Release` uses `ProductionTesting` for Test
@@ -42,7 +42,7 @@ team from its host. `Production` archives retain hardened runtime, signing,
 and production entitlements; the artifact collector still verifies them.
 
 The hosted `KitchenMemoryTests` and `KitchenMemoryUITests` targets run serially
-in both application plans. Hosted tests exercise real native windows, first
+when enabled. Hosted tests exercise real native windows, first
 responders, paste delivery, and undo managers; they are not independent of an
 application lifecycle. This also isolates the intermittent iOS native-paste
 failure observed under parallel CI execution. Serialization is a controlled
@@ -97,10 +97,9 @@ The independent lanes are:
   use it for relevant C-family/dependency or analysis-setting changes.
 - KitchenKit: standalone macOS correctness tests, exact complete line coverage,
   and ordinary-consumer public interface checks.
-- iOS application tests: full `KitchenMemory` plan on an available iPhone
+- iOS application tests: hosted tests on an available iPhone
   simulator at iOS 27.0 or newer.
-- Signed macOS application tests: full `KitchenMemory` plan, including serial
-  UI navigation checks, with a dedicated development identity.
+- Signed macOS application tests: hosted tests with a dedicated development identity.
 
 `Development CI` requires repository checks plus either every native lane's
 success or verified reusable full evidence. Only draft PRs use the fast path;
@@ -289,13 +288,14 @@ the testing exception does not alter a shipped application.
 ### Cloud UI testing
 
 Cloud UI testing is enabled in `KitchenMemoryCloud.xctestplan`, including its
-serial UI target. GitHub's full application plan also retains UI tests.
+serial UI target. During feature development, GitHub and the default local
+`KitchenMemory` plan skip UI automation on both platforms. Select the
+`KitchenMemoryCloud` plan in Xcode to run UI tests explicitly.
 The [0.3.5 validation](https://github.com/ctwelve/KitchenMemory/blob/b36c3f63a2a017a59bad9fc5f0007971008134fb/docs/continuous-integration.md#cloud-ui-testing)
 ended the temporary suspension in #155. The original cause remains unknown.
 
-To temporarily suspend UI tests, disable the UI target in the affected test plan
-and document the reason. Neither the GitHub workflow nor Cloud action needs to
-change. Preserve the target reference so re-enabling it is a plan-only edit.
+Keep the disabled target reference in the development plan. When routine UI
+testing resumes, update the plan and the project-structure policy together.
 Historical context: [the activation research](https://github.com/ctwelve/KitchenMemory/blob/ed91dc532235e0bd6c1571853c0ccb78eee62b66/docs/research/macos-cloud-ui-test-activation.md).
 
 Application-hosted XCTest processes also select an in-memory store in those two
@@ -388,6 +388,15 @@ harness verifies catalog integrity, proves that changed seeds produce different
 raw and derived corpora, and pins a known-answer vector so an accidental generator
 rewrite cannot silently change the meaning of an existing seed/case pair.
 
+## Persistence checks
+
+Use disposable in-memory stores for isolated operations and temporary SQLite
+stores for durability. Close and reopen before replaying a command. Check
+that an exact retry has one effect, changed reuse fails, and failed writes
+leave no partial evidence. Exercise local-only history, remote refresh and
+owner lockout with injected signals. Record [signed device checks](personal-icloud-synchronization.md#10-validation-boundary)
+separately from deterministic delivery tests.
+
 ## Repository contracts
 
 `ci_scripts/ci_post_clone.sh` runs the dependency-free Ruby checker tests and
@@ -409,7 +418,7 @@ The project checker rejects lower project defaults or divergent target overrides
 The launch storyboard is refreshed with Xcode 27's Interface Builder upgrader;
 its object identifiers and layout remain stable. Resource schema numbers such
 as storyboard `3.0` and “Xcode 8 format” are serialization identifiers, not OS
-minimums. Historical SwiftData schemas remain immutable.
+minimums.
 
 Xcode's recommended localizability analysis, dead-code stripping, and String
 Catalog symbols remain enabled. No outstanding recommended-setting warning was

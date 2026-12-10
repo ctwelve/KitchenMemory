@@ -10,7 +10,7 @@ import Testing
 struct SessionComponentAlternativeTests {
   @Test func aRepeatedComponentNeverSharesOptionSelectionOrProgressTargets() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Test kitchen")
     try recipes.save(kitchen)
     let library = RecipeLibrary(kitchenID: kitchen.id, repository: recipes, samples: NoSamples(),
@@ -22,7 +22,7 @@ struct SessionComponentAlternativeTests {
       .init(recipeID: side.id, revisionID: side.revision.id, quantity: yields),
     ]))
     let sessions = CookingSessions(kitchenID: kitchen.id, recipeRepository: recipes,
-      sessionRepository: SwiftDataCookingSessionRepository(modelContainer: container))
+      sessionRepository: CoreDataCookingSessionRepository(modelContainer: container))
     let intention = StartCookingSessionIntention(
       sessionID: .init(), recipeID: parent.id, recipeRevisionID: parent.revision.id, startedAt: Date()
     )

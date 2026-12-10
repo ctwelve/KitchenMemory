@@ -8,7 +8,7 @@ import Foundation
 
 /// Reports account and managed-import/export state without owning sync itself.
 ///
-/// SwiftData remains the transport owner. This monitor listens to public
+/// Core Data remains the transport owner. This monitor listens to public
 /// CloudKit/Core Data signals so Settings can report honest availability and
 /// operation failures without introducing CloudKit into reusable frameworks.
 @MainActor

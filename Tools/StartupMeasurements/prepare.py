@@ -43,20 +43,20 @@ replace(app+'AppRuntime.swift', '      let durablePreferences = DefaultsKitchenP
         '      StartupMeasurement.mark("preferencesStarted")\n      let durablePreferences = DefaultsKitchenPreferencesStore(')
 replace(app+'AppRuntime.swift', '          durablePreferences.personalCloudSynchronizationEnabled',
         '          (StartupMeasurement.isActive ? StartupMeasurement.cloudEnabled : durablePreferences.personalCloudSynchronizationEnabled)')
-replace(app+'AppRuntime.swift', '      let ownerID = try await KitchenOwnerIdentity.resolve(plan: plan, inputs: inputs)',
-        '      StartupMeasurement.mark("ownerStarted")\n      let ownerID = try await KitchenOwnerIdentity.resolve(plan: plan, inputs: inputs)\n      StartupMeasurement.mark("ownerReady")')
+replace(app+'AppRuntime.swift', '      let owner = try await KitchenOwnerIdentity.resolve(plan: plan, inputs: inputs)',
+        '      StartupMeasurement.mark("ownerStarted")\n      let owner = try await KitchenOwnerIdentity.resolve(plan: plan, inputs: inputs)\n      StartupMeasurement.mark("ownerReady")')
 replace(app+'AppRuntime.swift', '      return app\n',
         '      StartupMeasurement.prepared(app)\n      return app\n')
 replace(app+'AppRuntime.swift', '    modelContainer = try KitchenMemorySchema.makeContainer(',
         '    StartupMeasurement.mark("containerStarted")\n    modelContainer = try KitchenMemorySchema.makeContainer(')
 replace(app+'AppRuntime.swift', '      inMemory: plan.store.isInMemory,\n      synchronization:',
         '      inMemory: plan.store.isInMemory,\n      storeURL: StartupMeasurement.storeURL,\n      synchronization:')
-replace(app+'AppRuntime.swift', '    recipeRepository = SwiftDataRecipeRepository(modelContainer: modelContainer)',
-        '    StartupMeasurement.mark("containerReady")\n    recipeRepository = SwiftDataRecipeRepository(modelContainer: modelContainer)')
+replace(app+'AppRuntime.swift', '    recipeRepository = CoreDataRecipeRepository(modelContainer: modelContainer)',
+        '    StartupMeasurement.mark("containerReady")\n    recipeRepository = CoreDataRecipeRepository(modelContainer: modelContainer)')
 replace(app+'AppRuntime.swift', '    let library = RecipeLibrary(',
         '    StartupMeasurement.mark("kitchenReady")\n    let library = RecipeLibrary(')
-replace(app+'AppRuntime.swift', '    cookingSessionRepository = SwiftDataCookingSessionRepository(',
-        '    StartupMeasurement.mark("libraryProjectionCreated")\n    cookingSessionRepository = SwiftDataCookingSessionRepository(')
+replace(app+'AppRuntime.swift', '    cookingSessionRepository = CoreDataCookingSessionRepository(',
+        '    StartupMeasurement.mark("libraryProjectionCreated")\n    cookingSessionRepository = CoreDataCookingSessionRepository(')
 replace('KitchenMemory/Modules/RecipeLibrary/RecipeLibraryModel.swift',
         '      let contents = try library.load()',
         '      if !hasLoaded { StartupMeasurement.mark("libraryReadStarted") }\n      let contents = try library.load()')
@@ -64,7 +64,7 @@ replace('KitchenMemory/Modules/RecipeLibrary/RecipeLibraryModel.swift',
         '      hasLoaded = true\n      if !recipes.isEmpty',
         '      StartupMeasurement.libraryDidLoad()\n      hasLoaded = true\n      if !recipes.isEmpty')
 # Location-only exception in the disposable instrumented copy, using the exact
-# same schema, migration plan, and private Development CloudKit adapter.
+# same compiled model and private Development CloudKit adapter.
 replace('KitchenKit/Interface/Persistence/KitchenMemorySchema.swift',
         'guard !inMemory, storeURL == nil else {', 'guard !inMemory else {')
 shutil.copyfile(root/'Tools/StartupMeasurements/StartupMeasurement.swift.template',

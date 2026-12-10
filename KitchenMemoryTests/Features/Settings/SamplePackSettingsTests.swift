@@ -40,13 +40,13 @@ final class SamplePackSettingsTests: XCTestCase {
 
   func testFailedRequestSurvivesRefreshAndResetDiscardsIt() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Synthetic Kitchen")
     try repository.save(kitchen)
-    let pack = RecoverableSampleRepository(base: SwiftDataSamplePackRepository(modelContainer: container))
+    let pack = RecoverableSampleRepository(base: CoreDataSamplePackRepository(modelContainer: container))
     let model = RecipeLibraryModel(library: RecipeLibrary(kitchenID: kitchen.id, repository: repository,
       samples: BundledSampleRecipeProvider(preferredLanguages: ["en-US"]), importer: RecipeImportService(),
-      resetRepository: SwiftDataKitchenResetRepository(modelContainer: container), samplePackRepository: pack,
+      resetRepository: CoreDataKitchenResetRepository(modelContainer: container), samplePackRepository: pack,
       sampleFolderName: "Sample Pack", sampleTagName: "samples"),
       samplePreferences: VolatileKitchenPreferencesStore(sampleRecipeOnboardingResponse: .accepted),
       kitchenWasCreated: false)
@@ -101,10 +101,10 @@ private final class RecoverableSamples: SampleRecipeProviding {
 
 @MainActor
 private final class RecoverableSampleRepository: SamplePackRepository {
-  let base: SwiftDataSamplePackRepository
+  let base: CoreDataSamplePackRepository
   var fails = true
   var acceptedIDs: [UUID] = []
-  init(base: SwiftDataSamplePackRepository) { self.base = base }
+  init(base: CoreDataSamplePackRepository) { self.base = base }
   func status(in kitchenID: Kitchen.ID, samples: [StoredRecipe]) throws -> SamplePackStatus {
     try base.status(in: kitchenID, samples: samples)
   }

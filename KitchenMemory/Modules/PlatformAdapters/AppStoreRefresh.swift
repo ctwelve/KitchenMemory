@@ -251,7 +251,7 @@ func makePersistentStoreChangeObserver(
 
 @MainActor
 func reconcileKitchenOwnership(
-  repository: SwiftDataRecipeRepository,
+  repository: CoreDataRecipeRepository,
   ownerID: KitchenOwner.ID,
   locale: Locale = .current
 ) throws {
@@ -261,13 +261,13 @@ func reconcileKitchenOwnership(
 
 /// Refreshes feature read models after the caller reconciles Kitchen ownership.
 ///
-/// Session queries use a repository-owned SwiftData context, so replace that
+/// Session queries use a repository-owned Core Data context, so replace that
 /// read context before retrying commands and rebuilding Session presentation.
 /// Early notifications leave feature initialization to the shell's first load.
 @MainActor
 func performExternalStoreRefresh(
   libraryModel: RecipeLibraryModel,
-  sessionRepository: SwiftDataCookingSessionRepository,
+  sessionRepository: CoreDataCookingSessionRepository,
   sessionModel: CookingSessionPresentationModel
 ) {
   libraryModel.reloadAfterExternalStoreChange()

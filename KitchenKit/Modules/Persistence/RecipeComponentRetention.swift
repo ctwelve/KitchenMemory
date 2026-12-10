@@ -2,10 +2,10 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 
-extension SwiftDataRecipeRepository: RecipeComponentDependencyReading {
+extension CoreDataRecipeRepository: RecipeComponentDependencyReading {
   /// Admission uses current accepted authority. Retained historical pins do not block ordinary deletion.
   func requireNoCurrentComponentDependents(of recipeID: Recipe.ID, in kitchenID: Kitchen.ID) throws {
     let dependents = try currentComponentDependents(of: recipeID, in: kitchenID)
@@ -38,8 +38,8 @@ extension SwiftDataRecipeRepository: RecipeComponentDependencyReading {
   func hasHistoricalComponentDependents(of recipeID: Recipe.ID, in kitchenID: Kitchen.ID) throws -> Bool {
     let records = try componentPayloads(excluding: recipeID)
     guard !records.isEmpty else { return false }
-    let roots = try context.fetch(FetchDescriptor<RecipeRecord>())
-    let saves = try context.fetch(FetchDescriptor<RecipeSaveRecord>())
+    let roots = try context.fetch(RecipeRecord.request())
+    let saves = try context.fetch(RecipeSaveRecord.request())
     let ownership = roots.map { (recipeID: $0.id, kitchenID: $0.kitchenID) }
       + saves.map { (recipeID: $0.recipeID, kitchenID: $0.kitchenID) }
     let kitchensByRecipe = Dictionary(grouping: ownership, by: { $0.recipeID })
@@ -57,8 +57,12 @@ extension SwiftDataRecipeRepository: RecipeComponentDependencyReading {
     let kitchen = kitchenID.rawValue
     let records = try componentPayloads(excluding: recipeID)
     guard !records.isEmpty else { return [] }
-    let roots = try context.fetch(FetchDescriptor<RecipeRecord>(predicate: #Predicate { $0.kitchenID == kitchen }))
-    let saves = try context.fetch(FetchDescriptor<RecipeSaveRecord>(predicate: #Predicate { $0.kitchenID == kitchen }))
+    let roots = try context.fetch(RecipeRecord.request(
+      predicate: NSPredicate(format: "kitchenID == %@", kitchen as NSUUID)
+    ))
+    let saves = try context.fetch(RecipeSaveRecord.request(
+      predicate: NSPredicate(format: "kitchenID == %@", kitchen as NSUUID)
+    ))
     let candidates = Set(roots.map(\.id)).union(saves.map(\.recipeID))
     var owners: Set<Recipe.ID> = []
     let decoder = JSONDecoder()
@@ -71,8 +75,8 @@ extension SwiftDataRecipeRepository: RecipeComponentDependencyReading {
 
   private func componentPayloads(excluding recipeID: Recipe.ID) throws -> [RecipeRevisionRecord] {
     let excluded = recipeID.rawValue
-    return try context.fetch(FetchDescriptor<RecipeRevisionRecord>(
-      predicate: #Predicate { $0.componentsData != nil && $0.recipeID != excluded }
+    return try context.fetch(RecipeRevisionRecord.request(
+      predicate: NSPredicate(format: "componentsData != nil AND recipeID != %@", excluded as NSUUID)
     ))
   }
 

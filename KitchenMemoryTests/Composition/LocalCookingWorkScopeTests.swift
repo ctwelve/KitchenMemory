@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: MIT
 
 import Foundation
-import KitchenKit
-import SwiftData
+@testable import KitchenKit
+import CoreData
 @testable import KitchenMemory
 import XCTest
 
@@ -14,19 +14,24 @@ final class LocalCookingWorkScopeTests: XCTestCase {
     let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: root) }
-    let container = try KitchenMemorySchema.makeContainer(inMemory: false,
-      storeURL: root.appending(path: "Library.store"))
-    let local = try XCTUnwrap(container.configurations.first)
-    // A configuration value does not open CloudKit or change the existing store's metadata.
-    let cloud = ModelConfiguration("KitchenMemory", schema: Schema([]), url: local.url,
-      cloudKitDatabase: .private("iCloud.scope-regression"))
-    XCTAssertEqual(local.url, cloud.url, "Transport changes do not select a different library file")
+    // Inspect both launch configurations without opening the person's default library.
+    let local = try KitchenMemorySchema.makeConfiguration(
+      inMemory: false, storeURL: nil, synchronization: .localOnly)
+    let cloud = try KitchenMemorySchema.makeConfiguration(
+      inMemory: false, storeURL: nil, synchronization: .personalCloud(containerIdentifier: "iCloud.scope-regression"))
+    let defaultURL = try XCTUnwrap(local.url)
+    XCTAssertEqual(defaultURL, cloud.url, "Transport changes do not select a different library file")
+    // Scope reads a durable store UUID. Relocate both descriptions and open only the local store.
+    local.url = root.appending(path: defaultURL.lastPathComponent)
+    cloud.url = root.appending(path: try XCTUnwrap(cloud.url).lastPathComponent)
+    let container = try KitchenMemorySchema.loadContainer(description: local)
+    let cloudURL = try XCTUnwrap(cloud.url)
     let owner = KitchenOwner.ID(rawValue: "test-owner")
     let kitchen = Kitchen.ID()
     let first = try LocalCookingWorkScope(ownerID: owner,
-      storeID: LocalCookingWorkScope.storeIdentity(for: [cloud.url]), kitchenID: kitchen, baseURL: root)
+      storeID: LocalCookingWorkScope.storeIdentity(for: [cloudURL]), kitchenID: kitchen, baseURL: root)
     let second = try LocalCookingWorkScope(ownerID: owner,
-      storeID: LocalCookingWorkScope.storeIdentity(for: [local.url]), kitchenID: kitchen, baseURL: root)
+      storeID: LocalCookingWorkScope.storeIdentity(for: container, inMemory: false), kitchenID: kitchen, baseURL: root)
     XCTAssertEqual(first.photoDirectory, second.photoDirectory)
     XCTAssertEqual(first.plannedStartFile, second.plannedStartFile)
     XCTAssertEqual(first.defaultsNamespace, second.defaultsNamespace)
@@ -39,8 +44,8 @@ final class LocalCookingWorkScopeTests: XCTestCase {
     XCTAssertTrue(openTimers(at: first.timerFile).timers.isEmpty)
     let another = try KitchenMemorySchema.makeContainer(inMemory: false,
       storeURL: root.appending(path: "Other.store"))
-    XCTAssertNotEqual(try LocalCookingWorkScope.storeIdentity(for: [local.url]),
-      try LocalCookingWorkScope.storeIdentity(for: another.configurations.map(\.url)))
+    XCTAssertNotEqual(try LocalCookingWorkScope.storeIdentity(for: container, inMemory: false),
+      try LocalCookingWorkScope.storeIdentity(for: another, inMemory: false))
   }
 
   func testOwnerStoreAndKitchenIsolateLocalTimerFilesAcrossReopenAndReset() throws {

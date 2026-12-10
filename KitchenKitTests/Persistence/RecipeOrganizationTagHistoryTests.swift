@@ -281,7 +281,7 @@ extension RecipeOrganizationTagHistoryTests {
     let history = RecipeOrganizationHistory(repository: fixture.repository)
     try await history.open(scope: fixture.scope, historyURL: fixture.historyURL)
     assertOrganizationHistoryAccepted(try await history.classify([fixture.recipeID], tagID: tag, adding: true))
-    let tags = SwiftDataTagRepository(modelContainer: fixture.container)
+    let tags = CoreDataTagRepository(modelContainer: fixture.container)
     XCTAssertNotNil(try tags.compact(in: fixture.kitchenID, at: Date().addingTimeInterval(40 * 86_400)))
     await history.close()
     let reopened = RecipeOrganizationHistory(repository: fixture.repository)

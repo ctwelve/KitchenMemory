@@ -78,10 +78,11 @@ audit; a minor release uses trusted programmatic review scoped to its changes.
    checks, exact durable coverage, native application correctness, applicable
    local UI checks, Build, and Analyze. Correct release-blocking failures and
    retain regression evidence.
-3. Validate persistence, migrations, local recovery, and private iCloud behavior
-   for the candidate's changed risks. Review additive schema evolution using
-   [the iCloud guide](personal-icloud-synchronization.md). Development-container
-   initialization never authorizes promotion of `iCloud.net.ctwelve.KitchenMemory`.
+3. Follow the [candidate schema workflow](personal-icloud-synchronization.md#development-schema-workflow).
+   Compare read-only reports from both signed tools with the app and check
+   deployed definitions before initialization. Record local recovery, applicable
+   migrations and two-device private sync separately. Flag unverified checks.
+   Development initialization never authorizes Production promotion.
 4. Apply the [accessibility alpha/beta gate](accessibility-engineering.md),
    [localization contract](localization-architecture.md), and
    [privacy review](privacy.md). Record omitted devices, locales, assistive
