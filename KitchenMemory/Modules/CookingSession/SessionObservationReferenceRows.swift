@@ -27,13 +27,13 @@ struct SessionObservationPhotoLabel: View {
   let snapshot: ExecutionSnapshot
   let sessionID: CookingSession.ID
   let sessions: CookingSessions
-  var retainedJPEG: Data?
+  var retainedPhoto: RecipeSessionPhotoReference?
   @Environment(\.storeRefresh) private var storeRefresh
   @Environment(\.locale) private var locale
   @State private var loadedJPEG: Data?
 
   var body: some View {
-    let image = PrivatePhotoPresentation.image(verifiedBytes: retainedJPEG ?? loadedJPEG)
+    let image = PrivatePhotoPresentation.image(verifiedBytes: loadedJPEG)
     HStack(spacing: 12) {
       if let image {
         image.resizable().scaledToFill()
@@ -52,15 +52,20 @@ struct SessionObservationPhotoLabel: View {
             .foregroundStyle(.secondary)
         }
         if image == nil {
-          Text(.sessionObservationWaitingPhoto).font(.caption).foregroundStyle(.secondary)
+          Text(loadedJPEG == nil && retainedPhoto?.jpeg == nil
+            ? .sessionObservationWaitingPhoto : .sessionPhotosUnavailable)
+            .font(.caption).foregroundStyle(.secondary)
         }
       }
     }
-    .task(id: storeRefresh?.revision) { load() }
+    .task(id: PhotoLoad(retainedPhoto: retainedPhoto, revision: storeRefresh?.revision)) {
+      loadedJPEG = retainedPhoto?.verifiedJPEG ?? (try? sessions.photoBytes(photo, sessionID: sessionID))
+    }
   }
 
-  private func load() {
-    if retainedJPEG == nil { loadedJPEG = try? sessions.photoBytes(photo, sessionID: sessionID) }
+  private struct PhotoLoad: Equatable {
+    let retainedPhoto: RecipeSessionPhotoReference?
+    let revision: Int?
   }
 }
 

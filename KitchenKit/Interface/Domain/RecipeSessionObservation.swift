@@ -28,7 +28,17 @@ public struct RecipeSessionReferences: Codable, Equatable, Identifiable, Sendabl
 public struct RecipeSessionPhotoReference: Codable, Equatable, Identifiable, Sendable {
   public var id: SessionPhoto.ID { photo.id }
   public let photo: SessionPhoto
+  /// Retained local bytes, which may need verification after draft restoration.
   public internal(set) var jpeg: Data?
+
+  /// Returns the local bytes only if they match the accepted attachment and are a usable JPEG.
+  public var verifiedJPEG: Data? { matchingJPEG(jpeg) }
+
+  func matchingJPEG(_ data: Data?) -> Data? {
+    guard let data, SessionDigest.sha256(data) == photo.digest,
+          PrivatePhotoProcessing.isUsableJPEG(data) else { return nil }
+    return data
+  }
 }
 
 /// Explicit stable IDs chosen from one completed Session.

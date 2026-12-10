@@ -108,9 +108,8 @@ extension RecipeDrafts {
     }
     let group = draft.finishedSessionReferences[groupIndex]
     let reference = group.photos[photoIndex]
-    let bytes = try reference.jpeg ?? sessions.photoBytes(reference.photo, sessionID: group.source.sessionID)
-    guard let bytes, PrivatePhotoProcessing.isUsableJPEG(bytes),
-          SessionDigest.sha256(bytes) == reference.photo.digest else {
+    guard let bytes = try reference.verifiedJPEG
+      ?? reference.matchingJPEG(sessions.photoBytes(reference.photo, sessionID: group.source.sessionID)) else {
       throw RecipeSessionObservationError.photoBytesUnavailable
     }
     return (draft, (groupIndex, photoIndex), bytes)
