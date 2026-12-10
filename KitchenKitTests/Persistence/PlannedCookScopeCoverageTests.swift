@@ -4,7 +4,7 @@
 
 import Foundation
 import KitchenKit
-import SwiftData
+import CoreData
 import Testing
 import UndoKit
 
@@ -70,7 +70,7 @@ struct PlannedCookScopeCoverageTests {
     let fixture = try HistoryFixture(draft: RecipeDraft(title: "Soup", ingredientLines: ["oil"]))
     defer { fixture.removeFiles() }
     let service = PlannedCooks(kitchenID: fixture.kitchenID, recipeRepository: fixture.recipes,
-                               repository: SwiftDataPlannedCookRepository(modelContainer: fixture.container))
+                               repository: CoreDataPlannedCookRepository(modelContainer: fixture.container))
     let recipe = try #require(try fixture.recipes.recipe(id: fixture.recipeID))
     let selection = PlannedCookSelection(recipeID: recipe.id, revisionID: recipe.revision.id)
     let history = RecipeOrganizationHistory(repository: fixture.repository, plannedCooks: service)
@@ -98,7 +98,7 @@ extension PlannedCookScopeCoverageTests {
   @Test func scopeChecksDistinguishTheChangedRequirementFromAnIndependentDateAndFixedRow() async throws {
     let fixture = try HistoryFixture(draft: scaledSoup())
     defer { fixture.removeFiles() }
-    let store = SwiftDataPlannedCookRepository(modelContainer: fixture.container)
+    let store = CoreDataPlannedCookRepository(modelContainer: fixture.container)
     let service = PlannedCooks(kitchenID: fixture.kitchenID, recipeRepository: fixture.recipes, repository: store)
     let recipe = try #require(try fixture.recipes.recipe(id: fixture.recipeID))
     let base = PlannedCookSelection(recipeID: recipe.id, revisionID: recipe.revision.id)
@@ -135,7 +135,7 @@ extension PlannedCookScopeCoverageTests {
   func concurrentVisibilityAndPurchaseEditsAffectOnlyTheRelevantInverse(peerDeletes: Bool) async throws {
     let fixture = try HistoryFixture(draft: scaledSoup())
     defer { fixture.removeFiles() }
-    let store = SwiftDataPlannedCookRepository(modelContainer: fixture.container)
+    let store = CoreDataPlannedCookRepository(modelContainer: fixture.container)
     let service = PlannedCooks(kitchenID: fixture.kitchenID, recipeRepository: fixture.recipes, repository: store)
     let recipe = try #require(try fixture.recipes.recipe(id: fixture.recipeID))
     let plan = try service.create(id: .init(), selection: .init(recipeID: recipe.id, revisionID: recipe.revision.id))
@@ -154,9 +154,9 @@ extension PlannedCookScopeCoverageTests {
     await history.close()
 
     let peerContainer = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let peerStore = SwiftDataPlannedCookRepository(modelContainer: peerContainer)
+    let peerStore = CoreDataPlannedCookRepository(modelContainer: peerContainer)
     let peer = PlannedCooks(kitchenID: fixture.kitchenID,
-      recipeRepository: SwiftDataRecipeRepository(modelContainer: peerContainer), repository: peerStore)
+      recipeRepository: CoreDataRecipeRepository(modelContainer: peerContainer), repository: peerStore)
     for operation in try store.operations(for: plan.id, in: fixture.kitchenID) {
       try peerStore.append(operation, in: fixture.kitchenID)
     }
@@ -196,7 +196,7 @@ extension PlannedCookScopeCoverageTests {
   @Test func ownershipRouteLeavesAnotherHistoryFamilysLostReplyRecoverable() async throws {
     let fixture = try HistoryFixture()
     defer { fixture.removeFiles() }
-    let store = SwiftDataPlannedCookRepository(modelContainer: fixture.container)
+    let store = CoreDataPlannedCookRepository(modelContainer: fixture.container)
     let plans = PlannedCooks(kitchenID: fixture.kitchenID, recipeRepository: fixture.recipes, repository: store)
     let controlled = ControlledHistoryRepository(fixture.repository)
     let history = RecipeOrganizationHistory(repository: controlled, plannedCooks: plans)
@@ -219,7 +219,7 @@ extension PlannedCookScopeCoverageTests {
   @Test func removedPlanningEvidenceRefusesAStaleInverseInsteadOfRestoringThePlan() async throws {
     let fixture = try HistoryFixture(draft: scaledSoup())
     defer { fixture.removeFiles() }
-    let store = SwiftDataPlannedCookRepository(modelContainer: fixture.container)
+    let store = CoreDataPlannedCookRepository(modelContainer: fixture.container)
     let plans = PlannedCooks(kitchenID: fixture.kitchenID, recipeRepository: fixture.recipes, repository: store)
     let recipe = try #require(try fixture.recipes.recipe(id: fixture.recipeID))
     let history = RecipeOrganizationHistory(repository: fixture.repository, plannedCooks: plans)
@@ -230,7 +230,7 @@ extension PlannedCookScopeCoverageTests {
     #expect(accepted(try await history.plan(.change(id, .delete))))
     #expect(try await history.plan(.change(id, .restore)) == .rejected)
     #expect(try plans.plan(id: id)?.isDeleted == true)
-    try SwiftDataKitchenResetRepository(modelContainer: fixture.container).reset(kitchenID: fixture.kitchenID, to: [])
+    try CoreDataKitchenResetRepository(modelContainer: fixture.container).reset(kitchenID: fixture.kitchenID, to: [])
     #expect(!accepted(await history.undo()))
     #expect(try plans.read(id: id) == nil)
     await history.close()
@@ -239,15 +239,15 @@ extension PlannedCookScopeCoverageTests {
   @Test func readinessConflictChoiceIsUndoableButPurchaseOverlapResolutionIsNot() async throws {
     let fixture = try HistoryFixture(draft: scaledSoup())
     defer { fixture.removeFiles() }
-    let store = SwiftDataPlannedCookRepository(modelContainer: fixture.container)
+    let store = CoreDataPlannedCookRepository(modelContainer: fixture.container)
     let plans = PlannedCooks(kitchenID: fixture.kitchenID, recipeRepository: fixture.recipes, repository: store)
     let recipe = try #require(try fixture.recipes.recipe(id: fixture.recipeID))
     let current = try plans.create(id: .init(), selection: .init(recipeID: recipe.id, revisionID: recipe.revision.id))
     let onions = try #require(current.ingredients.first?.id)
     let peerModel = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let peerStore = SwiftDataPlannedCookRepository(modelContainer: peerModel)
+    let peerStore = CoreDataPlannedCookRepository(modelContainer: peerModel)
     let peer = PlannedCooks(kitchenID: fixture.kitchenID,
-      recipeRepository: SwiftDataRecipeRepository(modelContainer: peerModel), repository: peerStore)
+      recipeRepository: CoreDataRecipeRepository(modelContainer: peerModel), repository: peerStore)
     for operation in try store.operations(for: current.id, in: fixture.kitchenID) {
       try peerStore.append(operation, in: fixture.kitchenID)
     }

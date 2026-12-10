@@ -4,11 +4,11 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import XCTest
 
 @MainActor
-final class SwiftDataFolderRepositoryTests: XCTestCase {
+final class CoreDataFolderRepositoryTests: XCTestCase {
   func testRelaunchAndCompactionPreserveFolderAndSuppressExactRetry() throws {
     let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -19,8 +19,8 @@ final class SwiftDataFolderRepositoryTests: XCTestCase {
     let command: FolderCommand
     do {
       let container = try KitchenMemorySchema.makeContainer(storeURL: url)
-      try SwiftDataRecipeRepository(modelContainer: container).save(kitchen)
-      let repository = SwiftDataFolderRepository(modelContainer: container)
+      try CoreDataRecipeRepository(modelContainer: container).save(kitchen)
+      let repository = CoreDataFolderRepository(modelContainer: container)
       command = try repository.library(in: kitchen.id).prepare(
         .create(id: folderID, name: "Meals", parentID: nil), at: Date(timeIntervalSince1970: 0)
       )
@@ -28,7 +28,7 @@ final class SwiftDataFolderRepositoryTests: XCTestCase {
       try repository.append(command)
       XCTAssertNotNil(try repository.compact(in: kitchen.id, at: Date(timeIntervalSince1970: 40 * 86_400)))
     }
-    let reopened = SwiftDataFolderRepository(modelContainer: try KitchenMemorySchema.makeContainer(storeURL: url))
+    let reopened = CoreDataFolderRepository(modelContainer: try KitchenMemorySchema.makeContainer(storeURL: url))
     XCTAssertEqual(try reopened.library(in: kitchen.id).folders.map(\.id), [folderID])
     try reopened.append(command)
     XCTAssertNil(try reopened.compact(in: kitchen.id, at: Date(timeIntervalSince1970: 50 * 86_400)))
@@ -36,8 +36,8 @@ final class SwiftDataFolderRepositoryTests: XCTestCase {
   }
   func testConvergenceAndResetIncludeRawActionsAndCheckpoints() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
-    let folders = SwiftDataFolderRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
+    let folders = CoreDataFolderRepository(modelContainer: container)
     let legacy = Kitchen(name: "Legacy")
     try recipes.save(legacy)
     let first = try folders.library(in: legacy.id).prepare(
@@ -51,14 +51,14 @@ final class SwiftDataFolderRepositoryTests: XCTestCase {
     try recipes.convergeKitchens(into: personal, ownedBy: KitchenOwner.ID(rawValue: "folder-test-owner"))
     XCTAssertEqual(Set(try folders.library(in: personal.id).folders.map(\.name)), ["Old", "New"])
     XCTAssertTrue(try folders.library(in: legacy.id).folders.isEmpty)
-    try SwiftDataKitchenResetRepository(modelContainer: container).reset(kitchenID: personal.id, to: [])
+    try CoreDataKitchenResetRepository(modelContainer: container).reset(kitchenID: personal.id, to: [])
     XCTAssertTrue(try folders.library(in: personal.id).folders.isEmpty)
   }
 
   func testAssignmentRequiresExistingRecipeInTheSameKitchenAndDoesNotChangeItsRevision() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
-    let folders = SwiftDataFolderRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
+    let folders = CoreDataFolderRepository(modelContainer: container)
     let home = Kitchen(name: "Home")
     let away = Kitchen(name: "Away")
     try recipes.save(home)
@@ -82,14 +82,14 @@ final class SwiftDataFolderRepositoryTests: XCTestCase {
   func testDamagedCheckpointRemainsRecoveryInsteadOfAnEmptyLibrary() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
     let kitchen = Kitchen(name: "Home")
-    try SwiftDataRecipeRepository(modelContainer: container).save(kitchen)
-    let folders = SwiftDataFolderRepository(modelContainer: container)
+    try CoreDataRecipeRepository(modelContainer: container).save(kitchen)
+    let folders = CoreDataFolderRepository(modelContainer: container)
     try folders.append(folders.library(in: kitchen.id).prepare(
       .create(id: Folder.ID(), name: "Meals", parentID: nil), at: Date(timeIntervalSince1970: 0)
     ))
     try folders.compact(in: kitchen.id, at: Date(timeIntervalSince1970: 40 * 86_400))
-    let context = ModelContext(container)
-    let checkpoint = try XCTUnwrap(context.fetch(FetchDescriptor<OrganizationCheckpointRecord>()).first)
+    let context = container.newSiblingContext()
+    let checkpoint = try XCTUnwrap(context.fetch(OrganizationCheckpointRecord.request()).first)
     checkpoint.formatVersion = 999
     try context.save()
     XCTAssertThrowsError(try folders.library(in: kitchen.id))
@@ -103,10 +103,10 @@ final class SwiftDataFolderRepositoryTests: XCTestCase {
     for compacted in [false, true] {
       let container = try KitchenMemorySchema.makeContainer(inMemory: true)
       let kitchen = Kitchen(name: "Home")
-      let recipes = SwiftDataRecipeRepository(modelContainer: container)
+      let recipes = CoreDataRecipeRepository(modelContainer: container)
       try recipes.save(kitchen)
       let recipe = try RecipeEditor(repository: recipes).create(in: kitchen.id, from: RecipeDraft(title: "Soup"))
-      let folders = SwiftDataFolderRepository(modelContainer: container)
+      let folders = CoreDataFolderRepository(modelContainer: container)
       let assignment = try folders.library(in: kitchen.id).prepare(.assign(recipeID: recipe.id, folderID: nil),
                                                                    at: Date(timeIntervalSince1970: 0))
       try folders.append(assignment)
@@ -123,8 +123,8 @@ final class SwiftDataFolderRepositoryTests: XCTestCase {
 
   func testActionIdentityCannotBeReusedAcrossKitchens() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
-    let folders = SwiftDataFolderRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
+    let folders = CoreDataFolderRepository(modelContainer: container)
     let home = Kitchen(name: "Home")
     let away = Kitchen(name: "Away")
     try recipes.save(home)

@@ -4,7 +4,7 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import UndoKit
 import XCTest
 
@@ -114,8 +114,8 @@ final class RecipeOrganizationHistoryTests: XCTestCase {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let container = try KitchenMemorySchema.makeContainer(storeURL: directory.appendingPathComponent("Kitchen.store"))
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
-    let repository = SwiftDataRecipeOrganizationRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeOrganizationRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try recipes.save(kitchen)
     let folder = Folder.ID()

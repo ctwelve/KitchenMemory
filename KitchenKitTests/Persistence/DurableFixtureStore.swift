@@ -4,15 +4,10 @@
 
 @testable import KitchenKit
 import Foundation
-import SwiftData
+import CoreData
 
 @MainActor
-struct MigrationFixtureStore {
-  enum ReleasedVersion: Equatable {
-    case releasedV1
-    case releasedV2
-  }
-
+struct DurableFixtureStore {
   let directory: URL
   let storeURL: URL
   let kitchenID: UUID
@@ -22,9 +17,9 @@ struct MigrationFixtureStore {
   let deletionID: UUID?
   let resolutionID: UUID?
 
-  static func make(version: ReleasedVersion, title: String) throws -> Self {
+  static func make(restored: Bool, title: String) throws -> Self {
     let directory = FileManager.default.temporaryDirectory
-      .appending(path: "KitchenMemoryMigrationFixtures")
+      .appending(path: "KitchenMemoryDurableFixtures")
       .appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     let fixture = Self(
@@ -34,33 +29,30 @@ struct MigrationFixtureStore {
       recipeID: UUID(),
       revisionID: UUID(),
       olderRevisionID: UUID(),
-      deletionID: version == .releasedV2 ? UUID() : nil,
-      resolutionID: version == .releasedV2 ? UUID() : nil
+      deletionID: restored ? UUID() : nil,
+      resolutionID: restored ? UUID() : nil
     )
-    try fixture.populate(version: version, title: title)
+    try fixture.populate(title: title)
     return fixture
+  }
+
+  static func readOnlyContainer(at url: URL) throws -> NSPersistentContainer {
+    let description = try KitchenMemorySchema.makeConfiguration(
+      inMemory: false, storeURL: url, synchronization: .localOnly
+    )
+    description.isReadOnly = true
+    return try KitchenMemorySchema.loadContainer(description: description)
   }
 
   func remove() {
     try? FileManager.default.removeItem(at: directory)
   }
 
-  // One authored graph keeps the released-store fixture reviewable as a whole.
+  // One authored graph keeps the durable fixture reviewable as a whole.
   // swiftlint:disable:next function_body_length
-  private func populate(version: ReleasedVersion, title: String) throws {
-    let schema: Schema
-    switch version {
-    case .releasedV1: schema = Schema(versionedSchema: KitchenMemorySchemaV1.self)
-    case .releasedV2: schema = Schema(versionedSchema: KitchenMemorySchemaV2.self)
-    }
-    let configuration = ModelConfiguration(
-      "KitchenMemory",
-      schema: schema,
-      url: storeURL,
-      cloudKitDatabase: .none
-    )
-    let container = try ModelContainer(for: schema, configurations: [configuration])
-    let context = ModelContext(container)
+  private func populate(title: String) throws {
+    let container = try KitchenMemorySchema.makeContainer(storeURL: storeURL)
+    let context = container.newSiblingContext()
     guard let sourceURL = URL(string: "https://example.com/fixture-soup") else {
       preconditionFailure("Static fixture URL must be valid")
     }

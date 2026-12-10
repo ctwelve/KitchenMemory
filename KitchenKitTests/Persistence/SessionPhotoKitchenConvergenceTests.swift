@@ -20,7 +20,7 @@ final class SessionPhotoKitchenConvergenceTests: XCTestCase {
     let destination = Kitchen(id: KitchenBootstrapService.personalKitchenID, ownerID: owner, name: "Home")
 
     try fixture.base.recipes.convergeKitchens(into: destination, ownedBy: owner)
-    let repository = SwiftDataCookingSessionRepository(modelContainer: fixture.base.container)
+    let repository = CoreDataCookingSessionRepository(modelContainer: fixture.base.container)
     let sessions = CookingSessions(kitchenID: destination.id, recipeRepository: fixture.base.recipes,
       sessionRepository: repository)
 

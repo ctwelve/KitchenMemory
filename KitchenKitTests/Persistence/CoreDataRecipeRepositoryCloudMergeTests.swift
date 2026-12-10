@@ -4,16 +4,16 @@
 
 @testable import KitchenKit
 import Foundation
-import SwiftData
+import CoreData
 import XCTest
 
 @MainActor
-final class SwiftDataRecipeRepositoryCloudMergeTests: XCTestCase {
+final class CoreDataRecipeRepositoryCloudMergeTests: XCTestCase {
   // The scenario intentionally assembles one complete duplicated payload graph.
   // swiftlint:disable:next function_body_length
   func testDuplicatedPayloadWithoutAuthorityCannotWinByArrivalOrder() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     let recipeID = Recipe.ID()
     let originalRevision = RecipeRevision(recipeID: recipeID, revisionNumber: 1, title: "First")
@@ -29,7 +29,7 @@ final class SwiftDataRecipeRepositoryCloudMergeTests: XCTestCase {
 
     let lowerID = try XCTUnwrap(UUID(uuidString: "10000000-0000-0000-0000-000000000000"))
     let higherID = try XCTUnwrap(UUID(uuidString: "F0000000-0000-0000-0000-000000000000"))
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     context.insert(KitchenRecord(id: kitchen.id.rawValue, name: "Second device"))
     context.insert(
       RecipeRecord(
@@ -89,9 +89,9 @@ final class SwiftDataRecipeRepositoryCloudMergeTests: XCTestCase {
     )
   }
 
-  // CloudKit has no SwiftData uniqueness constraint. These duplicate rows model
+  // CloudKit has no Core Data uniqueness constraint. These duplicate rows model
   // two offline devices inserting the same UUID-backed sample graph.
-  private func insertDuplicateChildren(revisionID: UUID, into context: ModelContext) {
+  private func insertDuplicateChildren(revisionID: UUID, into context: NSManagedObjectContext) {
     let mediaID = UUID()
     let equipmentID = UUID()
     let ingredientSectionID = UUID()
@@ -116,7 +116,7 @@ final class SwiftDataRecipeRepositoryCloudMergeTests: XCTestCase {
     }
   }
 
-  private func insertMedia(id: UUID, revisionID: UUID, into context: ModelContext) {
+  private func insertMedia(id: UUID, revisionID: UUID, into context: NSManagedObjectContext) {
     context.insert(
       RecipeMediaRecord(
         id: id,
@@ -129,7 +129,7 @@ final class SwiftDataRecipeRepositoryCloudMergeTests: XCTestCase {
     )
   }
 
-  private func insertEquipment(id: UUID, revisionID: UUID, into context: ModelContext) {
+  private func insertEquipment(id: UUID, revisionID: UUID, into context: NSManagedObjectContext) {
     context.insert(
       EquipmentRecord(
         id: id,
@@ -147,7 +147,7 @@ final class SwiftDataRecipeRepositoryCloudMergeTests: XCTestCase {
     id: UUID,
     revisionID: UUID,
     ingredientID: UUID,
-    into context: ModelContext
+    into context: NSManagedObjectContext
   ) {
     context.insert(
       IngredientSectionRecord(id: id, revisionID: revisionID, sortIndex: 0, title: nil)
@@ -177,7 +177,7 @@ final class SwiftDataRecipeRepositoryCloudMergeTests: XCTestCase {
     id: UUID,
     revisionID: UUID,
     stepID: UUID,
-    into context: ModelContext
+    into context: NSManagedObjectContext
   ) {
     context.insert(
       InstructionSectionRecord(id: id, revisionID: revisionID, sortIndex: 0, title: nil)

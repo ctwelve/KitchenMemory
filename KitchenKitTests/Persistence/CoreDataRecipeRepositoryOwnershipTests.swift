@@ -6,9 +6,9 @@
 import XCTest
 
 @MainActor
-final class SwiftDataRecipeRepositoryOwnershipTests: XCTestCase {
+final class CoreDataRecipeRepositoryOwnershipTests: XCTestCase {
   func testSaveCannotMoveAnExistingRecipeToAnotherKitchen() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let home = Kitchen(name: "Home")
@@ -33,7 +33,7 @@ final class SwiftDataRecipeRepositoryOwnershipTests: XCTestCase {
   }
 
   func testReplaceCannotStealARecipeOrPartiallyClearTheDestinationKitchen() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let home = Kitchen(name: "Home")

@@ -305,8 +305,8 @@ extension OrganizationHistoryPresentationTests {
 @MainActor
 struct OrganizationHistoryAppFixture {
   let directory: URL
-  let repository: SwiftDataRecipeOrganizationRepository
-  let recipes: SwiftDataRecipeRepository
+  let repository: CoreDataRecipeOrganizationRepository
+  let recipes: CoreDataRecipeRepository
   let model: RecipeOrganizationModel
   let recipe: StoredRecipe
   let folder: Folder.ID
@@ -319,14 +319,14 @@ struct OrganizationHistoryAppFixture {
     directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
       .appendingPathComponent(String(repeating: "a", count: 64))
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
     self.recipes = recipes
     let kitchen = Kitchen(ownerID: ownerID, name: "Home")
     kitchenID = kitchen.id
     try recipes.save(kitchen)
     let saved = try RecipeEditor(repository: recipes).create(in: kitchen.id, from: RecipeDraft(title: "Soup"))
     recipe = try XCTUnwrap(recipes.recipe(id: saved.id))
-    repository = SwiftDataRecipeOrganizationRepository(modelContainer: container)
+    repository = CoreDataRecipeOrganizationRepository(modelContainer: container)
     guard let defaults = UserDefaults(suiteName: "history-app." + UUID().uuidString) else {
       throw CocoaError(.fileWriteUnknown)
     }

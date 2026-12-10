@@ -12,7 +12,7 @@ final class RecipeDraftPublicationTests: XCTestCase {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: directory) }
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(storeURL: directory.appendingPathComponent("kitchen.store"))
     )
     let kitchen = Kitchen(name: "Home")
@@ -31,7 +31,7 @@ final class RecipeDraftPublicationTests: XCTestCase {
     let command = try XCTUnwrap(draft.pendingSave)
     draft.session.title = "Must not change a frozen intention"
     XCTAssertEqual(draft.session.title, "Exactly one soup")
-    let reopened = SwiftDataRecipeRepository(
+    let reopened = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(storeURL: directory.appendingPathComponent("kitchen.store"))
     )
     let reopenedLibrary = RecipeLibrary(kitchenID: kitchen.id, repository: reopened,

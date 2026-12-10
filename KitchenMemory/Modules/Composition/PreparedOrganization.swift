@@ -4,7 +4,7 @@
 
 import Foundation
 import KitchenKit
-import SwiftData
+import CoreData
 
 @MainActor
 struct PreparedOrganization {
@@ -12,9 +12,10 @@ struct PreparedOrganization {
   let history: OrganizationHistoryRegistry
 
   init(plan: AppLaunchPlan, ownerID: KitchenOwner.ID, preferences: any KitchenPreferencesStoring,
-       kitchenID: Kitchen.ID, container: ModelContainer) throws {
+       kitchenID: Kitchen.ID, container: NSPersistentContainer) throws {
     let storeID = plan.store.isInMemory ? "in-memory"
-      : try LocalCookingWorkScope.storeIdentity(for: container.configurations.map(\.url))
+      : try LocalCookingWorkScope.storeIdentity(
+        for: container.persistentStoreCoordinator.persistentStores.compactMap(\.url))
     let scope = ownerID.rawValue + "." + storeID
     let defaults: UserDefaults
     if plan.store.isInMemory {
@@ -23,7 +24,7 @@ struct PreparedOrganization {
       }
       defaults = isolated
     } else { defaults = .standard }
-    let repository = SwiftDataRecipeOrganizationRepository(modelContainer: container)
+    let repository = CoreDataRecipeOrganizationRepository(modelContainer: container)
     model = RecipeOrganizationModel(repository: repository, kitchenID: kitchenID, scope: scope,
       preferences: preferences.organizationPreferences(scope: scope, kitchenID: kitchenID), defaults: defaults)
     let history = try OrganizationHistoryRegistry(repository: repository, organization: model, ownerID: ownerID,

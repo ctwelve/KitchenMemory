@@ -4,13 +4,13 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import XCTest
 
 @MainActor
 final class RecipeMediaEditingTests: XCTestCase {
   func testHeroSurvivesDraftRelaunchAndRevisionReplacementWithoutChangingHistory() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let kitchen = Kitchen(name: "Media Kitchen")
@@ -28,15 +28,15 @@ final class RecipeMediaEditingTests: XCTestCase {
   }
   func testMissingOrDamagedImageDoesNotHideRecipeAndLatePayloadRestoresImage() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Media Kitchen")
     try repository.save(kitchen)
     let hero = RecipeMedia(role: .hero, imageData: Data([4, 5, 6]))
     let stored = try RecipeEditor(repository: repository).create(
       in: kitchen.id, from: RecipeDraft(title: "Soup", media: [hero])
     )
-    let context = ModelContext(container)
-    let payload = try XCTUnwrap(context.fetch(FetchDescriptor<RecipeImagePayloadRecord>()).first)
+    let context = container.newSiblingContext()
+    let payload = try XCTUnwrap(context.fetch(RecipeImagePayloadRecord.request()).first)
     context.delete(payload)
     try context.save()
     let missing = try XCTUnwrap(repository.recipe(id: stored.id))
@@ -61,7 +61,7 @@ final class RecipeMediaEditingTests: XCTestCase {
 
   func testExactSaveRetryRepairsMissingImageWithoutCreatingAnotherRevision() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Media Kitchen")
     try repository.save(kitchen)
     let hero = RecipeMedia(role: .hero, imageData: Data([7, 8]))
@@ -70,15 +70,15 @@ final class RecipeMediaEditingTests: XCTestCase {
       original: nil, observedSelectionIDs: []
     )
     try repository.save(command)
-    let context = ModelContext(container)
-    for payload in try context.fetch(FetchDescriptor<RecipeImagePayloadRecord>()) { context.delete(payload) }
+    let context = container.newSiblingContext()
+    for payload in try context.fetch(RecipeImagePayloadRecord.request()) { context.delete(payload) }
     try context.save()
     try repository.save(command)
     XCTAssertEqual(try repository.revisions(for: command.recipe.id), [command.revision])
   }
 
   func testReplacingHeroPreservesGalleryAndSourceInEveryRetainedRevision() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let kitchen = Kitchen(name: "Media Kitchen")

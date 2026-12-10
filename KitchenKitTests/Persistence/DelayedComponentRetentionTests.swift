@@ -4,14 +4,14 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import XCTest
 
 @MainActor
 final class DelayedComponentRetentionTests: XCTestCase {
   func testParentPayloadProtectsItsPinnedComponentBeforeAuthorityArrives() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Kitchen")
     try repository.save(kitchen)
     let editor = RecipeEditor(repository: repository)
@@ -27,7 +27,7 @@ final class DelayedComponentRetentionTests: XCTestCase {
     try repository.delete(deletion)
     try repository.delete(.init(kitchenID: kitchen.id, recipeID: unrelated.id, deletedAt: deletedAt))
 
-    let incoming = ModelContext(container)
+    let incoming = container.newSiblingContext()
     try RecipePayloadStore(context: incoming).replace(parent.revision)
     try incoming.save()
     XCTAssertNil(try repository.recipeAuthority(id: parent.recipe.id))
@@ -49,7 +49,7 @@ final class DelayedComponentRetentionTests: XCTestCase {
 
   func testUnreadableOrphanProtectsPruningUntilAForeignOwnerIsKnown() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Kitchen")
     let foreign = Kitchen(name: "Other Kitchen")
     try repository.save(kitchen)
@@ -59,13 +59,13 @@ final class DelayedComponentRetentionTests: XCTestCase {
     try repository.delete(.init(kitchenID: kitchen.id, recipeID: stock.id, deletedAt: deletedAt))
     let later = deletedAt.addingTimeInterval(31 * 86_400)
 
-    let incoming = ModelContext(container)
+    let incoming = container.newSiblingContext()
     let parent = RecipeRevision(recipeID: .init(), revisionNumber: 1, title: "Soup")
     try RecipePayloadStore(context: incoming).replace(parent)
     try incoming.save()
     let revisionID = parent.id.rawValue
-    let record = try XCTUnwrap(incoming.fetch(FetchDescriptor<RecipeRevisionRecord>(
-      predicate: #Predicate { $0.id == revisionID })).first)
+    let record = try XCTUnwrap(incoming.fetch(RecipeRevisionRecord.request(
+      predicate: NSPredicate(format: "id == %@", revisionID as NSUUID))).first)
     record.componentsData = Data("Unreadable component payload".utf8)
     try incoming.save()
 

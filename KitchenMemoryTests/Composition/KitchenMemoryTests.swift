@@ -43,7 +43,7 @@ final class KitchenMemoryTests: XCTestCase {
   }
 
   func testNewStoreCreatesOneEmptyKitchenWithoutAssumingSamplePermission() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
 
@@ -102,7 +102,7 @@ final class KitchenMemoryTests: XCTestCase {
     XCTAssertEqual(preparedApp.libraryModel.recipes.count, 3)
     XCTAssertTrue(try preparedApp.cookingSessionRepository
       .sessions(in: recipe.recipe.kitchenID).isEmpty)
-    let relaunched = SwiftDataCookingSessionRepository(modelContainer: preparedApp.modelContainer)
+    let relaunched = CoreDataCookingSessionRepository(modelContainer: preparedApp.modelContainer)
     XCTAssertTrue(try relaunched.sessions(in: recipe.recipe.kitchenID).isEmpty)
     XCTAssertNil(store.currentSessionID)
     XCTAssertTrue(store.pendingCommands.isEmpty)

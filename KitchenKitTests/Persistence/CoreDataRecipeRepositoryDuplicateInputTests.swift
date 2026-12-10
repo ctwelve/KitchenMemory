@@ -81,7 +81,7 @@ final class RecipeReplacementDuplicateTests: XCTestCase {
   }
 
   private func makeFixture() throws -> Fixture {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let kitchen = Kitchen(name: "Home")
@@ -112,7 +112,7 @@ final class RecipeReplacementDuplicateTests: XCTestCase {
 
 @MainActor
 private struct Fixture {
-  let repository: SwiftDataRecipeRepository
+  let repository: CoreDataRecipeRepository
   let kitchen: Kitchen
   let original: StoredRecipe
 }

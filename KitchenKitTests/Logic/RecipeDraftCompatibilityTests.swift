@@ -4,22 +4,22 @@
 
 @testable import KitchenKit
 import Foundation
-import SwiftData
+import CoreData
 import XCTest
 
 @MainActor
 final class RecipeDraftCompatibilityTests: XCTestCase {
   func testUnreadableSelectionContextCannotBeginAnUnanchoredExistingRecipeDraft() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let original = try RecipeEditor(repository: repository).create(in: kitchen.id, from: RecipeDraft(title: "Soup"))
-    let context = ModelContext(container)
-    let selection = try XCTUnwrap(try context.fetch(FetchDescriptor<RecipeSelectionRecord>()).first)
+    let context = container.newSiblingContext()
+    let selection = try XCTUnwrap(try context.fetch(RecipeSelectionRecord.request()).first)
     selection.frontierFormatVersion = -1
     try context.save()
-    let reopened = SwiftDataRecipeRepository(modelContainer: container)
+    let reopened = CoreDataRecipeRepository(modelContainer: container)
     let library = RecipeLibrary(kitchenID: kitchen.id, repository: reopened,
                                 samples: CompatibilitySamples(), importer: RecipeImportService(),
       sampleFolderName: "Sample Pack", sampleTagName: "samples")
@@ -32,7 +32,7 @@ final class RecipeDraftCompatibilityTests: XCTestCase {
   }
 
   func testLegacyPhasesAndMissingCollectionsRestoreWithoutLosingFrozenIntention() throws {
-    let repository = SwiftDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
+    let repository = CoreDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let library = RecipeLibrary(kitchenID: kitchen.id, repository: repository,
@@ -69,7 +69,7 @@ final class RecipeDraftCompatibilityTests: XCTestCase {
   }
 
   func testInvalidFileIdentityAndVersionNeverBecomeAnEmptyWritableCollection() throws {
-    let repository = SwiftDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
+    let repository = CoreDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let library = RecipeLibrary(kitchenID: kitchen.id, repository: repository,
@@ -97,7 +97,7 @@ final class RecipeDraftCompatibilityTests: XCTestCase {
   }
 
   func testRejectedPublicationRetainsTheCommandUntilRepositoryCanAcceptIt() throws {
-    let repository = SwiftDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
+    let repository = CoreDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
     let kitchen = Kitchen(name: "Not yet present")
     let library = RecipeLibrary(kitchenID: kitchen.id, repository: repository,
                                 samples: CompatibilitySamples(), importer: RecipeImportService(),

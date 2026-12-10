@@ -4,7 +4,7 @@
 
 @testable import KitchenKit
 import Foundation
-import SwiftData
+import CoreData
 import XCTest
 
 // The durable transaction matrix keeps its reusable evidence constructors next
@@ -13,9 +13,9 @@ import XCTest
 
 @MainActor
 // swiftlint:disable:next type_body_length
-final class SwiftDataCookingSessionRepositoryTests: XCTestCase {
+final class CoreDataCookingSessionRepositoryTests: XCTestCase {
   func testEvidenceAndScopedQueriesCoverEmptyRootedAndRootlessStorage() throws {
-    let repository = SwiftDataCookingSessionRepository(
+    let repository = CoreDataCookingSessionRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let root = try makeRoot()
@@ -61,12 +61,12 @@ final class SwiftDataCookingSessionRepositoryTests: XCTestCase {
     let stop = try makeFact(root: root, kind: .stop)
 
     do {
-      let repository = SwiftDataCookingSessionRepository(modelContainer: try store.container())
+      let repository = CoreDataCookingSessionRepository(modelContainer: try store.container())
       try repository.append(.start(root))
       try repository.append(.activity(stop))
     }
 
-    let reopened = SwiftDataCookingSessionRepository(modelContainer: try store.container())
+    let reopened = CoreDataCookingSessionRepository(modelContainer: try store.container())
     guard case let .session(session) = try XCTUnwrap(reopened.session(id: root.id)) else {
       XCTFail("Expected a durable ordinary Session")
       return
@@ -78,7 +78,7 @@ final class SwiftDataCookingSessionRepositoryTests: XCTestCase {
 
   func testPhysicalDuplicateAndCollisionRowsRemainVisibleToClassification() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataCookingSessionRepository(modelContainer: container)
+    let repository = CoreDataCookingSessionRepository(modelContainer: container)
     let root = try makeRoot()
     try repository.append(.start(root))
     try repository.append(.start(root))
@@ -116,8 +116,8 @@ final class SwiftDataCookingSessionRepositoryTests: XCTestCase {
 
   func testRefreshReadsEveryClassificationFromAnExternalWriter() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let receiver = SwiftDataCookingSessionRepository(modelContainer: container)
-    let writer = SwiftDataCookingSessionRepository(modelContainer: container)
+    let receiver = CoreDataCookingSessionRepository(modelContainer: container)
+    let writer = CoreDataCookingSessionRepository(modelContainer: container)
     XCTAssertTrue(try receiver.sessions(in: Kitchen.ID(rawValue: id(101))).isEmpty)
 
     let ordinary = try makeRoot(id: CookingSession.ID(rawValue: id(150)))
@@ -169,7 +169,7 @@ final class SwiftDataCookingSessionRepositoryTests: XCTestCase {
   }
 
   func testRootAuthorityExcludesForeignAggregateWithLocalChildren() throws {
-    let repository = SwiftDataCookingSessionRepository(
+    let repository = CoreDataCookingSessionRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let localKitchenID = Kitchen.ID(rawValue: id(110))
@@ -199,7 +199,7 @@ final class SwiftDataCookingSessionRepositoryTests: XCTestCase {
 
   func testFinishDeleteAndRestoreUseCompleteTransactionsAndQueries() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataCookingSessionRepository(modelContainer: container)
+    let repository = CoreDataCookingSessionRepository(modelContainer: container)
     let root = try makeRoot()
     let closure = try makeClosure(root: root)
     let deletion = makeDeletion(root: root, closure: closure)
@@ -227,7 +227,7 @@ final class SwiftDataCookingSessionRepositoryTests: XCTestCase {
   // swiftlint:disable:next function_body_length
   func testPlaceholderBearingImportedRowCannotBecomeOrdinaryState() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     let placeholder = CookingSessionRecord(
       id: zero,
       kitchenID: zero,
@@ -265,7 +265,7 @@ final class SwiftDataCookingSessionRepositoryTests: XCTestCase {
     context.insert(placeholderRestoration)
     try context.save()
 
-    let repository = SwiftDataCookingSessionRepository(modelContainer: container)
+    let repository = CoreDataCookingSessionRepository(modelContainer: container)
     guard case let .recovery(recovery) = try repository.session(
       id: CookingSession.ID(rawValue: zero)
     ) else {
@@ -290,7 +290,7 @@ final class SwiftDataCookingSessionRepositoryTests: XCTestCase {
 
   func testFinishResolutionDeleteAndContinueEachAppendTheirCompleteEvidence() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataCookingSessionRepository(modelContainer: container)
+    let repository = CoreDataCookingSessionRepository(modelContainer: container)
     let root = try makeRoot()
     let firstClosure = try makeClosure(root: root)
     let secondClosure = try makeClosure(
@@ -343,10 +343,11 @@ final class SwiftDataCookingSessionRepositoryTests: XCTestCase {
     let root = try makeRoot()
     let closure = try makeClosure(root: root)
     let deletion = makeDeletion(root: root, closure: closure)
-    try SwiftDataCookingSessionRepository(modelContainer: try store.container())
+    try CoreDataCookingSessionRepository(modelContainer: try store.container())
       .append(.start(root))
 
-    let readOnly = SwiftDataCookingSessionRepository(modelContainer: try store.readOnlyContainer())
+    let readOnly = CoreDataCookingSessionRepository(
+      modelContainer: try DurableFixtureStore.readOnlyContainer(at: store.storeURL))
     XCTAssertThrowsError(try readOnly.append(.finishAndDelete(closure, deletion)))
     guard case let .session(stillActive) = try readOnly.session(id: root.id) else {
       XCTFail("Expected unchanged readable Session after failed save")
@@ -355,14 +356,14 @@ final class SwiftDataCookingSessionRepositoryTests: XCTestCase {
     XCTAssertEqual(stillActive.lifecycle, .active)
     XCTAssertTrue(try readOnly.deletions(for: root.id).isEmpty)
 
-    let reopened = SwiftDataCookingSessionRepository(modelContainer: try store.container())
+    let reopened = CoreDataCookingSessionRepository(modelContainer: try store.container())
     assertActive(try reopened.session(id: root.id))
     XCTAssertTrue(try reopened.deletions(for: root.id).isEmpty)
   }
 
   func testAppendRejectsPlaceholderEvidenceBeforeWriting() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataCookingSessionRepository(modelContainer: container)
+    let repository = CoreDataCookingSessionRepository(modelContainer: container)
     let root = try makeRoot()
     let placeholder = CookingSessionRootEvidence(
       id: CookingSession.ID(rawValue: zero),
@@ -420,7 +421,7 @@ final class SwiftDataCookingSessionRepositoryTests: XCTestCase {
     ]
 
     for seed in 1 ... 16 {
-      let repository = SwiftDataCookingSessionRepository(
+      let repository = CoreDataCookingSessionRepository(
         modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
       )
       for transaction in shuffled(transactions, seed: UInt64(seed)) {
@@ -439,7 +440,7 @@ final class SwiftDataCookingSessionRepositoryTests: XCTestCase {
 
   // swiftlint:disable:next function_body_length
   func testBoundedFinishedAndDispositionQueriesAreDeterministicallyOrdered() throws {
-    let repository = SwiftDataCookingSessionRepository(
+    let repository = CoreDataCookingSessionRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let first = try makeRoot()
@@ -711,7 +712,7 @@ final class SwiftDataCookingSessionRepositoryTests: XCTestCase {
 @MainActor
 private final class TemporarySessionStore {
   private let directory: URL
-  private let storeURL: URL
+  let storeURL: URL
 
   init() throws {
     directory = FileManager.default.temporaryDirectory
@@ -721,24 +722,8 @@ private final class TemporarySessionStore {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
   }
 
-  func container() throws -> ModelContainer {
+  func container() throws -> NSPersistentContainer {
     try KitchenMemorySchema.makeContainer(storeURL: storeURL)
-  }
-
-  func readOnlyContainer() throws -> ModelContainer {
-    let schema = Schema(versionedSchema: CurrentKitchenMemorySchema.self)
-    let configuration = ModelConfiguration(
-      "KitchenMemoryReadOnly",
-      schema: schema,
-      url: storeURL,
-      allowsSave: false,
-      cloudKitDatabase: .none
-    )
-    return try ModelContainer(
-      for: schema,
-      migrationPlan: KitchenMemoryMigrationPlan.self,
-      configurations: [configuration]
-    )
   }
 
   func remove() {

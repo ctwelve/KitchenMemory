@@ -56,18 +56,18 @@ final class SamplePackLocalizationContractTests: XCTestCase {
     for language in try LocalizationPolicyFixture.load().locales {
       let locale = Locale(identifier: language)
       let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-      let repository = SwiftDataRecipeRepository(modelContainer: container)
+      let repository = CoreDataRecipeRepository(modelContainer: container)
       let kitchen = Kitchen(name: "Synthetic Kitchen")
       try repository.save(kitchen)
       let library = RecipeLibrary(kitchenID: kitchen.id, repository: repository,
         samples: BundledSampleRecipeProvider(preferredLanguages: [language]), importer: RecipeImportService(),
-        samplePackRepository: SwiftDataSamplePackRepository(modelContainer: container),
+        samplePackRepository: CoreDataSamplePackRepository(modelContainer: container),
         sampleFolderName: LocalizedStringResource.settingsSamplesFolderName.localized(for: locale),
         sampleTagName: LocalizedStringResource.settingsSamplesTagName.localized(for: locale))
       try library.installSamples()
       let status = try XCTUnwrap(library.samplePackStatus())
-      let folders = SwiftDataFolderRepository(modelContainer: container)
-      let tags = SwiftDataTagRepository(modelContainer: container)
+      let folders = CoreDataFolderRepository(modelContainer: container)
+      let tags = CoreDataTagRepository(modelContainer: container)
       let initial = try folders.library(in: kitchen.id)
       XCTAssertEqual(initial.folders.first?.name,
         LocalizedStringResource.settingsSamplesFolderName.localized(for: locale))
@@ -81,7 +81,7 @@ final class SamplePackLocalizationContractTests: XCTestCase {
       XCTAssertEqual(try library.samplePackStatus()?.folderID, status.folderID)
       let reopened = RecipeLibrary(kitchenID: kitchen.id, repository: repository,
         samples: BundledSampleRecipeProvider(preferredLanguages: [language]), importer: RecipeImportService(),
-        samplePackRepository: SwiftDataSamplePackRepository(modelContainer: container),
+        samplePackRepository: CoreDataSamplePackRepository(modelContainer: container),
         sampleFolderName: "Different locale folder", sampleTagName: "different-locale-tag")
       try reopened.installSamples()
       XCTAssertEqual(try folders.library(in: kitchen.id).folders.first?.name, "My spelling")
@@ -93,10 +93,10 @@ final class SamplePackLocalizationContractTests: XCTestCase {
 
   func testPreferenceChangeDoesNotReplaceInstalledEditionsOrTheirAuthoredRevisions() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Synthetic Kitchen")
     try repository.save(kitchen)
-    let pack = SwiftDataSamplePackRepository(modelContainer: container)
+    let pack = CoreDataSamplePackRepository(modelContainer: container)
     func library(_ preferences: [String]) -> RecipeLibrary {
       RecipeLibrary(kitchenID: kitchen.id, repository: repository,
         samples: BundledSampleRecipeProvider(preferredLanguages: preferences), importer: RecipeImportService(),

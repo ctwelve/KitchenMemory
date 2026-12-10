@@ -4,7 +4,7 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import Testing
 
 @MainActor
@@ -34,9 +34,9 @@ struct SessionComponentCaptureTests {
   }
   @Test func missingPinnedContentWaitsWithoutPublishingEitherStart() throws {
     let fixture = try Fixture()
-    let transport = ModelContext(fixture.container)
+    let transport = fixture.container.newSiblingContext()
     let sourceID = try #require(fixture.stock.revision.instructionSections.first?.steps.first?.id.rawValue)
-    let steps = try transport.fetch(FetchDescriptor<InstructionStepRecord>())
+    let steps = try transport.fetch(InstructionStepRecord.request())
     let row = try #require(steps.first(where: { $0.id == sourceID }))
     let incoming = InstructionStepRecord(
       id: row.id, sectionID: row.sectionID, sortIndex: row.sortIndex, name: row.name, text: row.text,
@@ -46,11 +46,11 @@ struct SessionComponentCaptureTests {
     // before a required payload row. Assertions cross only product seams.
     transport.delete(row)
     try transport.save()
-    let recipes = SwiftDataRecipeRepository(modelContainer: fixture.container)
-    let sessions = SwiftDataCookingSessionRepository(modelContainer: fixture.container)
+    let recipes = CoreDataRecipeRepository(modelContainer: fixture.container)
+    let sessions = CoreDataCookingSessionRepository(modelContainer: fixture.container)
     let cooking = CookingSessions(kitchenID: fixture.kitchen.id, recipeRepository: recipes, sessionRepository: sessions)
     let planning = PlannedCooks(kitchenID: fixture.kitchen.id, recipeRepository: recipes,
-                               repository: SwiftDataPlannedCookRepository(modelContainer: fixture.container))
+                               repository: CoreDataPlannedCookRepository(modelContainer: fixture.container))
     let intention = fixture.intention()
     let planID = PlannedCook.ID()
     let operationID = PlannedCookOperation.ID()
@@ -143,9 +143,9 @@ private extension SessionComponentCaptureTests {
   @MainActor
   struct Fixture {
     let kitchen = Kitchen(name: "Component Session test")
-    let container: ModelContainer
-    let recipes: SwiftDataRecipeRepository
-    let sessions: SwiftDataCookingSessionRepository
+    let container: NSPersistentContainer
+    let recipes: CoreDataRecipeRepository
+    let sessions: CoreDataCookingSessionRepository
     let cooking: CookingSessions
     let stock: StoredRecipe
     let sauce: StoredRecipe
@@ -156,8 +156,8 @@ private extension SessionComponentCaptureTests {
 
     init() throws {
       container = try KitchenMemorySchema.makeContainer(inMemory: true)
-      recipes = SwiftDataRecipeRepository(modelContainer: container)
-      sessions = SwiftDataCookingSessionRepository(modelContainer: container)
+      recipes = CoreDataRecipeRepository(modelContainer: container)
+      sessions = CoreDataCookingSessionRepository(modelContainer: container)
       cooking = CookingSessions(kitchenID: kitchen.id, recipeRepository: recipes, sessionRepository: sessions)
       try recipes.save(kitchen)
       let library = RecipeLibrary(kitchenID: kitchen.id, repository: recipes, samples: NoSamples(),

@@ -6,9 +6,9 @@
 import XCTest
 
 @MainActor
-final class SwiftDataRecipeRepositoryAddTests: XCTestCase {
+final class CoreDataRecipeRepositoryAddTests: XCTestCase {
   func testAddIsIdempotentAndPreservesRecipesAndRevisionHistory() throws {
-    let repository = SwiftDataRecipeRepository(
+    let repository = CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
     let kitchen = Kitchen(name: "Home")

@@ -204,7 +204,7 @@ private struct IngredientTextEditingFixture {
   let locale = Locale(identifier: "en_US")
 
   init(ingredients: [RecipeIngredient] = [IngredientLineParser.parse("1 tsp salt")]) throws {
-    let repository = SwiftDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
+    let repository = CoreDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let library = RecipeLibrary(kitchenID: kitchen.id, repository: repository,

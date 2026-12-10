@@ -4,14 +4,14 @@
 
 @testable import KitchenKit
 import Foundation
-import SwiftData
+import CoreData
 import XCTest
 
 @MainActor
 final class RecipeRepositoryReconciliationTests: XCTestCase {
   private struct Fixture {
-    let container: ModelContainer
-    let repository: SwiftDataRecipeRepository
+    let container: NSPersistentContainer
+    let repository: CoreDataRecipeRepository
     let kitchen: Kitchen
     let recipeID: UUID
   }
@@ -20,14 +20,14 @@ final class RecipeRepositoryReconciliationTests: XCTestCase {
     let fixture = try makeFixture()
     let lowerID = try XCTUnwrap(UUID(uuidString: "10000000-0000-0000-0000-000000000000"))
     let higherID = try XCTUnwrap(UUID(uuidString: "F0000000-0000-0000-0000-000000000000"))
-    let context = ModelContext(fixture.container)
-    let recipeRecord = try XCTUnwrap(context.fetch(FetchDescriptor<RecipeRecord>()).first)
+    let context = fixture.container.newSiblingContext()
+    let recipeRecord = try XCTUnwrap(context.fetch(RecipeRecord.request()).first)
     recipeRecord.currentRevisionID = lowerID
     context.insert(makeRevision(id: lowerID, recipeID: fixture.recipeID, title: "Pointer winner"))
     context.insert(makeRevision(id: higherID, recipeID: fixture.recipeID, title: "Rule winner"))
     try context.save()
 
-    let repository = SwiftDataRecipeRepository(modelContainer: fixture.container)
+    let repository = CoreDataRecipeRepository(modelContainer: fixture.container)
     let recipeID = Recipe.ID(rawValue: fixture.recipeID)
 
     XCTAssertEqual(
@@ -45,7 +45,7 @@ final class RecipeRepositoryReconciliationTests: XCTestCase {
     let fixture = try makeFixture()
     try fixture.repository.replaceRecipes(in: fixture.kitchen.id, with: [])
     let staleRevisionID = UUID()
-    let context = ModelContext(fixture.container)
+    let context = fixture.container.newSiblingContext()
     context.insert(RecipeRecord(
       id: fixture.recipeID,
       kitchenID: fixture.kitchen.id.rawValue,
@@ -57,7 +57,7 @@ final class RecipeRepositoryReconciliationTests: XCTestCase {
       title: "Disconnected edit"
     ))
     try context.save()
-    let repository = SwiftDataRecipeRepository(modelContainer: fixture.container)
+    let repository = CoreDataRecipeRepository(modelContainer: fixture.container)
     let recipeID = Recipe.ID(rawValue: fixture.recipeID)
 
     XCTAssertNil(try repository.recipe(id: recipeID))
@@ -79,7 +79,7 @@ final class RecipeRepositoryReconciliationTests: XCTestCase {
 
   private func makeFixture() throws -> Fixture {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     let recipeID = Recipe.ID()
     let revision = RecipeRevision(recipeID: recipeID, revisionNumber: 1, title: "Original")
@@ -134,11 +134,11 @@ final class RecipeRepositoryReconciliationTests: XCTestCase {
     )
   }
 
-  private func assertOneDeletionAndResolution(in container: ModelContainer) throws {
-    let context = ModelContext(container)
-    XCTAssertEqual(try context.fetch(FetchDescriptor<RecipeDeletionRecord>()).count, 1)
+  private func assertOneDeletionAndResolution(in container: NSPersistentContainer) throws {
+    let context = container.newSiblingContext()
+    XCTAssertEqual(try context.fetch(RecipeDeletionRecord.request()).count, 1)
     XCTAssertEqual(
-      try context.fetch(FetchDescriptor<RecipeDeletionResolutionRecord>()).count,
+      try context.fetch(RecipeDeletionResolutionRecord.request()).count,
       1
     )
   }

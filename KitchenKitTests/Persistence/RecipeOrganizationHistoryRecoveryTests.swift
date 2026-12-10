@@ -4,7 +4,7 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import UndoKit
 import XCTest
 
@@ -105,9 +105,9 @@ return }
 return }
     let receipt = try XCTUnwrap(fixture.repository.historyReceipt(for: acceptance.token, in: fixture.scope))
     await history.close()
-    // Setup a future persisted envelope through our own SwiftData record family.
+    // Setup a future persisted envelope through our own Core Data record family.
     // The assertions exercise only the public recovery boundary.
-    let context = ModelContext(fixture.container)
+    let context = fixture.container.newSiblingContext()
     let payload = FutureHistoryReceipt(version: 99, receipt: receipt)
     context.insert(try OrganizationActionRecord(action: OrganizationAction(id: UUID(), authoredAt: Date(),
       observed: [], payload: payload), kitchenID: fixture.kitchenID, namespace: "organization-history-receipts-v1"))

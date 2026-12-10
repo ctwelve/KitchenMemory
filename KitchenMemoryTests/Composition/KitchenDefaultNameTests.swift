@@ -29,7 +29,7 @@ final class KitchenDefaultNameTests: XCTestCase {
   func testOwnershipRefreshCreatesMissingDefaultInEveryLocale() throws {
     for (language, name) in names {
       let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-      let repository = SwiftDataRecipeRepository(modelContainer: container)
+      let repository = CoreDataRecipeRepository(modelContainer: container)
       let owner = KitchenOwner.ID(rawValue: "test:localized-owner")
       try reconcileKitchenOwnership(repository: repository, ownerID: owner, locale: Locale(identifier: language))
       let kitchen = try XCTUnwrap(repository.kitchen(id: KitchenBootstrapService.personalKitchenID))
@@ -58,7 +58,7 @@ final class KitchenDefaultNameTests: XCTestCase {
 
   func testOwnershipRefreshPreservesLegacyKitchenNameDuringConvergence() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     try repository.save(Kitchen(name: "Cuisine familiale"))
     let owner = KitchenOwner.ID(rawValue: "test:legacy-owner")
     try reconcileKitchenOwnership(repository: repository, ownerID: owner, locale: Locale(identifier: "it-IT"))

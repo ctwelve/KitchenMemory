@@ -179,7 +179,7 @@ private struct IngredientLifecycleFixture {
   let drafts: RecipeDrafts
 
   init() throws {
-    let repository = SwiftDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
+    let repository = CoreDataRecipeRepository(modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true))
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     library = RecipeLibrary(kitchenID: kitchen.id, repository: repository,

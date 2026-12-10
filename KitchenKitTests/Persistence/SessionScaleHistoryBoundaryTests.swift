@@ -12,7 +12,7 @@ final class SessionScaleHistoryBoundaryTests: XCTestCase {
   func testLegacySessionWithoutPriorScaleCannotEarnScaleHistory() throws {
     let fixture = try HistoryFixture()
     defer { fixture.removeFiles() }
-    let repository = SwiftDataCookingSessionRepository(modelContainer: fixture.container)
+    let repository = CoreDataCookingSessionRepository(modelContainer: fixture.container)
     let recipe = try XCTUnwrap(fixture.recipes.recipe(id: fixture.recipeID))
     let snapshot = try ExecutionSnapshotCodec.encode(ExecutionSnapshot(title: "Legacy cook"))
     let id = CookingSession.ID()

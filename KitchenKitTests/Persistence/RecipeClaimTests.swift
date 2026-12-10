@@ -173,7 +173,7 @@ final class RecipeClaimTests: XCTestCase {
 
     let storeURL = fixture.directory.appendingPathComponent("Kitchen.store")
     let reopened = try KitchenMemorySchema.makeContainer(storeURL: storeURL)
-    let stored = try XCTUnwrap(SwiftDataRecipeRepository(modelContainer: reopened).recipe(id: original.id)?.revision)
+    let stored = try XCTUnwrap(CoreDataRecipeRepository(modelContainer: reopened).recipe(id: original.id)?.revision)
     XCTAssertEqual(stored.components.first, repin)
     XCTAssertEqual(stored.attributedClaims?.first, reaffirmed, "Repinning must not alter the evidence")
     XCTAssertTrue(stored.claimNeedsReview(reaffirmed))

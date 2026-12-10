@@ -4,7 +4,7 @@
 
 import Foundation
 import KitchenKit
-import SwiftData
+import CoreData
 import Testing
 import UndoKit
 
@@ -53,7 +53,7 @@ struct AlternativeConsumerFixture {
     let recipe = try #require(try base.recipes.recipe(id: base.recipeID))
     selection = .init(recipeID: recipe.id, revisionID: recipe.revision.id)
     plans = PlannedCooks(kitchenID: base.kitchenID, recipeRepository: base.recipes,
-                         repository: SwiftDataPlannedCookRepository(modelContainer: base.container))
+                         repository: CoreDataPlannedCookRepository(modelContainer: base.container))
   }
 }
 
@@ -68,7 +68,7 @@ extension IngredientAlternativeConsumerTests {
     let sessionID = CookingSession.ID()
     _ = try fixture.plans.startCooking(plan.id, sessionID: sessionID)
     let sessions = CookingSessions(kitchenID: fixture.base.kitchenID, recipeRepository: fixture.base.recipes,
-      sessionRepository: SwiftDataCookingSessionRepository(modelContainer: fixture.base.container))
+      sessionRepository: CoreDataCookingSessionRepository(modelContainer: fixture.base.container))
     let started = try session(sessionID, from: sessions)
     #expect(started.alternatives.first?.selectedOptionID == fixture.second.id)
     let ingredients = started.snapshot.ingredientSections.flatMap(\.ingredients)
@@ -121,7 +121,7 @@ extension IngredientAlternativeConsumerTests {
     #expect(accepted(try await history.plan(.change(planID, planChoice))))
     let sessionID = CookingSession.ID()
     _ = try fixture.plans.startCooking(planID, sessionID: sessionID)
-    let repository = SwiftDataCookingSessionRepository(modelContainer: fixture.base.container)
+    let repository = CoreDataCookingSessionRepository(modelContainer: fixture.base.container)
     let sessions = CookingSessions(kitchenID: fixture.base.kitchenID, recipeRepository: fixture.base.recipes,
                                    sessionRepository: repository)
     let prior = try session(sessionID, from: sessions)
@@ -155,7 +155,7 @@ extension IngredientAlternativeConsumerTests {
     let sessionID = CookingSession.ID()
     _ = try fixture.plans.startCooking(plan.id, sessionID: sessionID)
     let sessions = CookingSessions(kitchenID: fixture.base.kitchenID, recipeRepository: fixture.base.recipes,
-      sessionRepository: SwiftDataCookingSessionRepository(modelContainer: fixture.base.container))
+      sessionRepository: CoreDataCookingSessionRepository(modelContainer: fixture.base.container))
     #expect(try session(sessionID, from: sessions).alternatives.first?.selectedOptionID == nil)
     _ = try sessions.perform(.finish(.init(closureID: .init(), sessionID: sessionID, finishedAt: Date(),
                                            hasMeaningfulDraft: false)))
@@ -293,14 +293,14 @@ extension IngredientAlternativeConsumerTests {
 @MainActor
 private struct AlternativeSessionPeers {
   private let id = CookingSession.ID()
-  private let origin: SwiftDataCookingSessionRepository
-  private let peer: SwiftDataCookingSessionRepository
+  private let origin: CoreDataCookingSessionRepository
+  private let peer: CoreDataCookingSessionRepository
   private let main: CookingSessions
   private let other: CookingSessions
 
   init(_ fixture: AlternativeConsumerFixture) throws {
-    origin = SwiftDataCookingSessionRepository(modelContainer: fixture.base.container)
-    peer = try SwiftDataCookingSessionRepository(modelContainer: KitchenMemorySchema.makeContainer(inMemory: true))
+    origin = CoreDataCookingSessionRepository(modelContainer: fixture.base.container)
+    peer = try CoreDataCookingSessionRepository(modelContainer: KitchenMemorySchema.makeContainer(inMemory: true))
     main = CookingSessions(kitchenID: fixture.base.kitchenID, recipeRepository: fixture.base.recipes,
                            sessionRepository: origin)
     other = CookingSessions(kitchenID: fixture.base.kitchenID, recipeRepository: fixture.base.recipes,

@@ -4,7 +4,7 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import UndoKit
 import XCTest
 
@@ -57,7 +57,7 @@ final class HistoryRecoveryBoundaryCoverageTests: XCTestCase {
     let session = fixture.id
     let target = SessionDeletion.ID()
     let restore = RestoreCookingSessionIntention.ID()
-    let peer = try SwiftDataCookingSessionRepository(modelContainer: KitchenMemorySchema.makeContainer(inMemory: true))
+    let peer = try CoreDataCookingSessionRepository(modelContainer: KitchenMemorySchema.makeContainer(inMemory: true))
     let root = try XCTUnwrap(fixture.repository.evidence(id: session)?.roots.first)
     try peer.append(.start(root))
     let peerService = CookingSessions(kitchenID: kitchen, recipeRepository: fixture.base.recipes,
@@ -133,10 +133,10 @@ final class HistoryRecoveryBoundaryCoverageTests: XCTestCase {
       quantity: .init(originalText: "One portion"), chosenRatio: .init(numerator: 1))
     let parent = try RecipeEditor(repository: fixture.recipes).create(in: fixture.kitchenID,
       from: RecipeDraft(title: "Meal", components: [link]))
-    let context = ModelContext(fixture.container)
+    let context = fixture.container.newSiblingContext()
     let revisionID = parent.revision.id.rawValue
-    let record = try XCTUnwrap(context.fetch(FetchDescriptor<RecipeRevisionRecord>(
-      predicate: #Predicate { $0.id == revisionID })).first)
+    let record = try XCTUnwrap(context.fetch(RecipeRevisionRecord.request(
+      predicate: NSPredicate(format: "id == %@", revisionID as NSUUID))).first)
     let retained = try XCTUnwrap(record.componentsData)
     record.componentsData = Data("Incomplete synchronized payload".utf8)
     try context.save()
@@ -149,7 +149,7 @@ final class HistoryRecoveryBoundaryCoverageTests: XCTestCase {
 
     record.componentsData = retained
     try context.save()
-    let reloaded = SwiftDataRecipeRepository(modelContainer: fixture.container)
+    let reloaded = CoreDataRecipeRepository(modelContainer: fixture.container)
     XCTAssertEqual(try reloaded.currentComponentDependents(of: source.id, in: fixture.kitchenID), [parent.id])
     XCTAssertThrowsError(try reloaded.delete(deletion)) {
       XCTAssertEqual($0 as? RecipeComponentError, .maintainedDependents([parent.id]))

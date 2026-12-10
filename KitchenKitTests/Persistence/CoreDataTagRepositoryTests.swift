@@ -4,11 +4,11 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import XCTest
 
 @MainActor
-final class SwiftDataTagRepositoryTests: XCTestCase {
+final class CoreDataTagRepositoryTests: XCTestCase {
   func testRelaunchAndCompactionPreserveTagAndSuppressExactRetry() throws {
     let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -19,8 +19,8 @@ final class SwiftDataTagRepositoryTests: XCTestCase {
     let command: TagCommand
     do {
       let container = try KitchenMemorySchema.makeContainer(storeURL: url)
-      try SwiftDataRecipeRepository(modelContainer: container).save(kitchen)
-      let repository = SwiftDataTagRepository(modelContainer: container)
+      try CoreDataRecipeRepository(modelContainer: container).save(kitchen)
+      let repository = CoreDataTagRepository(modelContainer: container)
       command = try repository.library(in: kitchen.id).prepare(
         .create(id: tagID, name: "Meals"), at: Date(timeIntervalSince1970: 0)
       )
@@ -28,7 +28,7 @@ final class SwiftDataTagRepositoryTests: XCTestCase {
       try repository.append(command)
       XCTAssertNotNil(try repository.compact(in: kitchen.id, at: Date(timeIntervalSince1970: 40 * 86_400)))
     }
-    let reopened = SwiftDataTagRepository(modelContainer: try KitchenMemorySchema.makeContainer(storeURL: url))
+    let reopened = CoreDataTagRepository(modelContainer: try KitchenMemorySchema.makeContainer(storeURL: url))
     XCTAssertEqual(try reopened.library(in: kitchen.id).tags.map(\.id), [tagID])
     try reopened.append(command)
     XCTAssertNil(try reopened.compact(in: kitchen.id, at: Date(timeIntervalSince1970: 50 * 86_400)))
@@ -36,8 +36,8 @@ final class SwiftDataTagRepositoryTests: XCTestCase {
   }
   func testConvergenceAndResetIncludeRawActionsAndCheckpoints() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
-    let tags = SwiftDataTagRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
+    let tags = CoreDataTagRepository(modelContainer: container)
     let legacy = Kitchen(name: "Legacy")
     try recipes.save(legacy)
     let first = try tags.library(in: legacy.id).prepare(
@@ -51,21 +51,21 @@ final class SwiftDataTagRepositoryTests: XCTestCase {
     try recipes.convergeKitchens(into: personal, ownedBy: KitchenOwner.ID(rawValue: "tag-test-owner"))
     XCTAssertEqual(Set(try tags.library(in: personal.id).tags.map(\.name)), ["Old", "New"])
     XCTAssertTrue(try tags.library(in: legacy.id).tags.isEmpty)
-    try SwiftDataKitchenResetRepository(modelContainer: container).reset(kitchenID: personal.id, to: [])
+    try CoreDataKitchenResetRepository(modelContainer: container).reset(kitchenID: personal.id, to: [])
     XCTAssertTrue(try tags.library(in: personal.id).tags.isEmpty)
   }
 
   func testDamagedCheckpointRemainsRecoveryInsteadOfAnEmptyLibrary() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
     let kitchen = Kitchen(name: "Home")
-    try SwiftDataRecipeRepository(modelContainer: container).save(kitchen)
-    let tags = SwiftDataTagRepository(modelContainer: container)
+    try CoreDataRecipeRepository(modelContainer: container).save(kitchen)
+    let tags = CoreDataTagRepository(modelContainer: container)
     try tags.append(tags.library(in: kitchen.id).prepare(
       .create(id: Tag.ID(), name: "Meals"), at: Date(timeIntervalSince1970: 0)
     ))
     try tags.compact(in: kitchen.id, at: Date(timeIntervalSince1970: 40 * 86_400))
-    let context = ModelContext(container)
-    let checkpoint = try XCTUnwrap(context.fetch(FetchDescriptor<OrganizationCheckpointRecord>()).first)
+    let context = container.newSiblingContext()
+    let checkpoint = try XCTUnwrap(context.fetch(OrganizationCheckpointRecord.request()).first)
     checkpoint.formatVersion = 999
     try context.save()
     XCTAssertThrowsError(try tags.library(in: kitchen.id))
@@ -77,8 +77,8 @@ final class SwiftDataTagRepositoryTests: XCTestCase {
 
   func testActionIdentityCannotBeReusedAcrossKitchens() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
-    let tags = SwiftDataTagRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
+    let tags = CoreDataTagRepository(modelContainer: container)
     let home = Kitchen(name: "Home")
     let away = Kitchen(name: "Away")
     try recipes.save(home)

@@ -4,14 +4,14 @@
 
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 import XCTest
 
 @MainActor
 final class KitchenConvergenceWorkflowTests: XCTestCase {
   func testConvergedAlphaLibraryCanResetAndStartCooking() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     let legacyKitchenID = Kitchen.ID()
     let recipeID = Recipe.ID()
     let oldRevision = RecipeRevision(recipeID: recipeID, revisionNumber: 1, title: "Old Sample")
@@ -29,7 +29,7 @@ final class KitchenConvergenceWorkflowTests: XCTestCase {
     }
     context.insert(revisionRecord(oldRevision))
     try context.save()
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let ownerID = KitchenOwner.ID(rawValue: "cloudkit:production:current-user")
     let kitchen = try KitchenBootstrapService(repository: repository)
       .prepareInitialKitchenWithStatus(named: "Test Kitchen", ownerID: ownerID).kitchen

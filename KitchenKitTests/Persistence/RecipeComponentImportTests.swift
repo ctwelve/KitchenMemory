@@ -57,7 +57,7 @@ struct RecipeComponentImportTests {
     """#.utf8)
     let option = try #require(RecipeImportService.documentOptions(from: raw, sourceURL: source, format: .jsonLD).first)
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let library = RecipeLibrary(kitchenID: kitchen.id, repository: repository, samples: EmptyProposalSamples(),

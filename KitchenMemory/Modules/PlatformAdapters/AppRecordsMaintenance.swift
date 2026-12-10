@@ -5,7 +5,6 @@
 import CoreData
 import Foundation
 import KitchenKit
-import SwiftData
 #if os(macOS)
 import AppKit
 #else
@@ -16,7 +15,7 @@ import UIKit
 @MainActor
 final class AppRecordsMaintenance: NSObject {
   private let repository: RecordsMaintenanceRepository
-  private let container: ModelContainer
+  private let container: NSPersistentContainer
   private let defaults: UserDefaults?
   private let key: String
   private var schedule: RecordsMaintenanceSchedule
@@ -32,7 +31,7 @@ final class AppRecordsMaintenance: NSObject {
   private let activity = NSBackgroundActivityScheduler(identifier: "net.ctwelve.KitchenMemory.maintenance")
 #endif
 
-  init(container: ModelContainer, kitchenID: Kitchen.ID, scope: String,
+  init(container: NSPersistentContainer, kitchenID: Kitchen.ID, scope: String,
        defaults: UserDefaults?, observesCloud: Bool, automaticallyRuns: Bool = true,
        now: @escaping () -> Date = Date.init,
        canRun: @escaping () -> Bool = { true },
@@ -57,7 +56,7 @@ final class AppRecordsMaintenance: NSObject {
     if observesCloud { saveObservation() }
     guard automaticallyRuns else { return }
     NotificationCenter.default.addObserver(self, selector: #selector(didSave),
-      name: ModelContext.didSave, object: nil)
+      name: .NSManagedObjectContextDidSave, object: nil)
 #if os(macOS)
     NotificationCenter.default.addObserver(self, selector: #selector(foreground),
       name: NSApplication.didBecomeActiveNotification, object: nil)
@@ -85,12 +84,8 @@ final class AppRecordsMaintenance: NSObject {
   }
 
   var storeIdentifiers: Set<String> {
-    Set(container.configurations.compactMap { configuration in
-      guard !configuration.isStoredInMemoryOnly else { return nil }
-      let metadata = try? NSPersistentStoreCoordinator.metadataForPersistentStore(
-        ofType: NSSQLiteStoreType, at: configuration.url, options: nil
-      )
-      return metadata?[NSStoreUUIDKey] as? String
+    Set(container.persistentStoreCoordinator.persistentStores.compactMap { store in
+      store.type == NSSQLiteStoreType ? store.identifier : nil
     })
   }
 

@@ -10,7 +10,7 @@ import Observation
 ///
 /// The model owns selection, startup sample choice, cloud-status display, and
 /// coarse user-facing failure categories. It delegates recipe operations to
-/// KitchenKit's `RecipeLibrary` and never exposes SwiftData records to views.
+/// KitchenKit's `RecipeLibrary` and never exposes Core Data records to views.
 ///
 /// ``PreparedApp`` retains this `@Observable` object across view reconstruction.
 /// SwiftUI tracks properties a view reads and invalidates that view when they

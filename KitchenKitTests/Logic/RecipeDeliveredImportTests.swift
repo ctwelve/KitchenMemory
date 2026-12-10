@@ -220,8 +220,8 @@ final class RecipeDeliveredImportTests: XCTestCase {
 
   private func makeFixture() throws -> DeliveredImportFixture {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-    let repository = SwiftDataRecipeRepository(modelContainer: container)
-    let organization = SwiftDataRecipeOrganizationRepository(modelContainer: container)
+    let repository = CoreDataRecipeRepository(modelContainer: container)
+    let organization = CoreDataRecipeOrganizationRepository(modelContainer: container)
     let kitchen = Kitchen(name: "Home")
     try repository.save(kitchen)
     let library = RecipeLibrary(kitchenID: kitchen.id, repository: repository, samples: DeliveredImportSamples(),
@@ -239,7 +239,7 @@ private struct DeliveredImportFixture {
   let library: RecipeLibrary
   let store: FileRecipeEditingStore
   let kitchenID: Kitchen.ID
-  let organization: SwiftDataRecipeOrganizationRepository
+  let organization: CoreDataRecipeOrganizationRepository
 
   func folders() throws -> FolderLibrary { try organization.load(in: kitchenID).folders }
 

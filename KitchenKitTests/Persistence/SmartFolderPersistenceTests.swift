@@ -11,8 +11,8 @@ struct SmartFolderPersistenceTests {
   @Test func testConcurrentDefinitionsAreRetainedAndCanBeExplicitlyResolved() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
     let kitchen = Kitchen(name: "Kitchen")
-    try SwiftDataRecipeRepository(modelContainer: container).save(kitchen)
-    let repository = SwiftDataSmartFolderRepository(modelContainer: container)
+    try CoreDataRecipeRepository(modelContainer: container).save(kitchen)
+    let repository = CoreDataSmartFolderRepository(modelContainer: container)
     let service = SmartFolders(kitchenID: kitchen.id, repository: repository)
     let query = SmartFolderQuery(locale: Locale(identifier: "en_US"))
     let original = try SmartFolderDefinition(name: "Dinner", query: query)
@@ -34,9 +34,9 @@ struct SmartFolderPersistenceTests {
   @Test func testQueryFollowsMergedTagAndWithholdsResultsAfterReferencedIdentityIsDeleted() throws {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
     let kitchen = Kitchen(name: "Kitchen")
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
     try recipes.save(kitchen)
-    let organization = SwiftDataRecipeOrganizationRepository(modelContainer: container)
+    let organization = CoreDataRecipeOrganizationRepository(modelContainer: container)
     let library = RecipeLibrary(kitchenID: kitchen.id, repository: recipes, samples: EmptySmartFolderSamples(),
       importer: RecipeImportService(), sampleFolderName: "Sample", sampleTagName: "Sample")
     let recipe = try library.create(from: RecipeDraft(title: "Soup"))
@@ -80,15 +80,15 @@ struct SmartFolderPersistenceTests {
       query: SmartFolderQuery(filter: filter, locale: Locale(identifier: "fr_CA")))
     do {
       let container = try KitchenMemorySchema.makeContainer(storeURL: path)
-      try SwiftDataRecipeRepository(modelContainer: container).save(kitchen)
+      try CoreDataRecipeRepository(modelContainer: container).save(kitchen)
       let folders = SmartFolders(kitchenID: kitchen.id,
-      repository: SwiftDataSmartFolderRepository(modelContainer: container))
+      repository: CoreDataSmartFolderRepository(modelContainer: container))
       #expect(try folders.perform(.create(id, definition)))
     }
     let container = try KitchenMemorySchema.makeContainer(storeURL: path)
     let folders = SmartFolders(kitchenID: kitchen.id,
-      repository: SwiftDataSmartFolderRepository(modelContainer: container))
-    let recipes = SwiftDataRecipeRepository(modelContainer: container)
+      repository: CoreDataSmartFolderRepository(modelContainer: container))
+    let recipes = CoreDataRecipeRepository(modelContainer: container)
     let library = RecipeLibrary(kitchenID: kitchen.id, repository: recipes, samples: EmptySmartFolderSamples(),
       importer: RecipeImportService(), sampleFolderName: "Sample", sampleTagName: "Sample")
     let saved = try #require(folders.load().first)
@@ -97,7 +97,7 @@ struct SmartFolderPersistenceTests {
     #expect(saved.definition?.query.localeIdentifier == "fr-CA")
     let matching = try library.create(from: RecipeDraft(title: "Café Soup"))
     _ = try library.create(from: RecipeDraft(title: "Stew"))
-    let organization = try SwiftDataRecipeOrganizationRepository(modelContainer: container).load(in: kitchen.id)
+    let organization = try CoreDataRecipeOrganizationRepository(modelContainer: container).load(in: kitchen.id)
     let contents = try library.load()
     #expect(definition.query.matches(contents.recipes, organization: organization)?.map(\.id) == [matching.id])
   }

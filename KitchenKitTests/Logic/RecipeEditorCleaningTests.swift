@@ -112,8 +112,8 @@ final class RecipeEditorCleaningTests: XCTestCase {
     )
   }
 
-  private func repository() throws -> SwiftDataRecipeRepository {
-    SwiftDataRecipeRepository(
+  private func repository() throws -> CoreDataRecipeRepository {
+    CoreDataRecipeRepository(
       modelContainer: try KitchenMemorySchema.makeContainer(inMemory: true)
     )
   }
