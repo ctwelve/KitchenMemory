@@ -132,6 +132,6 @@ public extension RecipeSessionPhotoReference {
   /// Prefers the verified draft copy and permits later hydration through the original Session.
   @MainActor
   func resolvedJPEG(in sessionID: CookingSession.ID, using sessions: CookingSessions) throws -> Data? {
-    try matchingJPEG(jpeg) ?? matchingJPEG(sessions.photoBytes(photo, sessionID: sessionID))
+    try verifiedRetainedJPEG ?? sessions.photoBytes(photo, sessionID: sessionID)
   }
 }

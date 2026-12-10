@@ -28,5 +28,6 @@ public struct SessionPhotoPayloadEvidence: Equatable, Sendable {
 /// Resolves retained private assets without making byte availability a projection dependency.
 @MainActor
 public protocol SessionPhotoPayloadRepository: CookingSessionRepository {
+  /// Returns only usable JPEG bytes verified against the requested attachment digest.
   func photoBytes(kitchenID: Kitchen.ID, sessionID: CookingSession.ID, photo: SessionPhoto) throws -> Data?
 }

@@ -31,10 +31,10 @@ public struct RecipeSessionPhotoReference: Codable, Equatable, Identifiable, Sen
   /// Retained local bytes, which may need verification after draft restoration.
   public internal(set) var jpeg: Data?
 
-  func matchingJPEG(_ data: Data?) -> Data? {
-    guard let data, SessionDigest.sha256(data) == photo.digest,
-          PrivatePhotoProcessing.isUsableJPEG(data) else { return nil }
-    return data
+  var verifiedRetainedJPEG: Data? {
+    guard let jpeg, SessionDigest.sha256(jpeg) == photo.digest,
+          PrivatePhotoProcessing.isUsableJPEG(jpeg) else { return nil }
+    return jpeg
   }
 }
 
