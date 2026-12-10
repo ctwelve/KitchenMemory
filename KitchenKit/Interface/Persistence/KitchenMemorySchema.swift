@@ -32,7 +32,7 @@ public enum KitchenMemorySchema {
   // Detached records and their destination coordinators need the same entity descriptions.
   nonisolated(unsafe) private static let currentModel = Result {
     guard let url = Bundle(for: KitchenRecord.self).url(forResource: "KitchenMemory", withExtension: "momd"),
-          let model = NSManagedObjectModel(contentsOf: url) else {
+          let model = NSManagedObjectModel(contentsOf: url)?.copy() as? NSManagedObjectModel else {
       throw KitchenMemorySchemaError.modelUnavailable
     }
     // momc cannot encode UUID or binary defaults. Only attributes marked in the model

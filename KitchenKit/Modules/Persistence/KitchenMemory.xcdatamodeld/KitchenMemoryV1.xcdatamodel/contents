@@ -234,7 +234,7 @@
         <attribute name="sortIndex" attributeType="Integer 64" usesScalarValueType="YES" defaultValueString="0"/>
         <attribute name="role" attributeType="String" defaultValueString=""/>
         <attribute name="assetName" attributeType="String" defaultValueString=""/>
-        <attribute name="mediaAccessibilityLabel" renamingIdentifier="accessibilityLabel" attributeType="String" optional="YES"/>
+        <attribute name="mediaAccessibilityLabel" elementID="accessibilityLabel" attributeType="String" optional="YES"/>
         <fetchIndex name="idIndex">
             <fetchIndexElement property="id" type="Binary" order="ascending"/>
         </fetchIndex>
