@@ -70,19 +70,35 @@ class CITest < Minitest::Test
     YAML.load_file(File.expand_path("../../.github/workflows/#{name}.yml", __dir__))
   end
 
-  def test_only_xcode_jobs_initialize_the_private_dependency
-    workflow('development').fetch('jobs').each_value do |job|
-      checkout = job.fetch('steps').find { |step| step.fetch('uses', '').start_with?('actions/checkout@') }
-      settings = checkout.fetch('with')
-      assert_equal false, settings.fetch('persist-credentials')
-      if job['runs-on'] == 'xcode-27'
-        assert_equal true, settings.fetch('submodules')
-        assert_equal '${{ secrets.KITCHENKIT_READ_TOKEN }}', settings.fetch('token')
+  def test_only_package_consumers_receive_the_read_only_deploy_key
+    jobs = workflow('development').fetch('jobs')
+    assert_equal 'ubuntu-latest', jobs.fetch('repository').fetch('runs-on')
+    jobs.each do |name, job|
+      steps = job.fetch('steps')
+      checkout = steps.find { |step| step.fetch('uses', '').start_with?('actions/checkout@') }
+      assert_equal({'persist-credentials' => false}, checkout.fetch('with'))
+      package = steps.select { |step| step['uses'] == './.github/actions/checkout-kitchenkit' }
+      if %w[repository build core-tests ios-tests analysis mac-tests].include?(name)
+        assert_equal 1, package.size, name
+        assert_equal 1, steps.index(package.first), name
+        assert_equal({'deploy-key' => '${{ secrets.KITCHENKIT_DEPLOY_KEY }}'}, package.first.fetch('with'))
       else
-        refute settings.key?('token')
-        refute settings.key?('submodules')
+        assert_empty package, name
+        refute_includes job.to_s, 'KITCHENKIT_DEPLOY_KEY'
       end
     end
+  end
+
+  def test_checkout_uses_the_parent_gitlink_and_limits_ssh_to_the_private_repository
+    action = YAML.load_file(File.expand_path('../../.github/actions/checkout-kitchenkit/action.yml', __dir__))
+    pin, fetch = action.fetch('runs').fetch('steps')
+    assert_includes pin.fetch('run'), 'git rev-parse --verify HEAD:KitchenKit'
+    assert_match(/\Aactions\/checkout@[0-9a-f]{40}\z/, fetch.fetch('uses'))
+    assert_equal({
+      'repository' => 'ctwelve/KitchenKit', 'path' => 'KitchenKit',
+      'ref' => '${{ steps.pin.outputs.revision }}', 'ssh-key' => '${{ inputs.deploy-key }}',
+      'persist-credentials' => false
+    }, fetch.fetch('with'))
   end
 
   def test_every_stack_base_and_merge_queue_receive_checks

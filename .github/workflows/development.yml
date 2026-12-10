@@ -51,15 +51,16 @@ jobs:
 
   repository:
     name: Repository contracts
-    runs-on: xcode-27
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          submodules: true
-          token: ${{ secrets.KITCHENKIT_READ_TOKEN }}
-      - run: /usr/bin/ruby Tools/check-repository.rb
+      - uses: ./.github/actions/checkout-kitchenkit
+        with:
+          deploy-key: ${{ secrets.KITCHENKIT_DEPLOY_KEY }}
+      - run: ruby Tools/check-repository.rb
 
   build:
     needs: decision
@@ -79,8 +80,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          submodules: true
-          token: ${{ secrets.KITCHENKIT_READ_TOKEN }}
+      - uses: ./.github/actions/checkout-kitchenkit
+        with:
+          deploy-key: ${{ secrets.KITCHENKIT_DEPLOY_KEY }}
       - name: Validate pinned dependencies before executing package plugins
         run: /usr/bin/ruby Tools/check-software-inventory.rb
       - name: Record environment
@@ -112,8 +114,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          submodules: true
-          token: ${{ secrets.KITCHENKIT_READ_TOKEN }}
+      - uses: ./.github/actions/checkout-kitchenkit
+        with:
+          deploy-key: ${{ secrets.KITCHENKIT_DEPLOY_KEY }}
       - name: Validate pinned dependencies before executing package plugins
         run: /usr/bin/ruby Tools/check-software-inventory.rb
       - name: Record environment
@@ -143,8 +146,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          submodules: true
-          token: ${{ secrets.KITCHENKIT_READ_TOKEN }}
+      - uses: ./.github/actions/checkout-kitchenkit
+        with:
+          deploy-key: ${{ secrets.KITCHENKIT_DEPLOY_KEY }}
       - name: Validate pinned dependencies before executing package plugins
         run: /usr/bin/ruby Tools/check-software-inventory.rb
       - name: Record environment
@@ -180,8 +184,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          submodules: true
-          token: ${{ secrets.KITCHENKIT_READ_TOKEN }}
+      - uses: ./.github/actions/checkout-kitchenkit
+        with:
+          deploy-key: ${{ secrets.KITCHENKIT_DEPLOY_KEY }}
       - run: ruby Tools/check-software-inventory.rb
       - env:
           CI_LANE: ${{ matrix.platform }}-analyze
@@ -201,8 +206,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          submodules: true
-          token: ${{ secrets.KITCHENKIT_READ_TOKEN }}
+      - uses: ./.github/actions/checkout-kitchenkit
+        with:
+          deploy-key: ${{ secrets.KITCHENKIT_DEPLOY_KEY }}
       - name: Validate pinned dependencies before executing package plugins
         run: /usr/bin/ruby Tools/check-software-inventory.rb
       - name: Record environment

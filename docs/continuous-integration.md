@@ -43,15 +43,30 @@ ignores the Debug bundle-path override. A failure stops the workflow before
 the hosted and UI suites.
 Archive actions use their own unmodified Production settings.
 
-Each checkout needs read access to the private KitchenKit repository. GitHub
-runners and Xcode Cloud initialize the recorded submodule before validation.
-For the six Xcode jobs, configure `KITCHENKIT_READ_TOKEN` as a repository
-secret with read-only contents access to both source repositories. The
-checkout action removes its credentials before build steps. The Linux
-decision and reporting jobs need only the parent. Untrusted fork runs cannot
-receive this secret and cannot qualify a build. Xcode Cloud needs separate
-read access to the private submodule through its source control integration.
-A checkout lacking access fails immediately.
+### Private KitchenKit access
+
+GitHub Actions checks out KitchenMemory with its ordinary repository token.
+The [package checkout](../.github/actions/checkout-kitchenkit/action.yml)
+reads the exact KitchenKit commit from that tree, then checks out only
+`ctwelve/KitchenKit` at that revision using `KITCHENKIT_DEPLOY_KEY`. Neither
+checkout persists credentials. The Linux repository checks exercise this
+path on drafts without waiting for an Xcode runner. All native jobs use the
+same checkout. The decision and reporting jobs need only the parent.
+
+To rotate access, add a dedicated read-only SSH deploy key to KitchenKit.
+Set its private half as the KitchenMemory Actions repository secret
+`KITCHENKIT_DEPLOY_KEY`. Confirm the new key works in Repository contracts,
+then remove the previous deploy key. Keep private keys out of files tracked
+by Git, job logs and artifacts. Fork pull requests cannot receive the key.
+
+Xcode Cloud uses its own GitHub connection and the HTTPS URL in `.gitmodules`.
+In Xcode’s Report navigator, open Cloud, Control-click KitchenMemory and choose
+Manage Repositories. Under Additional, add `https://github.com/ctwelve/KitchenKit.git`.
+Grant the existing Xcode Cloud GitHub app access to KitchenKit if prompted.
+Check the post-clone log for the pinned checkout before accepting a Cloud build.
+See [Apple’s dependency setup](https://developer.apple.com/documentation/xcode/making-dependencies-available-to-xcode-cloud).
+
+### Test runner isolation
 
 Only the disposable `ProductionTesting` app disables hardened runtime, following
 [Apple's macOS Cloud test-runner workaround](https://developer.apple.com/xcode-cloud/release-notes/)
@@ -125,7 +140,7 @@ a draft must become review-ready and satisfy validation before merging. A skippe
 signing lane, failure, or cancellation cannot pass a full run. Diagnostics and
 validation evidence are retained for seven days.
 
-The workflow uses GitHub's `xcode-27` hosted image and explicitly selects
+Native jobs use GitHub's `xcode-27` hosted image and explicitly select
 `/Applications/Xcode_27.0.app`. The simulator is discovered from the installed
 runtimes, not pinned to a device UUID or model name. Package versions come from
 `Package.resolved`; each build job checks the reviewed software inventory
