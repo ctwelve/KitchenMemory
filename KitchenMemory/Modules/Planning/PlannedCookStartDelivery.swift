@@ -71,7 +71,7 @@ final class PlannedCookStartDelivery {
     } catch let RecipeComponentError.workingScalesRequired(requests) {
       return .scales(.init(requests: requests, planID: planID, intention: intention))
     } catch let error as RecipeComponentError {
-      if !error.canRetrySessionStart { try store.save(remaining) }
+      if !error.isMissingSessionStartContent { try store.save(remaining) }
       throw error
     } catch PlannedCookError.startSelectionChanged {
       try store.save(remaining)

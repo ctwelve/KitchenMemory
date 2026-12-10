@@ -7,7 +7,7 @@ import KitchenKit
 
 extension RecipeComponentError {
   var sessionStartMessage: LocalizedStringResource {
-    if canRetrySessionStart { return .sessionComponentStartWaiting }
+    if isMissingSessionStartContent { return .sessionComponentStartWaiting }
     guard case let .invalidGraph(issues) = self else { return .recipeComponentInvalid }
     for issue in issues {
       switch issue {

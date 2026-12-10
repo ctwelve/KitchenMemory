@@ -79,15 +79,15 @@ struct SessionComponentWorkingRatioTests {
     let path = [RecipeComponentLink.ID()]
     let missing = RecipeComponentIssue.unavailable(path: path, recipe: .init(), revision: .init())
     let scaleRequired = RecipeComponentIssue.workingScaleRequired(path: path)
-    #expect(RecipeComponentError.invalidGraph([scaleRequired, missing]).canRetrySessionStart)
-    #expect(!RecipeComponentError.invalidGraph([scaleRequired]).canRetrySessionStart)
-    #expect(!RecipeComponentError.invalidGraph([missing, .invalidLink(path: path)]).canRetrySessionStart)
-    #expect(!RecipeComponentError.invalidGraph([]).canRetrySessionStart)
-    #expect(!RecipeComponentError.workingScalesRequired([]).canRetrySessionStart)
-    #expect(CookingSessionLogicError.recipeNotFound.canRetrySessionStart)
-    #expect(CookingSessionLogicError.recipeRevisionNotFound.canRetrySessionStart)
-    #expect(!CookingSessionLogicError.recipeReadFailed.canRetrySessionStart)
-    #expect(!CookingSessionLogicError.sessionWriteFailed.canRetrySessionStart)
+    #expect(RecipeComponentError.invalidGraph([scaleRequired, missing]).isMissingSessionStartContent)
+    #expect(!RecipeComponentError.invalidGraph([scaleRequired]).isMissingSessionStartContent)
+    #expect(!RecipeComponentError.invalidGraph([missing, .invalidLink(path: path)]).isMissingSessionStartContent)
+    #expect(!RecipeComponentError.invalidGraph([]).isMissingSessionStartContent)
+    #expect(!RecipeComponentError.workingScalesRequired([]).isMissingSessionStartContent)
+    #expect(CookingSessionLogicError.recipeNotFound.isMissingSessionStartContent)
+    #expect(CookingSessionLogicError.recipeRevisionNotFound.isMissingSessionStartContent)
+    #expect(!CookingSessionLogicError.recipeReadFailed.isMissingSessionStartContent)
+    #expect(!CookingSessionLogicError.sessionWriteFailed.isMissingSessionStartContent)
   }
 
   @Test func anInvalidOrForeignWorkingChoiceCannotPublishASession() throws {

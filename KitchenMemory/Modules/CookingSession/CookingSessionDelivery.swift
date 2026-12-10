@@ -142,7 +142,8 @@ final class CookingSessionDelivery {
     do {
       guard let command = try makeCommand() else { return Report(requested: nil, events: events) }
       outbox.enqueue(command)
-      waitingComponentStarts.removeAll { $0 == command }
+      // Keep the parked record through pre-write admission. Both records are
+      // stored together so relaunch can tell whether another chooser must park.
       persistCommands()
       events += retry()
       return Report(requested: command, events: events)
@@ -171,8 +172,8 @@ final class CookingSessionDelivery {
   }
 
   func cancelWaitingComponentStart(_ id: CookingSession.ID) {
-    guard let index = waitingComponentStarts.firstIndex(where: { $0.sessionID == id }) else { return }
-    waitingComponentStarts.remove(at: index)
+    guard !outbox.commands.contains(where: { $0.sessionID == id }),
+          removeWaitingStart(id) else { return }
     persistCommands()
     didChange()
   }
@@ -193,43 +194,39 @@ final class CookingSessionDelivery {
         let result = try pending.perform(using: service)
         let resolution = PendingCookingSessionResolution(result: result, pending: pending)
         if case .attention(let attention) = resolution {
+          retireWaitingStartAfterUncertainDelivery(pending)
           events.append(.failed(pending, .attention(attention)))
           return events
         }
         // Navigation happens later in the report consumer. A window veto there
         // cannot roll back acceptance or put this retired identity back in the FIFO.
         let applied = applyAcceptanceEffects(resolution, for: pending)
+        if case .start = pending { _ = removeWaitingStart(pending.sessionID) }
         outbox.retireHead()
         persistCommands()
         events.append(.resolved(pending, applied))
       } catch let error as RecipeComponentError {
-        guard case .start = pending else {
+        guard let event = retireStartBeforeWrite(pending, after: error) else {
           events.append(.failed(pending, .unavailable))
           return events
         }
-        // Logic checks for a retained Start before admission. A component error
-        // comes from admission before any attempt to append a root.
-        outbox.retireHead()
-        if error.canRetrySessionStart {
-          waitingComponentStarts.append(pending)
-          events.append(.waitingComponentStart(pending.sessionID))
-        } else {
-          events.append(.failed(pending, .componentStart(error)))
-        }
-        persistCommands()
+        events.append(event)
       } catch let error as CookingSessionLogicError {
-        if case .start = pending, error.canRetrySessionStart {
+        if case .start = pending, error.isMissingSessionStartContent {
           // Retained-root lookup has already succeeded. These failures prove
           // admission never attempted a write, even after a parked Start was retried.
           outbox.retireHead()
+          _ = removeWaitingStart(pending.sessionID)
           waitingComponentStarts.append(pending)
           persistCommands()
           events.append(.waitingComponentStart(pending.sessionID))
           continue
         }
+        retireWaitingStartAfterUncertainDelivery(pending)
         events.append(.failed(pending, .command(error)))
         return events
       } catch {
+        retireWaitingStartAfterUncertainDelivery(pending)
         events.append(.failed(pending, .unavailable))
         return events
       }
@@ -285,6 +282,33 @@ final class CookingSessionDelivery {
     photoImportTokens.removeAll()
     photoBatches = []
     photoDeliveryFailed = false
+  }
+
+  private func retireStartBeforeWrite(_ command: PendingCookingSessionCommand, after error: RecipeComponentError)
+    -> Event? {
+    guard case .start = command else { return nil }
+    // Start checks retained evidence first. A component error is a refusal before an attempted root write.
+    outbox.retireHead()
+    let wasParked = removeWaitingStart(command.sessionID)
+    defer { persistCommands() }
+    if error.isMissingSessionStartContent {
+      waitingComponentStarts.append(command)
+      return .waitingComponentStart(command.sessionID)
+    }
+    if case .workingScalesRequired = error, wasParked {
+      waitingComponentStarts.append(command)
+    }
+    return .failed(command, .componentStart(error))
+  }
+
+  private func removeWaitingStart(_ id: CookingSession.ID) -> Bool {
+    let count = waitingComponentStarts.count
+    waitingComponentStarts.removeAll { $0.sessionID == id }
+    return waitingComponentStarts.count != count
+  }
+
+  private func retireWaitingStartAfterUncertainDelivery(_ command: PendingCookingSessionCommand) {
+    if case .start = command, removeWaitingStart(command.sessionID) { persistCommands() }
   }
 
   private func persistCommands() {

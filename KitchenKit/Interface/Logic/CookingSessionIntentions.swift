@@ -310,14 +310,14 @@ public enum CookingSessionLogicError: Error, Equatable {
 
 public extension CookingSessionLogicError {
   /// The direct Start found no retained Session and could not load its pinned Recipe or Revision before a write.
-  var canRetrySessionStart: Bool {
+  var isMissingSessionStartContent: Bool {
     self == .recipeNotFound || self == .recipeRevisionNotFound
   }
 }
 
 public extension RecipeComponentError {
   /// Start is waiting for pinned content when every issue can clear with content or a working ratio.
-  var canRetrySessionStart: Bool {
+  var isMissingSessionStartContent: Bool {
     guard case let .invalidGraph(issues) = self else { return false }
     return issues.contains { if case .unavailable = $0 { true } else { false } } && issues.allSatisfy {
       switch $0 {

@@ -9,6 +9,7 @@ struct CookingSessionComponentStartPrompt: Identifiable {
   let id = UUID()
   let command: PendingCookingSessionCommand
   let requests: [RecipeComponentScaleRequest]
+  let isParked: Bool
 }
 
 extension CookingSessionPresentationModel {
@@ -16,8 +17,10 @@ extension CookingSessionPresentationModel {
     for command: PendingCookingSessionCommand?, requests: [RecipeComponentScaleRequest]
   ) {
     guard let command else { return }
+    let isParked = delivery.waitingComponentStarts.contains(command)
+    if isParked { issue = .waitingComponentStart(command.sessionID) }
     dismissIssuePresentation()
-    componentStart = .init(command: command, requests: requests)
+    componentStart = .init(command: command, requests: requests, isParked: isParked)
   }
 
   func startWithComponentScales(
@@ -27,15 +30,25 @@ extension CookingSessionPresentationModel {
           case let .start(sessionID, recipeID, revisionID, date, prior) = prompt.command else { return }
     componentStart = nil
     isShowingIssue = false
+    guard !prompt.isParked || delivery.waitingComponentStarts.contains(prompt.command) else { return }
     _ = submitCommand {
       .start(sessionID: sessionID, recipeID: recipeID, revisionID: revisionID, startedAt: date,
              workingRatios: RecipeComponentWorkingRatio.merging(prior, with: scales))
     }
   }
+
+  func cancelComponentStart(_ prompt: CookingSessionComponentStartPrompt) {
+    guard componentStart?.id == prompt.id else { return }
+    componentStart = nil
+    guard prompt.isParked else { return }
+    delivery.cancelWaitingComponentStart(prompt.command.sessionID)
+    if issue == .waitingComponentStart(prompt.command.sessionID) { issue = nil }
+  }
 }
 
 struct CookingSessionComponentScaleSheet: View {
   let requests: [RecipeComponentScaleRequest]
+  var cancelWaitingStart: (() -> Void)?
   let confirm: ([RecipeComponentWorkingRatio]) -> Void
   @Environment(\.dismiss) private var dismiss
   @State private var choices: [[RecipeComponentLink.ID]: RationalQuantity] = [:]
@@ -60,7 +73,14 @@ struct CookingSessionComponentScaleSheet: View {
       }
       .navigationTitle(.sessionComponentStartMultiplier)
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button(.actionCancel) { dismiss() } }
+        ToolbarItem(placement: .cancellationAction) {
+          Button(cancelWaitingStart == nil ? .actionCancel : .actionNotNow) { dismiss() }
+        }
+        if let cancelWaitingStart {
+          ToolbarItem(placement: .destructiveAction) {
+            Button(.actionCancel, role: .destructive, action: cancelWaitingStart)
+          }
+        }
         ToolbarItem(placement: .confirmationAction) {
           Button(.sessionActionStart) { confirm(ratios) }
             .disabled(ratios.count != requests.count)

@@ -108,7 +108,7 @@ struct RecipeComponentTests {
         Issue.record("Missing pinned content must prevent Start")
       } catch let error as RecipeComponentError {
         #expect(error == .invalidGraph([label]))
-        #expect(error.canRetrySessionStart)
+        #expect(error.isMissingSessionStartContent)
       }
     }
     #expect(try sessions.session(id: direct.sessionID) == nil)
