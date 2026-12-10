@@ -63,6 +63,36 @@ public extension CookingSessionProjection {
     return candidate
   }
 
+  /// Prepares complete working amounts from the immutable Execution Snapshot using an absolute scale.
+  ///
+  /// The scale needs an authored numeric basis. For a missing or nonnumeric yield, use a base
+  /// of one to express the factor and the replacement will have no working yield.
+  /// Returns nil outside an Active Session, for an invalid basis or failed arithmetic,
+  /// or when competing ingredient choices require explicit resolution.
+  func workingScale(replacingAmountsWith scale: RecipeScale) -> SessionWorkingScale? {
+    guard lifecycle == .active else { return nil }
+    let bases = snapshot.baseYield?.scalingBases ?? []
+    var workingYield: RecipeYield?
+    if bases.isEmpty {
+      guard scale.baseYield == RationalQuantity(numerator: 1) else { return nil }
+    } else {
+      guard bases.contains(where: { $0.quantity == scale.baseYield }) else { return nil }
+      workingYield = snapshot.baseYield
+      workingYield?.quantity = QuantityExpression(kind: .exact, lowerBound: scale.workingYield)
+    }
+
+    var quantities: [SessionIngredientQuantity] = []
+    let ingredients = snapshot.ingredientSections.flatMap(\.ingredients)
+    for ingredient in ingredients where ingredient.value.quantity != nil {
+      let scaled = snapshot.scaledIngredient(ingredient, using: scale)
+      guard scaled.status != .unchangedArithmeticFailure, let quantity = scaled.ingredient.quantity else { return nil }
+      quantities.append(.init(ingredientID: ingredient.id, quantity: quantity))
+    }
+    return workingScale(retainingChoicesWith: .init(
+      workingYield: workingYield, exactScale: scale.multiplier, quantities: quantities
+    ))
+  }
+
   /// Retains agreed choices, including when only the competing amounts need resolution.
   func workingScale(retainingChoicesWith proposed: SessionWorkingScale) -> SessionWorkingScale? {
     guard canReplaceWorkingAmounts else { return nil }

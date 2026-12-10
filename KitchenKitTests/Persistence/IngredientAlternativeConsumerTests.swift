@@ -127,7 +127,11 @@ extension IngredientAlternativeConsumerTests {
     let prior = try session(sessionID, from: sessions)
     let changed = try #require(prior.workingScale(choosing: fixture.first.id, in: fixture.group))
     #expect(accepted(try await history.scale(sessionID, to: changed)))
-    #expect(try session(sessionID, from: sessions).alternatives.first?.selectedOptionID == fixture.first.id)
+    let selected = try session(sessionID, from: sessions)
+    #expect(selected.alternatives.first?.selectedOptionID == fixture.first.id)
+    let unchanged = try #require(selected.workingScale(choosing: fixture.first.id, in: fixture.group))
+    #expect(unchanged == selected.workingScale)
+    #expect(try await history.scale(sessionID, to: unchanged) == .rejected)
     await history.close()
 
     let restored = RecipeOrganizationHistory(
@@ -255,7 +259,7 @@ extension IngredientAlternativeConsumerTests {
     let started = try peers.current()
     let left = try #require(started.workingScale(choosing: fixture.second.id, in: fixture.group))
     let scale = try #require(RecipeScale(baseYield: .init(numerator: 2), workingYield: .init(numerator: 4)))
-    let proposedAmounts = try scaledAmounts(in: started.snapshot, using: scale)
+    let proposedAmounts = try #require(started.workingScale(replacingAmountsWith: scale))
     let rightOption = choicesDiffer ? fixture.first.id : fixture.second.id
     let right = proposedAmounts.replacingAlternativeSelections(with: [
       .init(groupID: fixture.group, optionID: rightOption),
@@ -265,28 +269,17 @@ extension IngredientAlternativeConsumerTests {
     let replacement: SessionWorkingScale
     if choicesDiffer {
       let frontier = try #require(conflicted.alternativeResolutionFrontier)
-      #expect(conflicted.workingScale(retainingChoicesWith: proposedAmounts) == nil)
+      #expect(conflicted.workingScale(replacingAmountsWith: scale) == nil)
       replacement = try #require(conflicted.workingScale(keeping: right, from: frontier))
     } else {
       #expect(conflicted.alternativeResolutionFrontier == nil)
-      replacement = try #require(conflicted.workingScale(retainingChoicesWith: proposedAmounts))
+      replacement = try #require(conflicted.workingScale(replacingAmountsWith: scale))
     }
     #expect(replacement == right)
     _ = try peers.submit(replacement, peers.intention(observing: conflicted.workingScaleConflictIDs))
     let resolved = try peers.current()
     #expect(resolved.alternatives.first?.selectedOptionID == rightOption)
     #expect(resolved.workingScale?.quantities == proposedAmounts.quantities)
-  }
-
-  private func scaledAmounts(in snapshot: ExecutionSnapshot, using scale: RecipeScale) throws -> SessionWorkingScale {
-    var workingYield = try #require(snapshot.baseYield)
-    workingYield.quantity = .init(kind: .exact, lowerBound: scale.workingYield)
-    let rows = snapshot.ingredientSections.flatMap(\.ingredients)
-    let amounts = try rows.map { row in
-      let ingredient = snapshot.scaledIngredient(row, using: scale).ingredient
-      return try SessionIngredientQuantity(ingredientID: row.id, quantity: #require(ingredient.quantity))
-    }
-    return .init(workingYield: workingYield, exactScale: scale.multiplier, quantities: amounts)
   }
 }
 
