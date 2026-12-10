@@ -17,9 +17,11 @@ struct SessionComponentAlternativeTests {
       importer: RecipeImportService(), sampleFolderName: "Samples", sampleTagName: "Samples")
     let authoredGroup = IngredientAlternative.ID()
     let (side, yields) = try sourceRecipe(in: library, group: authoredGroup)
+    let triple = RecipeYield(quantity: .init(kind: .exact, lowerBound: .init(numerator: 3)),
+      unitText: "batch", originalText: "3 batches")
     let parent = try library.create(from: .init(title: "Two Sauces", components: [
       .init(recipeID: side.id, revisionID: side.revision.id, quantity: yields),
-      .init(recipeID: side.id, revisionID: side.revision.id, quantity: yields),
+      .init(recipeID: side.id, revisionID: side.revision.id, quantity: triple),
     ]))
     let sessions = CookingSessions(kitchenID: kitchen.id, recipeRepository: recipes,
       sessionRepository: CoreDataCookingSessionRepository(modelContainer: container))
@@ -58,6 +60,25 @@ struct SessionComponentAlternativeTests {
     #expect(updated.progress == beforeSwitch.progress)
     #expect(updated.alternativeMismatches.map(\.id) == [row.id])
     #expect(updated.workingScale?.quantities == started.workingScale?.quantities)
+
+    try verifyRescaling(updated, through: sessions, at: intention.startedAt + 3)
+  }
+
+  private func verifyRescaling(
+    _ session: CookingSessionProjection, through sessions: CookingSessions, at time: Date
+  ) throws {
+    let double = try #require(RecipeScale(baseYield: .init(numerator: 1), workingYield: .init(numerator: 2)))
+    let replacement = try #require(session.workingScale(replacingAmountsWith: double))
+    let amounts = Dictionary(uniqueKeysWithValues: replacement.quantities.map { ($0.ingredientID, $0.quantity) })
+    let sections = session.snapshot.ingredientSections
+    #expect(sections.map { $0.ingredients.compactMap { amounts[$0.id]?.lowerBound?.numerator } } == [[4, 2], [12, 6]])
+    let adjusted = try accepted(sessions.perform(.replaceWorkingScale(
+      .init(id: .init(), sessionID: session.id, authoredAt: time), replacement
+    )))
+    #expect(adjusted.alternatives == session.alternatives)
+    #expect(adjusted.progress == session.progress)
+    #expect(adjusted.snapshot == session.snapshot)
+    #expect(adjusted.workingScale(replacingAmountsWith: double) == replacement)
   }
 
   private func accepted(_ result: CookingSessionCommandResult) throws -> CookingSessionProjection {
