@@ -40,14 +40,10 @@ final class ClosureInterruptionSessionService: CookingSessionServing {
     self.commandResults = commandResults
   }
 
-  func sessions() throws -> [SessionProjectionResult] { results }
   func history() throws -> CookingSessionHistoryRead {
     fixtureHistoryRead(sessions: results, sessionIDsByRecipe: [:])
   }
-  func sessions(for recipeID: Recipe.ID) throws -> [SessionProjectionResult] {
-    _ = recipeID
-    throw CookingSessionTestSupportError.unsupportedRead("sessions(for:)")
-  }
+
   func unresolvedDeletionIDs(for sessionID: CookingSession.ID) throws -> [SessionDeletion.ID] {
     _ = sessionID
     throw CookingSessionTestSupportError.unsupportedRead("unresolvedDeletionIDs(for:)")
