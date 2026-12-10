@@ -26,6 +26,14 @@ extension CookingSessionDelivery {
 
   var hasApprovedPhotoWork: Bool { photoBatches.contains { $0.phase == .approved } || photoDeliveryFailed }
 
+  /// Caption consent may lead to retrying this Session's photos before Finish.
+  func canDiscardCaptionsBeforeFinish(in sessionID: CookingSession.ID) -> Bool {
+    reloadPhotoStaging()
+    guard !historyBusy, pendingCommands.isEmpty, pendingHistoryPublication == nil,
+          !photoDeliveryFailed, checkHistory().isClear else { return false }
+    return !photoBatches.contains { $0.phase == .approved && $0.sessionID != sessionID }
+  }
+
   func beginPhotoImport(_ sessionID: CookingSession.ID) -> UUID? {
     guard photoImportTokens[sessionID] == nil, !photoBatches.contains(where: { $0.sessionID == sessionID }) else {
       return nil
