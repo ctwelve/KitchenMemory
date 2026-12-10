@@ -70,15 +70,17 @@ final class SessionProgressHistoryPresentationTests: XCTestCase {
     }
     let relaunched = CookingSessionPresentationModel(sessions: app.cookingSessions, store: store)
     restored.installSessions(relaunched, repository: app.cookingSessionRepository)
-    XCTAssertEqual(relaunched.delivery.checkHistory(), .available([sceneID: session.id]))
+    XCTAssertTrue(relaunched.hasPendingDeliveryWork)
     XCTAssertFalse(relaunched.start(from: recipe), "No scene has opened, but its durable pending barrier still applies")
+    let destination = relaunched.navigation.destination
     let resumed = restored.presentation(for: sceneID)
     await restored.recoverRetainedSessionHistory()
     if rejectedInverse {
       XCTAssertTrue(relaunched.delivery.canDiscardRetainedHistory)
-      XCTAssertEqual(relaunched.delivery.checkHistory(), .available([sceneID: session.id]))
+      XCTAssertTrue(relaunched.hasPendingDeliveryWork)
       await restored.recoverRetainedSessionHistory(discardRejected: true)
     }
+    XCTAssertEqual(relaunched.navigation.destination, destination)
     await assertRecoveredAvailability(resumed, model: relaunched, disposed: disposed)
     XCTAssertTrue(relaunched.pendingCommands.isEmpty)
     XCTAssertEqual(try app.cookingSessionRepository.evidence(id: session.id)?.facts.count,
@@ -90,7 +92,7 @@ final class SessionProgressHistoryPresentationTests: XCTestCase {
 
   private func assertRecoveredAvailability(_ resumed: OrganizationHistoryPresentation,
                                            model: CookingSessionPresentationModel, disposed: Bool) async {
-    XCTAssertTrue(model.delivery.checkHistory().isClear)
+    XCTAssertFalse(model.hasPendingDeliveryWork)
     if disposed { await resumed.open() }
     XCTAssertEqual(resumed.canUndo, !disposed)
     if !disposed {
