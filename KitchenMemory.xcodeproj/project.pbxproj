@@ -11,9 +11,9 @@
 		A18D21BE303D64A000009405 /* Defaults in Frameworks */ = {isa = PBXBuildFile; productRef = A18D21BD303D64A000009405 /* Defaults */; };
 		A1C9E0033042896F00F1F13D /* KitchenKit in Frameworks */ = {isa = PBXBuildFile; productRef = D34700000000000000000002 /* KitchenKit */; };
 		D30000000000000000000021 /* Collections in Frameworks */ = {isa = PBXBuildFile; productRef = D30000000000000000000014 /* Collections */; };
+		D34700000000000000000004 /* KitchenKit in Frameworks */ = {isa = PBXBuildFile; productRef = D34700000000000000000005 /* KitchenKit */; };
 		D40000000000000000000001 /* KitchenKit in Embed Frameworks */ = {isa = PBXBuildFile; productRef = D34700000000000000000002 /* KitchenKit */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		E23600000000000000000001 /* UndoKit in Frameworks */ = {isa = PBXBuildFile; productRef = E23600000000000000000004 /* UndoKit */; };
-		D34700000000000000000004 /* KitchenKit in Frameworks */ = {isa = PBXBuildFile; productRef = D34700000000000000000005 /* KitchenKit */; };
 		E23600000000000000000002 /* UndoKit in Frameworks */ = {isa = PBXBuildFile; productRef = E23600000000000000000003 /* UndoKit */; };
 /* End PBXBuildFile section */
 
@@ -1378,12 +1378,12 @@
 			package = D30000000000000000000004 /* XCRemoteSwiftPackageReference "swift-collections" */;
 			productName = Collections;
 		};
-		D34700000000000000000005 /* KitchenKit */ = {
+		D34700000000000000000002 /* KitchenKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = D34700000000000000000001 /* XCLocalSwiftPackageReference "KitchenKit" */;
 			productName = KitchenKit;
 		};
-		D34700000000000000000002 /* KitchenKit */ = {
+		D34700000000000000000005 /* KitchenKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = D34700000000000000000001 /* XCLocalSwiftPackageReference "KitchenKit" */;
 			productName = KitchenKit;
