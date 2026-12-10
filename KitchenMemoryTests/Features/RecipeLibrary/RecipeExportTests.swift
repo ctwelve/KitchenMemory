@@ -26,17 +26,15 @@ final class RecipeExportTests: XCTestCase {
       XCTFail("A stale toolbar action must not export another selection.")
     } catch CocoaError.fileReadNoPermission {}
     var checks = 0
-    let ownerMatches = model.exportOwnerMatches
-    model.exportOwnerMatches = {
+    model.authoringOwnerEpoch = {
       checks += 1
-      return checks == 1
+      return UInt64(checks)
     }
     do {
       _ = try await model.exportRecipe(other)
       XCTFail("An ownership change while encoding must discard the result.")
     } catch CocoaError.fileReadNoPermission {}
     XCTAssertEqual(checks, 2)
-    model.exportOwnerMatches = ownerMatches
     model.authoringOwnerEpoch = { nil }
     do {
       _ = try await model.exportRecipe(other)

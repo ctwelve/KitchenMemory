@@ -13,7 +13,7 @@ require "json"
 class CoreFrameworkCoverageTest < Minitest::Test
   # Exercise the shell gate with controlled Xcode reports, not native execution.
   # Every source must still appear in the expected target's build log.
-  def with_report(covered: 10, missing_adapter: false, omit_library: false, wrong_target: false)
+  def with_report(covered: 10, missing_adapter: false, omit_library: false, wrong_target: false, deleted_test: false)
     Dir.mktmpdir("coverage-contract") do |root|
       paths = %w[
         KitchenKit/Interface/Persistence/Cloud/PersonalCloudStatusMonitor.swift
@@ -50,7 +50,7 @@ class CoreFrameworkCoverageTest < Minitest::Test
       report.pop if omit_library
       File.write(File.join(root, "report"), JSON.generate({data: [{files: report}]}))
       File.write(File.join(root, "build"), JSON.generate({
-        commandDetails: sources.map do |path|
+        commandDetails: paths.first(7).map do |path|
           target = !wrong_target && path.include?("/Libraries/") ? "KitchenEvidence" : "KitchenKit"
           "/runner/repository/#{path} (in target '#{target}' from project 'KitchenKit')"
         end.join(" ")
@@ -67,6 +67,7 @@ class CoreFrameworkCoverageTest < Minitest::Test
       File.chmod(0o755, File.join(root, "xcrun"))
       FileUtils.mkdir_p(File.join(root, "Tests.xcresult"))
       File.unlink(File.join(root, sources[1])) if missing_adapter
+      File.unlink(File.join(root, paths[6])) if deleted_test
       yield Open3.capture3({"PATH" => "#{root}:#{ENV.fetch('PATH')}"}, "sh",
                           File.join(root, "Tools/check-core-framework-coverage.sh"), File.join(root, "Tests.xcresult"))
     end
@@ -87,6 +88,14 @@ class CoreFrameworkCoverageTest < Minitest::Test
     with_report(wrong_target: true) do |_out, err, status|
       refute status.success?
       assert_includes err, "KitchenEvidence did not compile"
+    end
+  end
+
+  def test_deleting_a_test_invalidates_existing_coverage
+    with_report(deleted_test: true) do |_out, err, status|
+      refute status.success?
+      assert_includes err, "package membership changed"
+      assert_includes err, "KitchenKit/Tests/Test.swift"
     end
   end
 

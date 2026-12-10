@@ -97,11 +97,11 @@ and accepted Start/Continue commands refresh their retained associations.
 ### Import implementation
 
 `Interface/Import/SchemaOrgRecipeImporter.swift` owns configuration and the public
-captured-HTML/JSON-LD entry points. `Modules/Import/` keeps ordered candidate
-discovery, HTML scanning, bounded JSON admission, Schema.org field/content
-normalization, and retained-output accounting separate by responsibility. These
-helpers share the same import limits; hitting a resource ceiling still invalidates
-the whole candidate result. None performs network access or persistence.
+captured-HTML/JSON-LD entry points. `Libraries/KitchenDocuments/` owns HTML
+scanning and bounded JSON admission. `Modules/Import/` owns ordered candidate
+discovery, Schema.org field and content normalization, and retained-output
+accounting. These helpers share the same import limits. Exceeding a resource
+ceiling invalidates the entire result. None performs network access or persistence.
 
 ### Application presentation taxonomy
 
@@ -176,12 +176,11 @@ native destinations and skips UI tests during feature development. The
 `KitchenMemory Release` scheme runs UI tests in `ProductionTesting` using the
 Cloud plan. The UI harness selects disposable storage through launch arguments.
 
-KitchenKit is an ordinary dynamic framework. Every project configuration sets
-`MERGED_BINARY_TYPE = none`; the application explicitly embeds and signs the
-framework in its standard Frameworks directory. App and framework select the
-Collections umbrella product independently, and optimized framework tests link
-it explicitly for `@testable` storage metadata. Hosted app tests continue to
-resolve KitchenKit through their application bundle loader.
+KitchenKit is a dynamic Swift package product. Every project configuration sets
+`MERGED_BINARY_TYPE = none`. The app embeds and signs the framework in its
+standard Frameworks directory. The app and package each declare their direct
+Collections dependency. Hosted tests link the same KitchenKit product and use
+its public interface. SwiftPM resolves dependencies for the unhosted suite.
 
 Automatic merging was removed after Xcode 27 produced duplicate debug-map
 records for shared package objects and coverage runtime objects. The controlled

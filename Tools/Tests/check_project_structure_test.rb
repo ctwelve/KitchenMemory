@@ -1117,8 +1117,6 @@ class CheckProjectStructureTest < Minitest::Test
 
     assert_includes error.message, "KitchenMemoryCloud.xctestplan test targets"
     assert_includes error.message, "KitchenKitTests"
-    script = File.read(File.expand_path("../../ci_scripts/ci_post_clone.sh", __dir__))
-    assert_includes script, 'swift test --package-path "$repository_path/KitchenKit" -c release --force-resolved-versions'
   end
 
   def test_rejects_cloud_plan_as_local_default

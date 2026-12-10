@@ -33,6 +33,31 @@ class CITest < Minitest::Test
     assert_equal result, jobs[1].last.last
   end
 
+  def test_cloud_runs_optimized_package_tests_for_each_platform_and_never_for_archive
+    script = File.expand_path('../../ci_scripts/ci_post_clone.sh', __dir__)
+    # Exercise the real branch selection without contacting Git, Xcode or user preferences.
+    stubs = <<~'SH'
+      git() { :; }
+      defaults() { :; }
+      mktemp() { echo /tmp/evidence; }
+      ruby() { :; }
+      sh() { echo "$*"; return "$XCODE_RESULT"; }
+      . "$0"
+    SH
+    run = lambda do |platform, action, result|
+      env = {'CI_PRODUCT_PLATFORM' => platform, 'CI_XCODEBUILD_ACTION' => action, 'XCODE_RESULT' => result.to_s}
+      Open3.capture3(env, 'sh', '-c', stubs, script)
+    end
+    %w[macOS iOS].each do |platform|
+      output, error, status = run.call(platform, 'build-for-testing', 0)
+      assert status.success?, error
+      assert_equal "Tools/run-optimized-package-tests.sh #{platform} /tmp/evidence", output.strip
+      refute run.call(platform, 'build-for-testing', 1).last.success?
+      assert_empty run.call(platform, 'archive', 0).first
+    end
+    assert_equal 2, run.call(nil, 'build-for-testing', 0).first.lines.size
+  end
+
   def test_daily_build_checks_production_without_archiving
     assert_equal %w[production export], commands('mac-build').map(&:first)
     jobs = commands('ios-build')

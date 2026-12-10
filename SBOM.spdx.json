@@ -3,9 +3,9 @@
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
   "name": "Kitchen Memory 0.3.18 source dependency inventory",
-  "documentNamespace": "https://github.com/ctwelve/KitchenMemory/sbom/0.3.18/2026-12-10-kitchenkit-b4b5434e7e7c",
+  "documentNamespace": "https://github.com/ctwelve/KitchenMemory/sbom/0.3.18/2026-12-10-kitchenkit-a7e84f439312",
   "creationInfo": {
-    "created": "2026-12-10T19:57:34Z",
+    "created": "2026-12-10T20:18:07Z",
     "creators": [
       "Organization: Kitchen Memory contributors"
     ]
@@ -35,13 +35,13 @@
     {
       "name": "KitchenKit",
       "SPDXID": "SPDXRef-Package-KitchenKit",
-      "versionInfo": "b4b5434e7e7c0c73c51df518c17703fa3f3abb9a",
+      "versionInfo": "a7e84f43931236f7d51f5b6cf507f2c5db4cd779",
       "downloadLocation": "https://github.com/ctwelve/KitchenKit",
       "filesAnalyzed": false,
       "checksums": [
         {
           "algorithm": "SHA1",
-          "checksumValue": "b4b5434e7e7c0c73c51df518c17703fa3f3abb9a"
+          "checksumValue": "a7e84f43931236f7d51f5b6cf507f2c5db4cd779"
         }
       ],
       "licenseConcluded": "NOASSERTION",
@@ -52,7 +52,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:github/ctwelve/KitchenKit@b4b5434e7e7c0c73c51df518c17703fa3f3abb9a"
+          "referenceLocator": "pkg:github/ctwelve/KitchenKit@a7e84f43931236f7d51f5b6cf507f2c5db4cd779"
         }
       ]
     },

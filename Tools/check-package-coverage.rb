@@ -53,6 +53,12 @@ commands = capture("xcresulttool", "get", "log", "--type", "build", "--path", re
            .lines.grep(/"commandDetails"/)
 sources = Dir["KitchenKit/{Interface,Modules,Libraries}/**/*.swift"]
 check(!sources.empty?, "no package sources")
+# A timestamp check alone cannot detect deleted inputs. Compare compiler evidence
+# in both directions, including tests and declaration-only production files.
+compiled = commands.flat_map { |line| line.scan(%r{KitchenKit/(?:Interface|Modules|Libraries|Tests)/[^ "]+?\.swift\b}) }.uniq
+current = sources + Dir["KitchenKit/Tests/**/*.swift"]
+changed = (compiled - current) + (current - compiled)
+check(changed.empty?, "package membership changed: #{changed.sort.join(', ')}")
 sources.each do |source|
   target = source[%r{^KitchenKit/Libraries/([^/]+)/}, 1] || "KitchenKit"
   marker = "(in target '#{target}' from project 'KitchenKit')"

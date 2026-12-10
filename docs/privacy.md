@@ -76,6 +76,8 @@ Each media entry names a normalized JPEG or records why it was omitted
 (`missing`, `invalid` or `bundledAsset`). Source URLs, captured documents,
 original image metadata, other Revisions, organization, Session history,
 working state and merge evidence are excluded. The manifest lists omissions.
-The app checks owner, selection and durable Revision before and after making
-the copy. It discards interrupted work and removes its private temporary
-directory. No upload, full-library backup or reimport is part of this action.
+Before and after encoding, the app checks account admission and selection.
+KitchenKit verifies the admitted owner against the stored Kitchen and reads
+the current visible Revision each time. The app discards interrupted work
+and removes its private temporary directory. No upload, full-library backup
+or reimport is part of this action.

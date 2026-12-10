@@ -8,7 +8,9 @@ import KitchenKit
 /// A portable copy of one Revision. Keep this allowlist independent of the storage codec.
 /// The system creates a standard ZIP when coordinating a directory for upload. No network is used.
 nonisolated enum RecipeArchive {
-  @concurrent static func zip(_ revision: RecipeRevision) async throws -> Data {
+  @concurrent static func zip(
+    _ revision: RecipeRevision, didStage: @Sendable (URL) throws -> Void = { _ in }
+  ) async throws -> Data {
     try Task.checkCancellation()
     let files = FileManager.default
     let root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -20,6 +22,7 @@ nonisolated enum RecipeArchive {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
     try encoder.encode(Manifest(revision, media: attachments)).write(to: folder.appendingPathComponent("recipe.json"))
+    try didStage(folder)
     try Task.checkCancellation()
 
     var archive: Result<Data, Error>?
@@ -114,7 +117,7 @@ nonisolated enum RecipeArchive {
     let scope = "selectedRecipeRevision"
     let omitted = [
       "sourceURLs", "sourceCapture", "sessionHistory", "organization", "workingState",
-      "otherRevisions", "componentContents", "componentMergeEvidence", "originalImageMetadata"
+      "otherRevisions", "componentContents", "componentMergeEvidence", "originalImageMetadata",
     ]
     let recipeID: Recipe.ID
     let revisionID: RecipeRevision.ID

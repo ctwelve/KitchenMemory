@@ -87,10 +87,6 @@ struct PreparedApp {
       observesApplicationActivation: !plan.store.isInMemory)
     self.storeRefresh = storeRefresh
     core.libraryModel.authoringOwnerEpoch = { [weak storeRefresh] in storeRefresh?.validatedOwnerEpoch }
-    core.libraryModel.exportOwnerMatches = {
-      [repository = core.recipeRepository, kitchenID = core.kitchenID, owner = core.ownerID] in
-      try repository.kitchen(id: kitchenID)?.ownerID == owner
-    }
     cookingTimers.announcementIsAllowed = { [weak storeRefresh] in storeRefresh?.nativeOwnerIsAdmitted == true }
     core.organizationHistory.storeRefresh = storeRefresh
     recipeIntegrations = RecipeIntegrationActions(

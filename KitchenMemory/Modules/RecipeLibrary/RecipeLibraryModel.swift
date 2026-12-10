@@ -27,6 +27,7 @@ final class RecipeLibraryModel {
 
   let organization: RecipeOrganizationModel?
   let library: RecipeLibrary
+  let ownerID: KitchenOwner.ID?
   let editingStore: any RecipeEditingStoring
   let drafts: RecipeDrafts
   let navigation: RecipeLibraryNavigation
@@ -75,12 +76,12 @@ final class RecipeLibraryModel {
   private(set) var pendingSamplePack: SamplePackCommand?
   private(set) var samplePresence: SampleRecipePresence = .unavailable
   var synchronizationEvidenceIsStale = false
-  @ObservationIgnored var exportOwnerMatches: @MainActor () throws -> Bool = { false }
   @ObservationIgnored var authoringOwnerEpoch: @MainActor () -> UInt64? = { 0 }
   private(set) var personalCloudStatus: PersonalCloudStatus = .notConfigured
 
   init(
     library: RecipeLibrary,
+    ownerID: KitchenOwner.ID? = nil,
     samplePreferences: any SampleRecipeOnboardingStoring,
     kitchenWasCreated: Bool,
     editingStore: any RecipeEditingStoring = VolatileRecipeEditingStore(),
@@ -89,6 +90,7 @@ final class RecipeLibraryModel {
   ) {
     self.organization = organization
     self.library = library
+    self.ownerID = ownerID
     self.editingStore = editingStore
     drafts = RecipeDrafts(library: library, store: editingStore)
     self.navigation = navigation

@@ -4,6 +4,7 @@
 
 import Foundation
 import KitchenKit
+import Synchronization
 
 @main
 struct Probe {
@@ -31,12 +32,32 @@ struct Probe {
     let bytes = try await RecipeArchive.zip(revision)
     try bytes.write(to: URL(fileURLWithPath: CommandLine.arguments[2]))
     print(revision.recipeID.rawValue, revision.id.rawValue, pin.recipeID.rawValue, pin.revisionID.rawValue)
+    let original = revision
+    let stagedRoot = Mutex<URL?>(nil)
     let interrupted = Task {
+      try await RecipeArchive.zip(revision) { folder in
+        let files = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        guard files.contains("recipe.json"), files.contains(photo.id.rawValue.uuidString + ".jpg") else {
+          throw CocoaError(.fileReadNoSuchFile)
+        }
+        stagedRoot.withLock { $0 = folder.deletingLastPathComponent() }
+        withUnsafeCurrentTask { $0?.cancel() }
+      }
+    }
+    do {
+      _ = try await interrupted.value
+      throw CocoaError(.fileWriteUnknown)
+    } catch is CancellationError {}
+    guard let root = stagedRoot.withLock({ $0 }), !FileManager.default.fileExists(atPath: root.path),
+          revision == original, try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2])) == bytes else {
+      throw CocoaError(.fileWriteUnknown)
+    }
+    let cancelled = Task {
       withUnsafeCurrentTask { $0?.cancel() }
       return try await RecipeArchive.zip(revision)
     }
     do {
-      _ = try await interrupted.value
+      _ = try await cancelled.value
       throw CocoaError(.fileWriteUnknown)
     } catch is CancellationError {}
   }

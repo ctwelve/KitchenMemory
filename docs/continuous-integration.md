@@ -14,7 +14,7 @@ sets the Xcode 27 and macOS/iOS 27 baseline.
 
 | Scheme and plan | Scheme build product | Plan test targets | Native destination |
 | --- | --- | --- | --- |
-| `KitchenKitCoverage` with `KitchenKit.xctestplan` | `KitchenKit` | `KitchenKitTests` | native macOS for canonical coverage; iOS as needed |
+| `KitchenKitCoverage` with `KitchenKit.xctestplan` | `KitchenKit` | `KitchenKitTests` | native macOS for canonical coverage, both platforms for optimized Cloud tests |
 | `KitchenMemory Release` with `KitchenMemoryCloud.xctestplan` | `KitchenMemory` | `KitchenMemoryTests`, `KitchenMemoryUITests` | Cloud iOS or native macOS, `ProductionTesting` |
 | `KitchenMemory` with `KitchenMemory.xctestplan` | `KitchenMemory` | `KitchenMemoryTests`, `KitchenMemoryUITests` (disabled) | iOS device, Simulator, or native macOS |
 
@@ -32,10 +32,16 @@ local test settings while exercising optimized code in Cloud.
 The app embeds and signs that product. Hosted tests use its public API.
 The unhosted package suite also exercises internal implementation. Xcode
 builds package dependencies without test access in `ProductionTesting`.
-Cloud therefore runs the entire optimized suite via `swift test -c release`
-on its Mac builder from `ci_post_clone.sh` before the Xcode action. A failure
-stops the workflow. The hosted and UI suites run on each selected destination.
-For unhosted iOS coverage use the separate KitchenKitCoverage scheme.
+For each Cloud test platform, `ci_post_clone.sh` runs the complete unhosted
+suite first with the KitchenKitCoverage scheme, `ProductionTesting` and an
+explicit `ENABLE_TESTABILITY=YES` override. The override and temporary build
+products belong only to that invocation. Both native Mac and iOS Simulator
+are required. [The runner](../Tools/run-optimized-package-tests.sh) builds
+for testing, stages compiled resource bundles with the unsigned test frameworks
+and runs the tests without rebuilding. SwiftPM’s optimized resource accessor
+ignores the Debug bundle-path override. A failure stops the workflow before
+the hosted and UI suites.
+Archive actions use their own unmodified Production settings.
 
 Each checkout needs read access to the private KitchenKit repository. GitHub
 runners and Xcode Cloud initialize the recorded submodule before validation.
@@ -153,9 +159,10 @@ for the project's team. Do not use a distribution identity. The helper imports
 it only into a temporary keychain on a disposable GitHub-hosted runner, restores
 the original keychain search list, and removes it even after failure.
 
-Fork pull requests never receive this identity. Their unsigned checks can run,
-but the aggregate remains red until a maintainer reviews the change and runs it
-from an in-repository branch. No `pull_request_target` execution is used.
+Fork pull requests receive neither this identity nor private package access.
+Only jobs that need the parent alone can run. A maintainer must review the
+change and run it from an in-repository branch to qualify it. No
+`pull_request_target` execution is used.
 
 ### Branch cleanup
 
@@ -426,7 +433,7 @@ from current-topology assertions, not from local-link checks.
 
 ## Build settings baseline
 
-All five targets and all five configurations share a macOS/iOS 27.0 minimum.
+All three project targets and all five configurations share a macOS/iOS 27.0 minimum.
 This alpha compatibility decision is recorded in [ADR 0021](adr/0021-adopt-platform-27-during-alpha.md).
 
 The project checker rejects lower project defaults or divergent target overrides.
