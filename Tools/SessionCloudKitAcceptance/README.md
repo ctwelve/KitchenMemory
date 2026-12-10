@@ -6,13 +6,16 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
-This separate signed harness exercises Cooking Session V3 evidence through
-SwiftData's managed private-CloudKit transport. It is intentionally absent from
+This separate signed harness exercises Cooking Session evidence through
+Core Data’s private CloudKit transport. It is intentionally absent from
 the Kitchen Memory project, schemes, archives, and Production binaries.
 Reusable reconstruction and classification remain in `KitchenKit`; this tool
 only stages synthetic evidence and records bounded observations. Replica stores
 use the [current application schema](../../docs/implementation-architecture.md#persistence).
-The `schema` command inspects the V3 Session record families only. Use new disposable replicas
+The read-only `schema` command reports all entities in the current compiled
+model. See [candidate comparison](../CloudKitProductionSchemaAdmin/README.md)
+for the signed parity check. For historical V3 inspection, use the checkout
+that produced the historical result. Use new disposable replicas
 when advancing the current schema rather than treating an old harness store as
 a migration fixture.
 

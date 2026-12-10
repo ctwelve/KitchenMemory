@@ -159,7 +159,13 @@ module KitchenMemory
         end
       end.uniq
       errors.concat(compare("KitchenKit responsibilities", table_values(architecture, "KitchenKit responsibilities"), responsibilities))
-      schema = read.call("KitchenKit/Interface/Persistence/KitchenMemorySchema.swift")[/typealias CurrentKitchenMemorySchema = (\w+)/, 1]
+      model = File.join(root, "KitchenKit/Modules/Persistence/KitchenMemory.xcdatamodeld")
+      current = REXML::Document.new(File.read(File.join(model, ".xccurrentversion")))
+      selected = REXML::XPath.first(current, "/plist/dict/key[.='_XCCurrentVersionName']/following-sibling::string[1]")&.text
+      contents = File.join(model, selected.to_s, "contents")
+      if selected && File.basename(selected) == selected && File.file?(contents)
+        schema = REXML::Document.new(File.read(contents)).root.attributes["userDefinedModelVersionIdentifier"]
+      end
       errors << "current schema differs from implementation guide" unless schema && architecture.include?("The store's current schema is `#{schema}`")
       ci = read.call("docs/continuous-integration.md")
       plans = Dir.glob(File.join(root, "*.xctestplan"))

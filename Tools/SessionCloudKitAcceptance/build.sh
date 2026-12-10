@@ -30,6 +30,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks"
 cp "$tool_directory/Info.plist" "$app/Contents/Info.plist"
 cp "$product_app/Contents/embedded.provisionprofile" \
   "$app/Contents/embedded.provisionprofile"
+ditto "$products/PackageFrameworks/UndoKit.framework" "$app/Contents/Frameworks/UndoKit.framework"
 ditto "$framework" "$app/Contents/Frameworks/KitchenKit.framework"
 
 sdk="$(xcrun --sdk macosx --show-sdk-path)"
@@ -45,10 +46,11 @@ xcrun swiftc \
   -F "$products" \
   -framework KitchenKit \
   -framework CoreData \
-  -framework SwiftData \
+  -F "$products/PackageFrameworks" \
   -Xlinker -rpath \
   -Xlinker '@executable_path/../Frameworks' \
   "$tool_directory"/Sources/*.swift \
+  "$tool_directory/../CloudKitSchema/SchemaInspection.swift" \
   -o "$executable"
 
 identity="${KM_ACCEPTANCE_SIGNING_IDENTITY:-}"
@@ -61,7 +63,7 @@ if [[ -z "$identity" ]]; then
 fi
 
 codesign --force --sign "$identity" --timestamp=none \
-  "$app/Contents/Frameworks/KitchenKit.framework"
+  "$app/Contents/Frameworks/UndoKit.framework" "$app/Contents/Frameworks/KitchenKit.framework"
 codesign --force --sign "$identity" --timestamp=none \
   --entitlements "$tool_directory/SessionCloudKitAcceptance.entitlements" \
   "$app"

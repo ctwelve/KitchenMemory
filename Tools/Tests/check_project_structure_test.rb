@@ -413,7 +413,7 @@ class CheckProjectStructureTest < Minitest::Test
       },
       kitchen_kit_sources: {
         "KitchenKit/Interface/Persistence/RecipeRepository.swift" => "import Foundation\n",
-        "KitchenKit/Modules/Persistence/RecipeRecords.swift" => "import SwiftData\n"
+        "KitchenKit/Modules/Persistence/RecipeRecords.swift" => "import CoreData\n"
       }
     )
   end
@@ -505,7 +505,7 @@ class CheckProjectStructureTest < Minitest::Test
   end
 
   def test_rejects_non_product_schema_tool_in_xcode_project
-    KitchenMemory::ProjectStructure::NON_PRODUCT_TOOLS.each do |tool|
+    %w[CloudKitSchema CloudKitProductionSchemaAdmin SessionCloudKitAcceptance CookingSessionPrototype PrimaryScreenPrototype].each do |tool|
       fixture = Fixture.new
       fixture.project << "path = Tools/#{tool};\n"
 

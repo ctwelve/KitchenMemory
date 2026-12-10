@@ -21,7 +21,7 @@ variables, tapping the probe app follows ordinary startup and does not auto-exit
 
 The copied store factory permits a separate URL for a private-cloud store. This
 location-only exception is never applied to the working source. It retains the
-same versioned schema, migration plan, private database, and repository paths.
+same compiled model, private database, and repository paths.
 Stores live in the app sandbox's temporary `KitchenMemoryStartup/<replica>`
 directory. Installation or OS cleanup can remove them: seed again after install,
 and reject any warm-library sample missing `fixtureLocallyReadable`.

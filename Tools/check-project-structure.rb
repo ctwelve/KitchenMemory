@@ -147,6 +147,7 @@ module KitchenMemory
       "KitchenMemoryMacOS"
     ].freeze
     NON_PRODUCT_TOOLS = %w[
+      CloudKitSchema
       CloudKitProductionSchemaAdmin
       SessionCloudKitAcceptance
       CookingSessionPrototype

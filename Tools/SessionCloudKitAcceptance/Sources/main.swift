@@ -5,7 +5,7 @@
 import Darwin
 import Foundation
 @testable import KitchenKit
-import SwiftData
+import CoreData
 #if os(macOS)
 import AppKit
 #endif
@@ -13,7 +13,6 @@ import AppKit
 enum AcceptanceHarnessError: Error {
   case developmentContainerRequired
   case disposableRootRequired
-  case generatedModelUnavailable
   case inconclusive
   case invalidArguments
   case invalidFixture
@@ -98,7 +97,7 @@ struct SessionCloudKitAcceptance {
   private static func run(_ arguments: HarnessArguments) async throws {
     switch arguments.command {
     case "schema":
-      try SchemaInspection.printV3()
+      try SchemaInspection.printCurrent()
     case "initialize":
 #if os(macOS)
       let container = try checkedContainer(arguments)
@@ -136,7 +135,7 @@ struct SessionCloudKitAcceptance {
     let store = try makeStore(arguments)
     let recorder = CloudEventRecorder()
     let container = try makeContainer(store: store, arguments: arguments)
-    let repository = SwiftDataCookingSessionRepository(modelContainer: container)
+    let repository = CoreDataCookingSessionRepository(modelContainer: container)
     let transactions = try fixture.transactions(for: actor)
     for transaction in transactions { try repository.append(transaction) }
     AcceptanceOutput.emit([
@@ -171,7 +170,7 @@ struct SessionCloudKitAcceptance {
     let store = try makeStore(arguments)
     let recorder = CloudEventRecorder()
     let container = try makeContainer(store: store, arguments: arguments)
-    let repository = SwiftDataCookingSessionRepository(modelContainer: container)
+    let repository = CoreDataCookingSessionRepository(modelContainer: container)
     let deadline = ContinuousClock.now + .seconds(timeout)
     var lastSignature = ""
     repeat {
@@ -225,7 +224,7 @@ struct SessionCloudKitAcceptance {
     let wait = try arguments.integer("wait", default: 30)
     let recorder = CloudEventRecorder()
     let container = try makeContainer(store: .cloud, arguments: arguments)
-    let repository = SwiftDataCookingSessionRepository(modelContainer: container)
+    let repository = CoreDataCookingSessionRepository(modelContainer: container)
     repository.refreshFromPersistentStore()
     let observations = try fixture.observedSessionIDs().compactMap {
       try AcceptanceObservation.read(sessionID: $0, repository: repository)
@@ -256,7 +255,7 @@ struct SessionCloudKitAcceptance {
       let fixture = AcceptanceFixture(runID: runID, scenario: scenario)
       for checkpointPlan in scenario.plan.checkpoints {
         let container = try KitchenMemorySchema.makeContainer(inMemory: true)
-        let repository = SwiftDataCookingSessionRepository(modelContainer: container)
+        let repository = CoreDataCookingSessionRepository(modelContainer: container)
         for actor in checkpointPlan.actors {
           for transaction in try fixture.transactions(for: actor) {
             try repository.append(transaction)
@@ -329,7 +328,7 @@ struct SessionCloudKitAcceptance {
   private static func makeContainer(
     store: AcceptanceStore,
     arguments: HarnessArguments
-  ) throws -> ModelContainer {
+  ) throws -> NSPersistentCloudKitContainer {
     let environment = ProcessInfo.processInfo.environment
     guard let replica = environment["KM_ACCEPTANCE_REPLICA"],
           !replica.isEmpty,
@@ -342,28 +341,21 @@ struct SessionCloudKitAcceptance {
       at: directory,
       withIntermediateDirectories: true
     )
-    let schema = Schema(versionedSchema: CurrentKitchenMemorySchema.self)
+    let synchronization: KitchenMemoryStoreSynchronization = switch store {
+    case .local: .localOnly
+    case .cloud: .personalCloud(containerIdentifier: try checkedContainer(arguments))
+    }
+    // Keep app history, notification and mirroring options. Redirect only the replica location.
+    let description = try KitchenMemorySchema.makeConfiguration(
+      inMemory: false, storeURL: nil, synchronization: synchronization
+    )
+    description.url = directory.appending(path: "KitchenMemory.sqlite")
+    let container = try KitchenMemorySchema.loadContainer(description: description)
     AcceptanceOutput.emit([
       "event": "store-schema",
-      "version": String(describing: schema.version),
+      "version": try SchemaInspection.version(container.managedObjectModel),
     ])
-    let database: ModelConfiguration.CloudKitDatabase
-    switch store {
-    case .local: database = .none
-    case .cloud:
-      database = .private(try checkedContainer(arguments))
-    }
-    let configuration = ModelConfiguration(
-      "KitchenMemory",
-      schema: schema,
-      url: directory.appending(path: "KitchenMemory.store"),
-      cloudKitDatabase: database
-    )
-    return try ModelContainer(
-      for: schema,
-      migrationPlan: KitchenMemoryMigrationPlan.self,
-      configurations: [configuration]
-    )
+    return container
   }
 
   private static func checkedContainer(
@@ -395,7 +387,6 @@ struct SessionCloudKitAcceptance {
     switch error {
     case AcceptanceHarnessError.developmentContainerRequired: "development-container-required"
     case AcceptanceHarnessError.disposableRootRequired: "disposable-root-required"
-    case AcceptanceHarnessError.generatedModelUnavailable: "generated-model-unavailable"
     case AcceptanceHarnessError.invalidArguments: "invalid-arguments"
     case AcceptanceHarnessError.invalidFixture: "invalid-fixture"
     case AcceptanceHarnessError.unsupportedActor: "unsupported-actor"
