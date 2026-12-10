@@ -367,7 +367,9 @@ extension OrganizationHistoryRegistry {
       guard recovery.isAdmitted else { return }
       refreshSessions()
       recoveringSessionHistory = false
-      if try pendingSessionHistory().isEmpty { sessionModel?.retryPendingCommands() }
+      if try pendingSessionHistory().isEmpty {
+        sessionModel?.retryPendingCommands(preservingNavigation: true)
+      }
     } catch { sessionModel?.present(.read) }
     sessionModel?.delivery.canDiscardRetainedHistory = !rejectedSessionScenes.isEmpty
   }

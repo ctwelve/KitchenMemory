@@ -108,13 +108,13 @@ extension CookingSessionPresentationModel {
   }
 
   /// Consumes delivery results without minting replacement intention identities.
-  func retryPendingCommands() {
+  func retryPendingCommands(preservingNavigation: Bool = false) {
     guard !delivery.historyBusy else { return }
     let evidence = delivery.checkHistory()
     guard evidence != .unavailable else { present(.read); return }
     if !evidence.isClear { delivery.retryRetainedHistory(); return }
     if delivery.pendingHistoryPublication != nil { reload(preservingNavigation: true) }
-    consume(delivery.retry())
+    consume(delivery.retry(), preservingNavigation: preservingNavigation)
   }
 }
 
@@ -137,7 +137,7 @@ extension CookingSessionPresentationModel {
     return report.wasAccepted
   }
 
-  private func consume(_ events: [CookingSessionDelivery.Event]) {
+  private func consume(_ events: [CookingSessionDelivery.Event], preservingNavigation: Bool = false) {
     for event in events {
       switch event {
       case let .waitingComponentStart(id):
@@ -152,14 +152,15 @@ extension CookingSessionPresentationModel {
         case .unavailable: present(.read)
         }
       case let .resolved(pending, resolution):
-        consume(resolution, for: pending)
+        consume(resolution, for: pending, preservingNavigation: preservingNavigation)
       }
     }
   }
 
   private func consume(
     _ resolution: PendingCookingSessionResolution,
-    for pending: PendingCookingSessionCommand
+    for pending: PendingCookingSessionCommand,
+    preservingNavigation: Bool
   ) {
     defer {
       if case let .resume(factID, _, _) = pending {
@@ -174,7 +175,11 @@ extension CookingSessionPresentationModel {
       isShowingIssue = false
       let previouslySelectedSessionID = currentSessionID
       upsert(session)
-      applySelection(for: session, pending: pending)
+      // Settling an edit after another scene recovers must not select its Session.
+      // Start, Finish and explicit destination changes still own their navigation.
+      if !preservingNavigation || pending.refreshesClassification || pending.navigationIdentity != nil {
+        applySelection(for: session, pending: pending)
+      }
       if currentSessionID != previouslySelectedSessionID {
         isShowingEntryComposer = false
         entryComposerOrigin = nil
