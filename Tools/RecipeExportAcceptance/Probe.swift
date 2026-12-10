@@ -15,10 +15,12 @@ struct Probe {
        "recipeIngredient":["une pincée de sel"],"recipeInstructions":["Mélanger."],
        "suitableForDiet":"Vegetarian","privateNote":"never-export-source-payload"}
       """
-    let draft = try RecipeImportService.documentOptions(from: Data(json.utf8), sourceURL: source, format: .jsonLD)[0].draft
+    let options = try RecipeImportService.documentOptions(from: Data(json.utf8), sourceURL: source, format: .jsonLD)
+    let draft = options[0].draft
     let pin = RecipeComponentLink(recipeID: .init(), revisionID: .init(),
       quantity: .init(originalText: "as needed"))
-    let image = try PrivatePhotoProcessing.normalizedJPEG(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
+    let input = URL(fileURLWithPath: CommandLine.arguments[1])
+    let image = try PrivatePhotoProcessing.normalizedJPEG(Data(contentsOf: input))
     let photo = RecipeMedia(role: .hero, imageData: image, accessibilityLabel: "Caramel")
     var missing = RecipeMedia(role: .gallery, imageData: image)
     missing.imageData = nil
@@ -30,9 +32,15 @@ struct Probe {
       ingredientSections: draft.ingredientSections, instructionSections: draft.instructionSections,
       components: [pin])
     let bytes = try await RecipeArchive.zip(revision)
-    try bytes.write(to: URL(fileURLWithPath: CommandLine.arguments[2]))
+    let output = URL(fileURLWithPath: CommandLine.arguments[2])
+    try bytes.write(to: output)
     print(revision.recipeID.rawValue, revision.id.rawValue, pin.recipeID.rawValue, pin.revisionID.rawValue)
     let original = revision
+    try await verifyCancellation(of: revision, photo: photo)
+    guard revision == original, try Data(contentsOf: output) == bytes else { throw CocoaError(.fileWriteUnknown) }
+  }
+
+  private static func verifyCancellation(of revision: RecipeRevision, photo: RecipeMedia) async throws {
     let stagedRoot = Mutex<URL?>(nil)
     let interrupted = Task {
       try await RecipeArchive.zip(revision) { folder in
@@ -44,20 +52,20 @@ struct Probe {
         withUnsafeCurrentTask { $0?.cancel() }
       }
     }
-    do {
-      _ = try await interrupted.value
-      throw CocoaError(.fileWriteUnknown)
-    } catch is CancellationError {}
-    guard let root = stagedRoot.withLock({ $0 }), !FileManager.default.fileExists(atPath: root.path),
-          revision == original, try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2])) == bytes else {
+    try await requireCancellation(interrupted)
+    guard let root = stagedRoot.withLock({ $0 }), !FileManager.default.fileExists(atPath: root.path) else {
       throw CocoaError(.fileWriteUnknown)
     }
     let cancelled = Task {
       withUnsafeCurrentTask { $0?.cancel() }
       return try await RecipeArchive.zip(revision)
     }
+    try await requireCancellation(cancelled)
+  }
+
+  private static func requireCancellation(_ task: Task<Data, Error>) async throws {
     do {
-      _ = try await cancelled.value
+      _ = try await task.value
       throw CocoaError(.fileWriteUnknown)
     } catch is CancellationError {}
   }
