@@ -116,11 +116,11 @@ final class SessionPhotoTests: XCTestCase {
   }
 }
 
-func makeSessionPhotoJPEGFixture() throws -> Data {
+func makeSessionPhotoJPEGFixture(red: CGFloat = 0.5) throws -> Data {
   let colorSpace = CGColorSpaceCreateDeviceRGB()
   let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
     bytesPerRow: 4, space: colorSpace, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
-  context.setFillColor(red: 0.5, green: 0.25, blue: 0.1, alpha: 1)
+  context.setFillColor(red: red, green: 0.25, blue: 0.1, alpha: 1)
   context.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
   let output = NSMutableData()
   let writer = try XCTUnwrap(CGImageDestinationCreateWithData(output, "public.jpeg" as CFString, 1, nil))

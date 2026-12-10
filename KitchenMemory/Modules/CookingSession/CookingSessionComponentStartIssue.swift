@@ -6,18 +6,8 @@ import Foundation
 import KitchenKit
 
 extension RecipeComponentError {
-  var canRetrySessionStart: Bool {
-    guard case let .invalidGraph(issues) = self, !issues.isEmpty else { return false }
-    return issues.contains { if case .unavailable = $0 { true } else { false } } && issues.allSatisfy {
-      switch $0 {
-      case .unavailable, .workingScaleRequired: true
-      default: false
-      }
-    }
-  }
-
   var sessionStartMessage: LocalizedStringResource {
-    if canRetrySessionStart { return .sessionComponentStartWaiting }
+    if isMissingSessionStartContent { return .sessionComponentStartWaiting }
     guard case let .invalidGraph(issues) = self else { return .recipeComponentInvalid }
     for issue in issues {
       switch issue {

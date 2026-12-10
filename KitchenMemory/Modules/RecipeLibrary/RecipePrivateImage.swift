@@ -3,17 +3,15 @@
 // SPDX-License-Identifier: MIT
 
 import Foundation
-import ImageIO
 import KitchenKit
 import SwiftUI
-import UniformTypeIdentifiers
 #if os(macOS)
 import AppKit
 #else
 import UIKit
 #endif
 
-/// Native decoding and bounded, metadata-free storage of explicitly selected images.
+/// Resolves Recipe images and prepares explicitly selected image files.
 enum RecipePrivateImage {
   nonisolated static let maximumInputBytes = PrivatePhotoProcessing.maximumInputBytes
 
@@ -31,10 +29,8 @@ enum RecipePrivateImage {
 
   static func image(for media: RecipeMedia) -> Image? {
     if media.isPrivateImage {
-      guard let data = media.imageData, media.acceptsImageData(data),
-        let source = CGImageSourceCreateWithData(data as CFData, nil),
-        let decoded = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
-      return Image(decoded, scale: 1, label: Text(media.accessibilityLabel ?? ""))
+      guard let data = media.imageData, media.acceptsImageData(data) else { return nil }
+      return PrivatePhotoPresentation.image(verifiedBytes: data, accessibilityLabel: media.accessibilityLabel)
     }
 #if os(macOS)
     guard let image = SampleRecipeCatalog.resourceBundle.image(forResource: media.assetName) else { return nil }

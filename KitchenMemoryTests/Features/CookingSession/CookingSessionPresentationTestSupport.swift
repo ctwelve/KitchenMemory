@@ -17,22 +17,12 @@ final class AmbiguousStartService: CookingSessionServing {
     self.accepted = accepted
   }
 
-  func sessions() throws -> [SessionProjectionResult] { results }
-
   func history() throws -> CookingSessionHistoryRead {
     var associations: [Recipe.ID: Set<CookingSession.ID>] = [:]
     for (sessionID, recipeID) in recipeIDBySessionID {
       associations[recipeID, default: []].insert(sessionID)
     }
     return fixtureHistoryRead(sessions: results, sessionIDsByRecipe: associations)
-  }
-
-  func sessions(for recipeID: Recipe.ID) throws -> [SessionProjectionResult] {
-    let ids = Set(recipeIDBySessionID.compactMap { $0.value == recipeID ? $0.key : nil })
-    return results.filter { result in
-      guard case let .session(session) = result else { return false }
-      return ids.contains(session.id)
-    }
   }
 
   func unresolvedDeletionIDs(for sessionID: CookingSession.ID) throws -> [SessionDeletion.ID] {
@@ -68,15 +58,8 @@ final class ClassifiedSessionService: CookingSessionServing {
     self.results = results
   }
 
-  func sessions() throws -> [SessionProjectionResult] { results }
-
   func history() throws -> CookingSessionHistoryRead {
     fixtureHistoryRead(sessions: results, sessionIDsByRecipe: [:])
-  }
-
-  func sessions(for recipeID: Recipe.ID) throws -> [SessionProjectionResult] {
-    _ = recipeID
-    throw CookingSessionTestSupportError.unsupportedRead("sessions(for:)")
   }
 
   func unresolvedDeletionIDs(for sessionID: CookingSession.ID) throws -> [SessionDeletion.ID] {
@@ -97,15 +80,8 @@ final class ClassifiedSessionService: CookingSessionServing {
 final class AttentionStartService: CookingSessionServing {
   private(set) var attemptedSessionIDs: [CookingSession.ID] = []
 
-  func sessions() throws -> [SessionProjectionResult] { [] }
-
   func history() throws -> CookingSessionHistoryRead {
     fixtureHistoryRead(sessions: [], sessionIDsByRecipe: [:])
-  }
-
-  func sessions(for recipeID: Recipe.ID) throws -> [SessionProjectionResult] {
-    _ = recipeID
-    throw CookingSessionTestSupportError.unsupportedRead("sessions(for:)")
   }
 
   func unresolvedDeletionIDs(for sessionID: CookingSession.ID) throws -> [SessionDeletion.ID] {

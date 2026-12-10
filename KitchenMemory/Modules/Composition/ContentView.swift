@@ -104,7 +104,8 @@ struct ContentView: View {
       get: { preparedApp?.sessionModel.componentStart },
       set: { preparedApp?.sessionModel.componentStart = $0 }
     )) { prompt in
-      CookingSessionComponentScaleSheet(requests: prompt.requests) { values in
+      let cancel: (() -> Void)? = prompt.isParked ? { preparedApp?.sessionModel.cancelComponentStart(prompt) } : nil
+      CookingSessionComponentScaleSheet(requests: prompt.requests, cancelWaitingStart: cancel) { values in
         preparedApp?.sessionModel.startWithComponentScales(prompt, scales: values)
       }
     }
