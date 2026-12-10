@@ -239,7 +239,8 @@ public final class RecipeOrganizationHistory {
       guard case .rejected = outcome else { throw RecipeOrganizationHistoryError.ineligible }
       let recovered = try await ownerAdmission.perform {
         guard host.pending?.delivery == pending.delivery,
-              host.admitsRecipeCompensation(pending.delivery.change) else {
+              host.admitsRecipeCompensation(pending.delivery.change),
+              try host.admitsSessionDelivery(pending.delivery.change, token: pending.delivery.token.value) else {
           throw RecipeOrganizationHistoryError.ineligible
         }
         _ = try repository.recoverHistory(pending.delivery)

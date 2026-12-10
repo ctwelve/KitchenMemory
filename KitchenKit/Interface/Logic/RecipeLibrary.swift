@@ -80,24 +80,29 @@ public struct RecipeLibrary {
     )
   }
 
-  /// Loads recipe content and derives current sample presence in one pass.
+  /// Loads durable Recipe content and derives current sample presence.
   ///
   /// Sample assets can be unavailable independently of durable recipe content,
   /// so that condition is represented in the returned contents rather than
   /// making the whole library unreadable.
   public func load() throws -> RecipeLibraryContents {
-    let recipes = try repository.recipes(in: kitchenID)
-    let samplePresence: SampleRecipePresence
-    do {
-      samplePresence = try sampleInstaller.presence(in: kitchenID, installedRecipeIDs: Set(recipes.map(\.id)))
-    } catch {
-      samplePresence = .unavailable
+    let contents: RecipeLibraryRead
+    if let reader = repository as? any RecipeLibraryReading {
+      contents = try reader.readLibrary(in: kitchenID)
+    } else {
+      contents = try RecipeLibraryRead(
+        recipes: repository.recipes(in: kitchenID),
+        reconciliations: repository.reconciliations(in: kitchenID),
+        deletedRecipes: repository.deletedRecipes(in: kitchenID),
+        recoveryRecipes: repository.recoveryRecipes(in: kitchenID)
+      )
     }
+    let installed = Set(contents.recipes.map(\.id))
+    let presence = try? sampleInstaller.presence(in: kitchenID, installedRecipeIDs: installed)
     return RecipeLibraryContents(
-      recipes: recipes, samplePresence: samplePresence,
-      reconciliations: try repository.reconciliations(in: kitchenID),
-      deletedRecipes: try repository.deletedRecipes(in: kitchenID),
-      recoveryRecipes: try repository.recoveryRecipes(in: kitchenID)
+      recipes: contents.recipes, samplePresence: presence ?? .unavailable,
+      reconciliations: contents.reconciliations, deletedRecipes: contents.deletedRecipes,
+      recoveryRecipes: contents.recoveryRecipes
     )
   }
 

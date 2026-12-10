@@ -10,23 +10,18 @@ import XCTest
 @MainActor
 final class PlannedCookStartDeliveryTests: XCTestCase {
   func testUnreadablePendingStartIsPreservedAndNoSessionIsAdmitted() throws {
-    let app = try AppRuntime.testing()
-    let recipe = try app.libraryModel.library.create(from: RecipeDraft(title: "Soup", ingredientLines: ["oil"]))
-    let plan = try app.plannedCooks.create(
-      id: .init(), selection: .init(recipeID: recipe.id, revisionID: recipe.revision.id)
-    )
-    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: directory) }
-    let url = directory.appendingPathComponent("PlannedStarts.json")
+    let fixture = try ComponentFixture()
+    defer { fixture.removeFiles() }
+    let delivery = fixture.reopen()
+    let prompt = try fixture.componentPrompt(from: delivery)
     let retained = Data("{incomplete delivery record".utf8)
-    try retained.write(to: url)
-    let delivery = PlannedCookStartDelivery(service: app.plannedCooks, store: FilePlannedCookStartStore(url: url))
+    try retained.write(to: fixture.url)
 
-    XCTAssertThrowsError(try delivery.start(plan))
-    XCTAssertEqual(try Data(contentsOf: url), retained)
-    XCTAssertEqual(try app.plannedCooks.plan(id: plan.id)?.sessionLinks, [])
-    XCTAssertTrue(try app.cookingSessions.sessions(for: recipe.id).isEmpty)
+    XCTAssertThrowsError(try delivery.resume(prompt, ratios: [fixture.ratio]))
+    XCTAssertThrowsError(try fixture.reopen().start(fixture.plan))
+    XCTAssertEqual(try Data(contentsOf: fixture.url), retained)
+    XCTAssertEqual(try fixture.app.plannedCooks.plan(id: fixture.plan.id)?.sessionLinks, [])
+    XCTAssertTrue(try fixture.app.cookingSessions.sessions(for: fixture.plan.requirements.selection.recipeID).isEmpty)
   }
 
   func testRelaunchRetriesTheExactPlannedStartWithItsComponentChoice() throws {
@@ -56,6 +51,35 @@ final class PlannedCookStartDeliveryTests: XCTestCase {
 
     _ = try reopened.start(fixture.plan)
     XCTAssertEqual(try fixture.app.cookingSessions.sessions(for: fixture.plan.requirements.selection.recipeID).count, 1)
+  }
+
+  func testChangedPinnedRevisionRequiresFreshStartAfterRelaunch() throws {
+    let fixture = try ComponentFixture()
+    defer { fixture.removeFiles() }
+    let prompt = try fixture.componentPrompt(from: fixture.reopen())
+    let oldSelection = fixture.plan.requirements.selection
+    let library = fixture.app.libraryModel.library
+    let original = try XCTUnwrap(fixture.app.recipeRepository.recipe(id: oldSelection.recipeID))
+    var draft = RecipeDraft(revision: original.revision)
+    draft.title = "Revised soup"
+    let revised = try library.revise(recipeID: original.id, from: draft)
+    let updated = try fixture.app.plannedCooks.updateRequirements(
+      .init(recipeID: revised.id, revisionID: revised.revision.id), in: fixture.plan.id
+    )
+
+    let reopened = fixture.reopen()
+    XCTAssertThrowsError(try reopened.resume(prompt, ratios: [fixture.ratio])) { error in
+      XCTAssertEqual(error as? PlannedCookError, .startSelectionChanged)
+    }
+    XCTAssertEqual(try fixture.app.plannedCooks.plan(id: fixture.plan.id)?.sessionLinks, [])
+    XCTAssertTrue(try fixture.app.cookingSessions.sessions(for: original.id).isEmpty)
+    guard case let .scales(freshPrompt) = try reopened.start(updated),
+          case let .started(linked) = try reopened.resume(freshPrompt, ratios: [fixture.ratio]) else {
+      XCTFail("Starting the revised Plan should admit its newly confirmed selection")
+      return
+    }
+    XCTAssertEqual(linked.sessionLinks.map(\.startSelection), [PlannedCookStartSelection(plan: updated)])
+    XCTAssertEqual(try fixture.app.cookingSessions.sessions(for: original.id).count, 1)
   }
 
   func testResetRetiresAComponentPromptBeforeItCanSubmit() throws {

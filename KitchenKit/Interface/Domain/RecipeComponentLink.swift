@@ -80,6 +80,12 @@ public struct RecipeComponentWorkingRatio: Codable, Equatable, Sendable {
     self.multiplier = multiplier.normalized ?? multiplier
   }
 
+  /// Replaces choices only at the same full occurrence path. Start admission validates the result.
+  public static func merging(_ previous: [Self]?, with additions: [Self]) -> [Self] {
+    let replaced = Set(additions.map(\.path))
+    return (previous ?? []).filter { !replaced.contains($0.path) } + additions
+  }
+
   static func ordered(_ values: [Self]?) -> [Self]? {
     guard let values, !values.isEmpty else { return nil }
     return values.sorted {

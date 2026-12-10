@@ -9,9 +9,16 @@ extension CoreDataRecipeRepository {
   /// Reads unavailable or invalid authority and independently decodable recovery payloads.
   /// Competing Selections use reconciliation; malformed payloads are not offered as recovered content.
   public func recoveryRecipes(in kitchenID: Kitchen.ID) throws -> [RecipeRecovery] {
-    try recipeIdentifiers(in: kitchenID.rawValue).compactMap { identifier in
+    try recoveryRecipes(in: kitchenID, identifiers: recipeIdentifiers(in: kitchenID.rawValue),
+                        authorityFor: recipeAuthority(id:))
+  }
+
+  func recoveryRecipes(
+    in kitchenID: Kitchen.ID, identifiers: [UUID], authorityFor: (Recipe.ID) throws -> RecipeAuthorityProjection?
+  ) throws -> [RecipeRecovery] {
+    try identifiers.compactMap { identifier in
       let id = Recipe.ID(rawValue: identifier)
-      guard let authority = try recipeAuthority(id: id) else { return nil }
+      guard let authority = try authorityFor(id) else { return nil }
       switch authority {
       case .available, .deleted, .pruned, .recovery(.competingSelections): return nil
       case .unavailable, .recovery:

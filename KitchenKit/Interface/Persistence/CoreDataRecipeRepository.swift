@@ -13,7 +13,7 @@ import Foundation
 /// unit of work. Later background import can create its own repository and
 /// context rather than passing managed records between actors.
 @MainActor
-public final class CoreDataRecipeRepository: RecipeRepository {
+public final class CoreDataRecipeRepository: RecipeRepository, RecipeLibraryReading {
   let context: NSManagedObjectContext
   private let payloads: RecipePayloadStore
   private let authorityReader: RecipeAuthorityReader
@@ -129,13 +129,41 @@ public final class CoreDataRecipeRepository: RecipeRepository {
     try authorityReader.authority(id: id, hasLatePayload: hasLatePayload)
   }
 
+  /// Shares authority reconstruction only across the sections of this synchronous read.
+  func readLibrary(in kitchenID: Kitchen.ID) throws -> RecipeLibraryRead {
+    var projections: [Recipe.ID: RecipeAuthorityProjection?] = [:]
+    func authority(for id: Recipe.ID) throws -> RecipeAuthorityProjection? {
+      if let cached = projections[id] { return cached }
+      let projection = try recipeAuthority(id: id)
+      projections[id] = .some(projection)
+      return projection
+    }
+
+    let deleted = try deletedRecipes(in: kitchenID, authorityFor: authority)
+    let identifiers = try recipeIdentifiers(in: kitchenID.rawValue)
+    return RecipeLibraryRead(
+      recipes: try visibleRecipes(identifiers: identifiers, excluding: deleted, authorityFor: authority),
+      reconciliations: try reconciliations(in: kitchenID, identifiers: identifiers, authorityFor: authority),
+      deletedRecipes: deleted,
+      recoveryRecipes: try recoveryRecipes(in: kitchenID, identifiers: identifiers, authorityFor: authority)
+    )
+  }
+
   /// Returns explicit comparisons for surviving revision branches or competing Selections.
   /// The compared parent set and observed Selection frontier are retained without choosing a winner.
   public func reconciliations(in kitchenID: Kitchen.ID) throws -> [RecipeReconciliation] {
-    try recipeIdentifiers(in: kitchenID.rawValue).compactMap { identifier in
+    try reconciliations(in: kitchenID, identifiers: recipeIdentifiers(in: kitchenID.rawValue),
+                        authorityFor: recipeAuthority(id:))
+  }
+
+  private func reconciliations(
+    in kitchenID: Kitchen.ID, identifiers: [UUID],
+    authorityFor: (Recipe.ID) throws -> RecipeAuthorityProjection?
+  ) throws -> [RecipeReconciliation] {
+    try identifiers.compactMap { identifier in
       let recipeID = Recipe.ID(rawValue: identifier)
       let selected: [RecipeRevision.ID]
-      switch try recipeAuthority(id: recipeID) {
+      switch try authorityFor(recipeID) {
       case let .available(value): selected = [value.current.id]
       case let .recovery(.competingSelections(ids)): selected = ids
       default: return nil
@@ -159,13 +187,21 @@ public final class CoreDataRecipeRepository: RecipeRepository {
   /// Reads ordinary visible Recipes with selected current content.
   /// Deleted, pruned, and Recovery items are withheld; missing required payload or decode failures may throw.
   public func recipes(in kitchenID: Kitchen.ID) throws -> [StoredRecipe] {
-    let identifier = kitchenID.rawValue
-    let deletedIDs = Set(try deletedRecipes(in: kitchenID).map { $0.id.rawValue })
-    let recipeIDs = try recipeIdentifiers(in: identifier).filter { !deletedIDs.contains($0) }
+    let deleted = try deletedRecipes(in: kitchenID)
+    return try visibleRecipes(identifiers: recipeIdentifiers(in: kitchenID.rawValue), excluding: deleted,
+                              authorityFor: recipeAuthority(id:))
+  }
+
+  private func visibleRecipes(
+    identifiers: [UUID], excluding deleted: [DeletedRecipe],
+    authorityFor: (Recipe.ID) throws -> RecipeAuthorityProjection?
+  ) throws -> [StoredRecipe] {
+    let deletedIDs = Set(deleted.map { $0.id.rawValue })
+    let recipeIDs = identifiers.filter { !deletedIDs.contains($0) }
     return try recipeIDs
       .compactMap { identifier -> StoredRecipe? in
         let id = Recipe.ID(rawValue: identifier)
-        let authority = try recipeAuthority(id: id)
+        let authority = try authorityFor(id)
         if case .recovery = authority { return nil }
         return try storedRecipe(from: authority)
       }

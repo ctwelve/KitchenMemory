@@ -103,6 +103,7 @@ module KitchenMemory
     APPLICATION_SWIFT_SOURCE_HOMES = %w[
       KitchenMemory/Interface/Composition/
       KitchenMemory/Interface/CookingSession/
+      KitchenMemory/Interface/CookingTimers/
       KitchenMemory/Interface/Integrations/
       KitchenMemory/Interface/Planning/
       KitchenMemory/Interface/RecipeLibrary/
@@ -113,6 +114,7 @@ module KitchenMemory
       KitchenMemory/Interface/Samples/
       KitchenMemory/Modules/Composition/
       KitchenMemory/Modules/CookingSession/
+      KitchenMemory/Modules/CookingTimers/
       KitchenMemory/Modules/Integrations/
       KitchenMemory/Modules/Planning/
       KitchenMemory/Modules/SmartFolders/

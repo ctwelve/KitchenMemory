@@ -118,7 +118,7 @@ struct CookingSessionView: View {
         Button(.actionCancel, role: .cancel) { photoCaptions?.finishWarning = nil }
         Button(.sessionPhotosCaptionDiscardAndFinish, role: .destructive) {
           guard model.currentSessionID == session.id, canFinish,
-                model.delivery.canBeginExclusiveWork() else { return }
+                model.delivery.canDiscardCaptionsBeforeFinish(in: session.id) else { return }
           photoCaptions?.discardAll(in: session.id)
           history?.refreshAvailability()
           requestFinish()
@@ -142,8 +142,8 @@ struct CookingSessionView: View {
       }
       .confirmationDialog(.sessionTimerFinishTitle, isPresented: $isShowingTimerFinishOptions,
                           titleVisibility: .visible) {
-        Button(.sessionTimerFinishKeep) { finishWithTimerChoice(cancelRunning: false) }
-        Button(.sessionTimerFinishCancel, role: .destructive) { finishWithTimerChoice(cancelRunning: true) }
+        Button(.sessionTimerFinishKeep) { finishWithTimerChoice(.keepRunning) }
+        Button(.sessionTimerFinishCancel, role: .destructive) { finishWithTimerChoice(.cancelRunning) }
         Button(.actionCancel, role: .cancel) { pendingTimerFinish = nil }
       } message: { Text(.sessionTimerFinishMessage) }
       .sheet(isPresented: entryComposerIsPresented) {
@@ -284,14 +284,13 @@ struct CookingSessionView: View {
     }
   }
 
-  private func finishWithTimerChoice(cancelRunning: Bool) {
+  private func finishWithTimerChoice(_ choice: CookingTimerFinishChoice) {
     guard let action = pendingTimerFinish else { return }
     pendingTimerFinish = nil
     guard canFinish, model.currentSession?.id == session.id else { return }
     guard photoCaptions?.permitsFinish(session.id) != false else { return }
     guard model.delivery.canBeginExclusiveWork(), currentPhotoBatches.isEmpty else { return }
-    if cancelRunning, timers?.cancelRunning(sessionID: session.id.rawValue) == false { return }
-    performFinish(action)
+    choice.finish(sessionID: session.id.rawValue, timers: timers) { performFinish(action) }
   }
 
   private func performFinish(_ action: FinishAction) {

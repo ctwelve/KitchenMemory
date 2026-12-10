@@ -136,8 +136,7 @@ struct SessionPhotoThumbnail: View {
   let bytes: Data?
 
   var body: some View {
-    if let bytes, let image = RecipePrivateImage.image(for: RecipeMedia(role: .gallery,
-      imageData: bytes, accessibilityLabel: photo.caption)) {
+    if let image = PrivatePhotoPresentation.image(verifiedBytes: bytes, accessibilityLabel: photo.caption) {
       image.resizable().scaledToFit().frame(maxHeight: 180)
     } else {
       Label(.sessionPhotosUnavailable, systemImage: "photo.badge.exclamationmark").foregroundStyle(.secondary)

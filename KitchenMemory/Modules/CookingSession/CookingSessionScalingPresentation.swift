@@ -118,10 +118,8 @@ extension CookingSessionPresentationModel {
 extension CookingSessionPresentationModel {
   @discardableResult
   func replaceWorkingScale(with scale: RecipeScale, history: OrganizationHistoryPresentation? = nil) -> Bool {
-    guard let session = currentSession, session.lifecycle == .active,
-          let proposed = workingScale(for: session.snapshot, scale: scale),
-          let replacement = session.workingScale(retainingChoicesWith: proposed)
-    else { return false }
+    guard let session = currentSession,
+          let replacement = session.workingScale(replacingAmountsWith: scale) else { return false }
     return submitAlternativeOrScale(replacement, for: session, history: history)
   }
 
@@ -157,36 +155,5 @@ extension CookingSessionPresentationModel {
       scale: replacement,
       observedConflict: session.workingScaleConflictIDs
     ))
-  }
-
-  private func workingScale(
-    for snapshot: ExecutionSnapshot,
-    scale: RecipeScale
-  ) -> SessionWorkingScale? {
-    let bases = snapshot.baseYield?.scalingBases ?? []
-    if bases.isEmpty {
-      guard scale.baseYield == RationalQuantity(numerator: 1) else { return nil }
-    } else {
-      guard bases.contains(where: { $0.quantity == scale.baseYield }) else { return nil }
-    }
-    var workingYield = bases.isEmpty ? nil : snapshot.baseYield
-    workingYield?.quantity = QuantityExpression(kind: .exact, lowerBound: scale.workingYield)
-    let ingredients = snapshot.ingredientSections.flatMap(\.ingredients)
-    var quantities: [SessionIngredientQuantity] = []
-    for ingredient in ingredients where ingredient.value.quantity != nil {
-      let scaled = snapshot.scaledIngredient(ingredient, using: scale)
-      guard scaled.status != .unchangedArithmeticFailure,
-            let quantity = scaled.ingredient.quantity
-      else { return nil }
-      quantities.append(SessionIngredientQuantity(
-        ingredientID: ingredient.id,
-        quantity: quantity
-      ))
-    }
-    return SessionWorkingScale(
-      workingYield: workingYield,
-      exactScale: scale.multiplier,
-      quantities: quantities
-    )
   }
 }
