@@ -40,7 +40,7 @@ KitchenKit keeps four responsibilities beneath `Interface/` and `Modules/`:
 | --- | --- |
 | `Domain` | Values, identities, invariants, evidence projections |
 | `Import` | Bounded webpage retrieval and deterministic Schema.org normalization |
-| `Logic` | Product intentions, editing drafts, library and Session operations |
+| `Logic` | Product intentions, editing drafts, library, planning and Session operations |
 | `Persistence` | Domain-facing repository interfaces, SwiftData adapters, local stores, managed CloudKit |
 
 The app imports KitchenKit; Domain has no presentation or storage-framework
@@ -69,7 +69,6 @@ the whole candidate result. None performs network access or persistence.
 
 ### Application presentation taxonomy
 
-
 Application Swift sources retain feature and responsibility homes inside the one
 multiplatform `KitchenMemory` target:
 
@@ -77,13 +76,19 @@ multiplatform `KitchenMemory` target:
 KitchenMemory/
 ├── KitchenMemoryApp.swift   native application entry point
 ├── Interface/              callable contracts, grouped by module
+│   ├── Composition/        shared store refresh access
 │   ├── CookingSession/     Session operations and local-store contracts
+│   ├── Integrations/       action and search indexing contracts
+│   ├── Planning/           Plan links, destinations and Start storage
 │   ├── Settings/           preference capabilities
 │   └── Samples/            bundled Recipe values and catalog entry points
 ├── Modules/
 │   ├── Composition/        launch policy, runtime, shell and navigation
 │   ├── RecipeLibrary/      browsing, editing, importing and scaling
 │   ├── CookingSession/     active work, history, recovery and delivery
+│   ├── Planning/           readiness, shopping and Session handoff
+│   ├── SmartFolders/       saved searches and repair
+│   ├── Integrations/       App Intents and Spotlight
 │   ├── Settings/           preferences, privacy, sync and reset
 │   ├── Startup/            loading, failure and sample decisions
 │   ├── SharedPresentation/ localization and shared display help
@@ -113,7 +118,6 @@ creating a target before a real independent consumer exists.
 
 ## Build environments
 
-
 Project-level `.xcconfig` files define operational policy independently of
 target implementation details:
 
@@ -123,7 +127,7 @@ target implementation details:
 | `Develop` | ordinary developer runs and schema exercises | development | debug |
 | `Testing` | deterministic business-logic and integration tests | off | debug |
 | `Production` | profile, archive, and distribution | production | release |
-| `ProductionTesting` | production UI-validation host only | off | release |
+| `ProductionTesting` | optimized release tests, non-distributable | off | release |
 
 `ProductionTesting` is deliberately non-distributable. It retains production
 compiler behavior while admitting disposable automated-test storage that is
@@ -157,20 +161,19 @@ distribution credentials during archive export.
 `KitchenMemoryApp` delegates preparation to `AppStartupCoordinator`, then
 `AppRuntime`. One `AppLaunchPlan` combines store mode, sample fixtures, sync
 status, Settings availability, and authorized development administration. The
-runtime creates `PreparedApp`, which retains the container, repositories,
-Recipe Library and Session projections, preferences, and external-change/cloud
-observers for their full lifetimes. Startup exposes prepared or unavailable
-state with retry; test hosts select explicit disposable storage.
+runtime creates `PreparedApp`, which retains the store and repositories,
+Recipe Library and Session models, Planning, Smart Folders, timers, window
+history, integrations and observers. Startup exposes prepared or unavailable
+state with retry. Test hosts select explicit disposable storage.
 
 `KitchenPreferencesStoring` owns application preference storage. Launch-time
 cloud selection remains available before Kitchen preparation; composition binds
 `OrganizationPreferencesStoring` only after resolving owner/store scope and
 Kitchen identity. Settings and organization presentation share that observable
 capability, including feature visibility, scoped expansion, and expansion reset.
-Production uses local-only typed Defaults keys; disposable graphs use retained
-in-memory preferences. App-owned Cooking Session delivery retains pending
-commands and retry separately from preferences and presentation. See [the dependency inventory](../DEPENDENCIES.md) for the
-small adoption of legacy dotted preference keys required by Defaults.
+[Personal iCloud](personal-icloud-synchronization.md#runtime-configuration)
+defines which preferences can synchronize. Disposable graphs use in-memory
+preferences.
 
 `RecipeLibraryModel` crosses the deep `RecipeLibrary` seam for durable library
 intentions. `RecipeDrafts` owns device-local Recipe Editing Draft membership,
@@ -180,27 +183,10 @@ contents, recovery, persistence, and frozen-command publication;
 drafts before shared Kitchen contents. Recipe creation/editing is not a second
 app-owned Save implementation.
 
-`RecipeEditingDraft` also owns structured ingredient edits, section operations,
-interpretation choices, and mode-completion reconciliation. It updates text and
-structured contents together before notifying existing draft persistence; the
-app supplies identity-based bindings and localized display wording.
-`RecipeIngredientTextEditing` owns transient semantic snapshots and rebases later
-precision adjustments over native undo/redo. A native control retains one editing
-interface for its lifetime. Kit retires that interface on mode completion or
-replacement content; the observable `ingredientTextEditorID` makes the app
-recreate the native control, preventing delayed callbacks from reaching its
-replacement. Native selection, composition, undo grouping/delivery, and styling
-remain in the app. Live `session` and its ingredient representations are externally
-read-only. Unrelated form bindings submit `updateRecipeDetails(from:)`; Kit copies
-only editable non-ingredient fields, retaining ingredients and captured metadata.
-Low-level text mutation and history rebasing are internal implementation details.
-
-Recovery normalizes legacy representation mismatches inside Kit before exposing
-a live draft, retaining structured precision and untouched text/proposals without
-completing interpretation. Reconciliation retains pending text, row identities,
-and proposals for untouched ingredients; selecting a whole Revision or ingredient
-collection deliberately replaces them. Native history remains transient, and
-neither the draft file version nor the published Revision format changes.
+[Simple editing](recipe-library-organization.md#simple-editing-in-the-recipe-pane)
+covers native text identity, interpretation and responder lifetime.
+[Structured draft history](recipe-draft-history.md) describes durable operations
+on that same draft.
 
 `RecipeLibraryNavigation` is the single accepted destination owner. Editor,
 Session, finished observation, history return scope, Drafts, Deleted Items, and
@@ -218,22 +204,11 @@ repeat action applies focus only in its originating window. There is no shared
 focus-event counter or broadcast of window effects. Sidebar presentation, sheets,
 column visibility, and layout direction remain window-owned.
 
-`CookingSessionPresentationModel` projects the separate `CookingSessions` Logic
-interface. Queries use retained Session provenance rather than joins through
-currently visible Recipes. App-owned `CookingSessionDelivery` owns staging,
-ordered retry, terminal classification, retirement, and acceptance-required Entry
-draft mutations. It is the single in-memory owner of pending commands and Entry
-drafts, using the existing production or volatile presentation store. Final
-identities are stored before submission; accepted draft effects are stored
-before command retirement. Presentation consumes typed results and retains
-selection, navigation, dialogs, visits, and optimistic projections. A navigation
-veto cannot undo delivery acceptance or re-stage a retired command.
-Progress and scale project optimistically over the immutable snapshot; relaunch
-retries the same intentions. A definitively rejected command against an already
-Finished Session clears its impossible identity while retaining exact Entry
-text separately for explicit continuation, confirmed copy, or discard.
-Unsubmitted Entry drafts and local visit/nudge timestamps do not create Facts,
-prove synchronization, or authorize lifecycle. See [Cooking Sessions](cooking-sessions.md).
+`CookingSessionPresentationModel` projects the separate `CookingSessions`
+interface. [Session delivery](cooking-sessions.md#delivery-and-retry) owns the
+ordered outbox and Entry draft effects. [UndoKit](undokit-integration.md)
+coordinates eligible history with that delivery. Presentation owns selection,
+dialogs, visits and optimistic projections.
 
 Views bind to projections and workflow values, localize typed failures, and own
 transient presentation. They do not coordinate repository transactions or
@@ -242,7 +217,8 @@ composition while stable snapshot row identities survive recomposition.
 
 ## Persistence
 
-`SwiftDataRecipeRepository` and `SwiftDataCookingSessionRepository` are separate
+`SwiftDataRecipeRepository`, `SwiftDataCookingSessionRepository` and
+`SwiftDataPlannedCookRepository` are separate
 main-actor adapters over the same container. Callers receive domain values and
 classified evidence, never live SwiftData records. Each transaction uses its
 actor-bound context; background work cannot move records between actors.
@@ -266,22 +242,25 @@ fallback for command Save. Retained V5 backfill and payload decoding are still
 required. Session repository transactions preserve the complete V3 append
 boundaries and delegate product meaning to the evidence projector.
 
-The store's current schema is `KitchenMemorySchemaV10`. The model families are cumulative.
-V2 adds Recipe disposition, V3 Session evidence, V4 ownership,
-V5 Recipe authority, V6 private image payloads, V7 organization evidence, and
-V8 [Planned Cook evidence](planned-cooks.md), V9 [Smart Folder definitions](recipe-library-organization.md) and V10 [Session photos](cooking-session-photos.md).
-The pre-1.0 Recipe records now retain optional attribution, ingredient
-alternative membership and component metadata. These fields change model
-hashes even in older schema declarations that share those record classes.
-The current-format round trips and additive family tests exercise this tree.
-Earlier development stores may need to be recreated. Preserve valued data
-before opening an older store with this build.
+The store's current schema is `KitchenMemorySchemaV10`. The
+[migration plan](../KitchenKit/Interface/Persistence/KitchenMemoryMigrationPlan.swift)
+lists each cumulative family and adjacent lightweight stage.
 
-See [V5 authority](recipe-authority-v5-schema.md), [V3 Sessions](cooking-session-v3-schema.md),
-[media](recipe-media.md), [Folders](folders.md), [Tags](tags.md), and
-[maintenance](records-maintenance.md). Schema membership does not prove that an
-arbitrary alpha store can migrate; retained fixtures and ADR 0016 define that
-boundary.
+| Introduced | Responsibility |
+| --- | --- |
+| V1–V2 | Kitchen, Recipe payload and disposition |
+| V3–V4 | [Session evidence](cooking-session-v3-schema.md) and Kitchen ownership |
+| V5–V6 | [Recipe authority](recipe-authority-v5-schema.md) and [private images](recipe-media.md) |
+| V7 | [Folder](folders.md) and [Tag](tags.md) organization evidence |
+| V8 | [Planned Cook operations](planned-cooks.md) |
+| V9 | [Smart Folder definitions](recipe-library-organization.md#smart-folders) |
+| V10 | [Session photo payloads](cooking-session-photos.md) |
+
+Some Recipe record classes are shared across versions. New attribution,
+alternative and component fields change their model hashes even in earlier
+declarations. Current round trips and additive family tests cannot establish
+compatibility with arbitrary alpha stores. Preserve valued data separately.
+[ADR 0016](adr/0016-alpha-data-contract-and-beta-stabilization.md) governs alpha resets.
 
 SwiftData owns transport. Persistence uses Core Data for public managed-store
 notifications/development schema initialization and CloudKit for account status.

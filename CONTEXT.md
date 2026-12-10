@@ -42,6 +42,12 @@ _Avoid_: Revision deletion, permanent erasure
 The compact authority evidence retained after Recipe payload is pruned so delayed synchronized data cannot silently resurrect the Recipe.
 _Avoid_: Empty Recipe, deleted row
 
+## Planning
+
+**Planned Cook**:
+A Kitchen's plan to cook one pinned **Recipe Revision** at a chosen yield, with its own readiness and shopping decisions.
+_Avoid_: Cooking Session, shopping list
+
 ## Cooking sessions
 
 **Cooking Session**:
@@ -67,6 +73,10 @@ _Avoid_: Closed session, archived session
 **Session Entry**:
 One confirmed, session-owned piece of authored cooking reality, optionally anchored to one element of the Execution Snapshot.
 _Avoid_: Deviation, annotation, change record
+
+**Session Photo**:
+A still image attached to a **Cooking Session**, optionally captioned and associated with an ingredient or instruction.
+_Avoid_: Recipe photo, Session Entry
 
 **Session Entry Draft**:
 A recoverable working note belonging to one Cooking Session, optionally aimed at one element of its Execution Snapshot, distinct from a confirmed Session Entry.
@@ -131,7 +141,6 @@ _Avoid_: Folder, Recipe keyword, cuisine, category
 **Tag Collision**:
 Separate live Tag identities sharing the same normalized Kitchen-wide name and awaiting a person's Merge or Rename decision.
 _Avoid_: Automatic deduplication, duplicate Recipe
-
 
 **Smart Folder**:
 A Kitchen-owned named live search over Recipes with a stable identity, versioned criteria, and a retained matching locale. Its matches never confer Folder placement or Tag membership.

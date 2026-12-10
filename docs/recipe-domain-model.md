@@ -6,11 +6,9 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
-
-This is the conceptual domain model, not a persistence schema. The implemented
-recipe foundation follows these names and ownership boundaries. Pantry and
-planning remain future direction; implemented [Cooking Sessions](cooking-sessions.md)
-have their own evidence contract.
+[Planned Cooks](planned-cooks.md) and [Cooking Sessions](cooking-sessions.md)
+use specific Recipe Revisions. Their choices, purchases and cooking evidence
+belong to those workflows.
 
 ## Design goals
 
@@ -53,7 +51,7 @@ model.
 | --- | --- |
 | `id` | Stable application identity |
 | `kitchenID` | Owning Kitchen identity |
-| `currentRevisionID` | V4 compatibility pointer; the accepted V5 model derives current presentation from immutable Recipe Selection evidence |
+| `currentRevisionID` | Compatibility pointer. Selection evidence determines currentness |
 
 ### RecipeRevision
 
@@ -73,6 +71,8 @@ pointer remains compatibility data and does not decide the current Revision.
 | `authorName` | Human-readable attribution |
 | `source` | Provenance for imported or transcribed material |
 | `sourceCapture` | Bounded immutable evidence retained from import |
+| `sessionSource` | Provenance of a new Recipe copied from a Finished Session |
+| `mergedComponentSources` | Authorship of material copied by [component merge](recipe-disposition.md#merge-before-deleting-a-component) |
 | `contentLanguage` | Optional BCP 47 authored-language tag; existing content may be unknown |
 | `recipeYield` | What the base recipe produces |
 | `attributedClaims` | Optional supplied nutrition and dietary wording, stated basis, and claim-level attribution |
@@ -82,7 +82,7 @@ pointer remains compatibility data and does not decide the current Revision.
 | `cuisines` | Publisher/user classifications |
 | `categories` | Course or recipe type |
 | `keywords` | Other descriptive tags |
-| `media` | Locally managed or remote media references |
+| `media` | Ordered bundled or content-addressed private image references |
 | `equipment` | Ordered tools named by the authored recipe |
 | `ingredientSections` | Ordered ingredient groups |
 | `instructionSections` | Ordered instruction groups |
@@ -135,14 +135,12 @@ ratio. Ambiguous scale can be retained as authored content, but Start requires
 an explicit usable amount or multiplier for each occurrence before capture.
 Unavailable component content does not make the ordinary parent Recipe unreadable.
 
-A capture must be self-contained before ordinary or planned Start can accept a
-linked Recipe. A missing payload leaves the parent readable and blocks Start.
-Each occurrence owns its snapshot targets, choice groups and multiplier.
-The same pinned Recipe used twice can have different choices and quantities.
-A retry retains its original selection and explicitly approved multipliers.
+[Session Start](cooking-sessions.md#start-and-historical-context) owns
+capture, working multipliers and retry. [Retention](recipe-retention.md)
+covers dependent parents and historical pins.
 
-Import review can propose explicitly
-typed Recipe references under `hasPart` in the selected captured JSON-LD object.
+Import review can propose explicitly typed Recipe references under `hasPart`
+in the selected JSON-LD object.
 Only structurally allowed HTTPS destinations are offered, without fetching.
 Choosing a proposal prefills the ordinary URL import. Fetch, candidate review,
 and Save are separate actions. No pin is made automatically. The cook can
@@ -225,9 +223,8 @@ When those fields are incomplete it falls back to `originalText`. A person may
 explicitly choose the original wording or a custom override, but computed text
 is not persisted separately where it could drift out of sync.
 
-The package size is meaningful but does not fit cleanly into a single quantity
-and unit. `PackageDescription` represents it without blocking
-the first implementation.
+`PackageDescription` preserves the size of each package independently
+of its count. See [scaling and conversion](measurement-conversion.md#scale-first-convert-for-display).
 
 ### Ingredient alternatives
 
@@ -265,22 +262,6 @@ whether in the device-local draft or a published Revision. Replacing precise
 details requires explicit acceptance. The native editing draft presents that choice;
 neither the parser nor reconciliation publishes a Revision.
 
-### Future Ingredient seam
-
-A later pantry slice may add a kitchen-scoped normalized concept such as “whole
-tomatoes” or “unsalted butter.” It is deliberately not a commercial product and
-not a pantry record. The implemented recipe row currently retains
-`ingredientText`; it does not yet carry this reference.
-
-```text
-id
-preferredName
-aliases[]
-```
-
-Normalization should be reversible and user-controlled. “Cilantro” and
-“coriander leaves” may be aliases; “coriander seed” is a different ingredient.
-
 ### QuantityExpression
 
 Quantities are values, not floating-point numbers.
@@ -296,24 +277,12 @@ text("one generous handful")
 Exact numeric values should use rational or decimal arithmetic. Fractions must
 round-trip cleanly; `1/3` must not become `0.333333` in the editor.
 
-### Future Unit seam
+### Units
 
-A later normalization slice may give a recipe unit stable identity, a preferred
-label, aliases, and a dimension where known. The implemented recipe row stores
-authored `unitText`, which remains lossless without claiming that normalization
-has occurred.
-
-```text
-id
-name             // tablespoon
-symbol           // tbsp
-dimension?       // mass, volume, count, length, temperature
-```
-
-Conversions are only valid within compatible dimensions. Volume-to-mass
-conversion belongs to ingredient-specific knowledge and is out of scope here.
-Container units such as “can,” “package,” and “bunch” are valid even when their
-physical size is unknown.
+`unitText` retains authored wording, including containers such as “can” or
+“bunch.” [Measurement conversion](measurement-conversion.md) interprets
+supported mass and volume units for Session display. It never converts
+between mass and volume.
 
 ### InstructionSection and InstructionStep
 
@@ -343,27 +312,11 @@ be added after real imports establish whether automatic association is useful.
 - Display rounding is a presentation policy and must not modify stored values.
 - Preparation text never participates in arithmetic.
 
-## Future pantry seam
+## Pantry boundary
 
-The recipe model connects to the pantry through `Ingredient`, not by matching
-display strings or recipe rows directly.
-
-```text
-RecipeIngredient → Ingredient ← PantryItem → PantryHolding[]
-```
-
-The pantry side is explored in `fuzzy-pantry.md`. One `PantryItem` may contain
-multiple holdings, each with exact, approximate, qualitative, presence-only, or
-unknown knowledge. Recipe work should preserve this seam without prematurely
-forcing those concepts into its persistence schema.
-
-Cooking progress and Session Entries are similarly Session-specific rather than
-properties of `Recipe`; see `cooking-sessions.md`.
-
-Readiness and meal planning connect a particular recipe revision and yield to
-pantry evidence through `PlannedCook`; see `planned-cooks.md`. This preserves the
-distinction between recipe requirements, intended decisions for one cook, and
-what actually occurs in its cooking session.
+A Recipe row retains `ingredientText`. The [pantry exploration](fuzzy-pantry.md)
+describes a possible normalized Ingredient shared by multiple holdings.
+Manual readiness requires no such match.
 
 ## Invariants
 

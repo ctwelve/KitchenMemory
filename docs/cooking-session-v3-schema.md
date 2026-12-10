@@ -11,11 +11,10 @@ SPDX-License-Identifier: MIT
 - Scope: Additive SwiftData and private managed-CloudKit representation for
   Kitchen Memory 0.2 Cooking Sessions
 
-This document freezes the meaning and shape of V3. It does not
-implement the models, initialize a CloudKit schema, deploy Production changes,
-or authorize physical pruning. The bounded Development smoke recorded in
-[issue #48](https://github.com/ctwelve/KitchenMemory/issues/48) did not falsify
-the representation.
+This is the original V3 record and envelope contract. Later changes are covered
+by [component snapshots and ingredient choices](cooking-sessions.md),
+[Session photos](cooking-session-photos.md) and the
+[current store layout](implementation-architecture.md#persistence).
 
 It applies the domain/persistence boundary in [ADR 0003](adr/0003-domain-persistence-boundary.md),
 the additive CloudKit policy in [ADR 0004](adr/0004-apple-persistence-and-portability.md),
@@ -430,39 +429,7 @@ automatically destroyed.
 
 ## Freeze evidence
 
-The compact signed Development experiment in
-[issue #48](https://github.com/ctwelve/KitchenMemory/issues/48) passed:
-
-1. The five exact model types generated with the expected fields and
-   optionality, no relationships, no uniqueness constraints, no local indexes,
-   and no external-storage flags.
-2. Separate Mac and iPhone stores preserved each device's independently
-   authored immutable Facts through convergence.
-3. An incomplete scrambled prefix remained Unavailable; root, Fact, Closure,
-   Delete, and Restore evidence eventually reconstructed as Restored.
-4. Identical physical duplicates produced one logical fingerprint and
-   coalesced; conflicting duplicates produced two fingerprints and Recovery.
-5. A 2 MiB synthetic Execution Snapshot synchronized and cold-read intact on
-   both devices as inline model data.
-
-The probe used only synthetic nonprivate content and bounded identifiers in the
-Development container. The radios were not manually forced offline; separate
-stores and pre-convergence insertion supplied independence for this alpha gate.
-Deterministic Logic tests still exhaust delivery permutations.
-
-Slice 19's separate signed Development harness then exercised the content-
-convergence portion of the broader E1, E2b, E3, E4a, E4b, E5, and E7 transport
-matrix. Corrected independent store URLs proved both reconnect orders for every
-order-sensitive scenario. Clean receivers rebuilt ordinary, Unavailable,
-Deleted, Restored, and Recovery classifications from exact retained V3 evidence;
-operation events remained bounded diagnostics and never supplied the pass
-conclusion. The same harness initialized the additive Development schema and
-inspected the generated five-entity model.
-
-Slice 19's read-only CloudKit Console review confirmed every generated V3
-domain field, the managed single-field indexes, the standard `_world` Read,
-`_icloud` Create, and `_creator` Write grants, and no encrypted field types in
-the Development container. The exact environment and counts are recorded in
-[0.2 release evidence](https://github.com/ctwelve/KitchenMemory/blob/4a930de84c1180ad2736598c89dec38f200af2c7/docs/release-evidence-0.2.md). Production schema
-initialization and deployment remain explicitly outside this decision and
-ordinary application launch.
+The [V3 probes and deployment review](https://github.com/ctwelve/KitchenMemory/blob/b36c3f63a2a017a59bad9fc5f0007971008134fb/docs/cooking-session-v3-schema.md#freeze-evidence)
+record the original physical schema checks and their limits. The
+[acceptance harness](../Tools/SessionCloudKitAcceptance/README.md) distinguishes
+V3 inspection from current-model transport.

@@ -41,17 +41,10 @@ inventories available at review time. Later feature copy still needs final
 language review. Signed device walkthroughs, accessibility and maintainer
 acceptance remain open.
 
-## Pinned starting inventory
+## Language and region
 
-The implementation started at `b36c3f63a2a017a59bad9fc5f0007971008134fb`.
-The baseline has 552 interface keys (eight plurals), three Info.plist keys,
-three launch-screen labels per locale, six Credits documents, and a sample
-manifest with three families and 18 authored editions. The six enabled locales
-are `en-US`, `en-GB`, `es-MX`, `fr-CA`, `de-DE`, and `it-IT`.
-Recount after other features and locales integrate. The source of truth is
-[LocalizationContract.json](../Configurations/LocalizationContract.json), not
-these starting counts or the planning inventory from
-[the research](research/global-language-expansion.md).
+See the [current inventory](localization-architecture.md#supported-locales)
+and [earlier packaging comparison](history.md#completed-feature-checks).
 
 Keep four choices distinct. Apple matches the app's packaged UI translations
 against language preferences. Formatting can use a different region, for example
@@ -76,8 +69,8 @@ In the integer domain, 0 and 1 use `one` in fr-CA, fr-FR and pt-BR. Spanish,
 Italian, French and Brazilian Portuguese require `many` for a full million,
 whereas Japanese uses only `other`. The category does not determine what
 preposition reads naturally. Review the full message with the number in place.
-The research's [C9 disposition](research/global-language-expansion.md#c9-preserve-category-structure-while-fixing-numeric-copy-carefully)
-explains why a neutral count label can simplify review.
+The [language study](research/global-language-expansion.md) links the original
+count example and the reviewer's correction.
 
 Run `ruby Tools/Tests/check_localization_test.rb` and
 `ruby Tools/check-localization.rb`. The deterministic fixtures cover a valid
@@ -89,12 +82,6 @@ test locale must be set on `LocalizedStringResource` before resolving it.
 The distinct `String(localized: ..., bundle: ..., locale: ...)` overload used
 the process language for text while accepting a different formatting locale
 in a standalone probe on macOS 27.2.1.
-
-The standalone compiler run verified all 192 shipped count cases using
-the current catalog: eight keys, six locales and four values. A separate
-synthetic catalog compiled and rendered Japanese other-only at all four
-counts, plus the `many` marker in the Portuguese, Spanish, Italian, and
-French test localizations. These probes were not signed app launches.
 
 ## Native UI and authored samples
 
@@ -126,63 +113,13 @@ future selection only. Opening the library under a different preference must
 retain installed Recipe IDs, immutable Revisions, wording, quantities, units
 and user organization names.
 
-### Sample packaging comparison
-
-On macOS 27.2.1 (26B131), `actool` built the existing sample assets into a
-disposable Mac resource bundle. All six Tuna Noodle Hotdish editions
-(family `F0010000-0000-4000-8000-000000000001`) were also copied to ordinary
-`Recipes/TunaNoodleHotdish-<tag>.plist` bundle files. The manifest identified
-all six editions and their Recipe IDs. `NSDataAsset(name:bundle:)` resolved
-the original and rebuilt data assets, while
-`Bundle.url(forResource:withExtension:subdirectory:)` resolved the equally
-tagged plain files. All six plain and data-set payloads were byte-identical,
-including the edited proof variant. The three shared photographs still
-resolved by catalog asset name.
-
-The fr-CA proof edit changed “riche en saveurs” to the shorter “savoureux”
-modifier. Review checked that it described the same dish, peas, croutons, and
-buttered crackers without changing an ingredient or method. A parsed
-before/after comparison changed precisely `revision.summary`, leaving
-provenance, all ingredient wording, quantities, units, immutable identifiers,
-and accessibility descriptions intact. This was a disposable edit and not a
-published correction. A genuine correction follows ordinary version and
-immutable identity policy rather than editing an already published Revision.
-
-| Question | Data sets today | Ordinary files in the probe |
-| --- | --- | --- |
-| Translation review | One tagged plist plus the data-set directory and metadata | One tagged plist per edition, directly readable and diffable |
-| Completeness | Check manifest name, tag, identity and decoded asset | Check manifest path, tag, identity and decoded file |
-| App lookup | Explicit AppKit/UIKit data asset name | Explicit bundle-relative file name. Verify layout on both platforms |
-| Installed data | Materializes ordinary immutable Recipe records | Same results when bytes and identities match. No installed rewrite needed |
-| Shared images | Catalog identity and image asset optimization | Leave photos in the image catalog and translated labels in the Recipe |
-
-Retain data sets for the locale slices unless the maintainer separately
-approves migration. Plain files are simpler to edit and review, but the
-existing lookup works and shifting packaging is not necessary for expansion.
-If approved, preserve manifest family mapping, canonical tags, provenance and
-immutable variant identities. Verify signed Mac and iPhone products actually
-carry the plain files. Keep shared photography in image assets. This probe
-changed no shipping resources or installed content and does not substitute
-for platform packaging acceptance after a migration.
-
-To repeat the resource experiment, use two disposable bundles with distinct
-bundle identifiers so AppKit does not reuse cached catalog lookups. Build
-the original and edited asset catalogs with the same `actool` settings. Copy
-the tagged plists into the first bundle's `Recipes` directory and apply the
-one edit to its copy and the second asset catalog. Compare actual lookup bytes,
-then compare the parsed original and edited plists, removing only the approved
-summary change from the comparison. Resolve the shared image names separately.
-
 ## Review packet for each locale
 
 Pin the candidate revision and live inventory. Send the translator and
 independent reviewer each semantic key or Recipe section, its complete
 source, surface and layout context, action consequences, and operand examples.
 Record the generator and reviewer, source revision, concrete findings,
-corrections, and remaining limits. Use the
-[independent review](research/global-language-independent-review.md) and
-[dispositions](research/global-language-expansion.md#independent-review-and-revision-dispositions)
-as examples of defects to find, not approved production translations.
+corrections, and remaining limits. Use the [review rubric](research/global-language-expansion.md#repeatable-acceptance-rubric).
 
 | Context | Keep invariant |
 | --- | --- |

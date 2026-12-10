@@ -6,16 +6,14 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
-
 ## Product
 
 A private, local-first recipe book that begins with one person's Apple devices
 and is designed to grow into calm household collaboration around how people
 actually remember what is in their kitchen.
 
-The application should eventually connect recipes, meal plans, shopping, and a
-fuzzy pantry. The recipe library comes first because every later feature depends
-on a trustworthy ingredient model.
+[Planned Cooks](planned-cooks.md) connect Recipes to shopping and cooking.
+[Fuzzy pantry knowledge](fuzzy-pantry.md) remains exploratory.
 
 ## Problem
 
@@ -37,27 +35,20 @@ Kitchen is the ownership boundary; multi-person sharing remains future work.
 
 ## Primary users
 
-- A household member saving a recipe from Safari.
+- A household member importing a recipe from a webpage.
 - A family member entering a handwritten or inherited recipe.
 - A cook scaling a recipe and following it in the kitchen.
-- Later: a shopper asking what the household probably needs.
+- A shopper checking what each planned meal still needs.
 - Later: a cook reviewing a pantry suggestion based on several exact and fuzzy
   holdings of the same ingredient.
 
 ## Product maturity
 
-The [public README](../README.md) owns published capability and distribution
-status. Current source also includes Recipe authority, recoverable drafts,
-private media, Folder/Tag organization, and records maintenance; use the
-[documentation map](README.md) for their contracts. Historical 0.1 scope and
-acceptance remain in the [milestone records](history.md).
+The [public README](../README.md) describes the download. The
+[documentation map](README.md) covers current source. Earlier alpha results
+are in [history](history.md).
 
-## Alpha evidence and 1.0 success signals
-
-The 0.1 exercise established manual revision, bounded import, structured
-reading and scaling, local persistence, private Development iCloud propagation,
-production-schema deployment, and a notarized Mac artifact. It did not claim
-the breadth of the eventual 1.0 acceptance corpus.
+## 1.0 success signals
 
 Before 1.0, the product should demonstrate that a household can:
 

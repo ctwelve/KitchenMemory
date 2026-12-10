@@ -12,28 +12,24 @@ measurements, or saleable data.
 
 ## What the app does today
 
-The 0.1 application does not include advertising, analytics, telemetry, or a
-crash-reporting service. It declares no tracking and no collected data in its
-Apple privacy manifest.
+Kitchen Memory has no advertising, analytics, telemetry or crash-reporting
+service. Its Apple privacy manifest declares no tracking and no collected data.
 
-Kitchen Memory uses `UserDefaults` for two preferences: remembering your answer
-to the sample-recipe onboarding question and whether this device should
-synchronize recipes with iCloud. When private iCloud sync is available, Apple's
-iCloud key-value store carries only the sample-recipe answer between your
-devices. The synchronization choice stays on this device so one device cannot
-silently change another device's setting. The app privately synchronizes your
-recipe library through your iCloud account only while that setting is enabled.
-Private iCloud synchronization is a feature you direct, not a way for this
-project to observe you, and it will never be repurposed for analytics.
+Your library stays on your device and can synchronize through your private
+iCloud database. The sync choice stays on each device and takes effect at
+the next launch. Deleting a Cooking Session keeps its history so you can
+restore it and an offline device cannot silently bring it back.
 
-In Kitchen Memory 0.2, deleting a Cooking Session is reversible. The app keeps
-the Session's evidence together with its Delete and Restore history on your
-device and, when you enable private iCloud synchronization, in your private
-iCloud database. This prevents an offline device from silently bringing deleted
-work back and lets the app show incomplete or conflicting evidence honestly.
-Deleted Items does not expire or permanently erase Sessions in 0.2. This feature
-does not send data to Kitchen Memory or add analytics, telemetry, or another
-data recipient.
+The [development version](docs/README.md) can sync your sample-recipe answer
+and Safari import destination through iCloud preferences. Editing drafts,
+Undo history, timers and photos waiting to be attached stay on this device.
+Accepted photos can sync with your library. The app removes source metadata
+when it prepares a private photo.
+
+Importing a web recipe contacts the source site. Spotlight indexes saved
+Recipe content on your device. Shortcuts can pass results to subsequent
+actions you choose. See [privacy engineering](docs/privacy.md) for the
+storage and access rules.
 
 ## Debugging and support
 

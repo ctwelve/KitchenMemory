@@ -17,12 +17,12 @@ Apple operating-system frameworks are supplied by the supported platform and
 SDK rather than vendored into the application, so they are outside this source
 package inventory.
 
-## Runtime component
+## Runtime components
 
 | Component | Version | License | Purpose |
 | --- | --- | --- | --- |
-| [UndoKit](https://github.com/Folio-Suite/UndoKit) | 0.2.2 | MIT | Dynamic local durable-history framework; synthetic consumer qualification only, production Recipe undo remains pending |
-| [Defaults](https://github.com/sindresorhus/Defaults) | 9.0.9 | MIT | Typed local application preferences and observation; iCloud key-value synchronization only for the sample-onboarding preference |
+| [UndoKit](https://github.com/Folio-Suite/UndoKit) | 0.2.2 | MIT | Device-local [Undo and Redo](docs/undokit-integration.md) for Recipes, organization, planning and cooking |
+| [Defaults](https://github.com/sindresorhus/Defaults) | 9.0.9 | MIT | Typed application preferences, observation and scoped iCloud key-value sync |
 | [swift-collections](https://github.com/apple/swift-collections) | 1.7.0 | Apache-2.0 WITH Swift-exception | `DequeModule` for the ordered Cooking Session outbox, stack-safe causal-graph worklists, and Logic dependency discovery; `OrderedCollections` for first-seen identity coalescing; `HeapModule` for ready organization receipts |
 | [swift-algorithms](https://github.com/apple/swift-algorithms) | 1.2.1 | Apache-2.0 WITH Swift-exception | `Algorithms` coalesces duplicate immutable Recipe rows, preserves first-seen uniqueness, selects bounded maintenance pages, and stops import yield discovery at the first valid value |
 
@@ -30,11 +30,10 @@ Only the `Defaults` library product from that package is linked. `DefaultsMacros
 not linked: preferences remain behind Kitchen Memory's testable storage
 interfaces, with native Observation forwarding for organization preferences.
 
-Defaults includes its own privacy manifest and declares no collected data. Its
-iCloud helper owns the 0.1.1 preference synchronization; Kitchen Memory retains
-only the product-specific rule that an iCloud account change clears the prior
-account's answer. Value-bearing `Defaults.iCloud` debug logging must not be
-enabled under Kitchen Memory's privacy policy.
+Defaults synchronizes the sample onboarding answer and Safari import
+destination when [personal preference sync](docs/personal-icloud-synchronization.md#runtime-configuration)
+is enabled. Kitchen Memory resets both on account change. Keep value-bearing
+`Defaults.iCloud` debug logging disabled.
 
 Organization visibility and scoped disclosure preferences reuse Defaults with
 explicit local-only keys. Defaults' KVO keys cannot contain dots, so binding a
@@ -79,16 +78,6 @@ build fails without the module-map path and passes with it. Kitchen Memory neith
 directly links `RealModule`; retain it pending a clean build and archive comparison; remove it when Xcode or the
 resolved packages propagate the transitive module map correctly.
 
-The 2026-09-25 review reconfirmed the tagged 1.7.0 and 1.2.1 sources and current
-release notes.
-Both packages are maintained by the Swift project and use the Apache License 2.0
-with Swift's Runtime Library Exception. Neither tagged package contains a
-privacy manifest, plugin, executable target, binary target, or runtime network
-behavior. swift-collections 1.7.0 requires Swift 6.2 and declares no package
-dependencies; swift-algorithms 1.2.1 requires Swift 5.7 and depends only on
-swift-numerics. Kitchen Memory's Xcode 27 / Swift 6.4 toolchain and iOS/macOS 27 deployment
-targets satisfy those requirements.
-
 Binary distributions must reproduce the Apache 2.0 license, the applicable
 Swift project copyright attribution, and the Runtime Library Exception alongside
 Kitchen Memory's own notices. The reviewed swift-collections 1.7.0,
@@ -98,7 +87,7 @@ the release acknowledgement surface must include the license and exception text
 from each resolved source package; the signed-product inspection verifies that
 the shipped acknowledgement still matches the resolved graph.
 
-The notice resource `Resources/ThirdPartyNotices.txt` contains the complete MIT
+The notice resource [ThirdPartyNotices.txt](KitchenMemory/Resources/ThirdPartyNotices.txt) contains the complete MIT
 texts for Kitchen Memory, Defaults, and UndoKit and the upstream license,
 copyright, and Swift Runtime Library Exception texts for Collections,
 Algorithms, and Numerics. A hosted test checks the compiled resource against the
@@ -106,20 +95,14 @@ reviewed digest. The [0.3 signed-product inspection](https://github.com/ctwelve/
 records actual linkage, privacy manifests, and packaged notices; passing source
 checks alone does not prove those files were packaged.
 
-### UndoKit consumer qualification
+### UndoKit integration
 
-UndoKit 0.2.2 is present in the resolved source graph for issue #236
-qualification. A Testing-only demonstrator persists synthetic values and history;
-production Recipe undo remains unimplemented. KitchenKit, the app and the hosted
-tests link the same dynamic product, which the app embeds and signs. The
-[qualification guide](docs/undokit-integration.md) records scope and remaining
-gates. The package manifest declares a dynamic
-`UndoKit` library product for macOS 14 and iOS 17 and processes a Core Data
-history model and privacy manifest as resources. Kitchen Memory's deployment
-floor remains platform 27. The package declares no external package
-dependencies, plugins, or binary targets; it does declare a ScaleProbe
-executable target used by its scale workload. Package selection does not establish
-product linkage, runtime qualification, signing, or shipped framework contents.
+KitchenKit, the app and hosted tests link the same dynamic source-package
+product. The app embeds and signs it beside KitchenKit. Verify the framework,
+compiled Core Data model and privacy manifest in the signed product.
+[Production history and the Testing-only harness](docs/undokit-integration.md)
+share that supply route. An XCFramework substitution would require separate
+resource, signing and toolchain checks.
 
 ## Build and resolution components
 
@@ -146,41 +129,22 @@ of every dependency update.
 
 ## 0.3 source review
 
-The working application is **0.3.18**. Its source build-number seed remains **1**
-under the [release contract](docs/release-engineering.md); Xcode Cloud owns
-advancing distributed build numbers. `RELEASE` identifies the last submitted
-version, **0.3.5**, which is also the current published alpha. The UndoKit
-qualification slice advances the working patch from 0.3.17 to 0.3.18, adds the
-reviewed UndoKit pin and test-only local stores, and leaves production domain
-formats and deployment targets unchanged. It creates no release tag or distribution.
-
-The previous six resolved packages and the SwiftLint binary were checked against upstream
-stable releases on 2026-09-25. Collections advances from 1.6.0 to 1.7.0, and
-SwiftSyntax advances from 603.0.2 to 604.0.0, matching Swift 6.4. Defaults,
-Algorithms, Numerics, and SwiftLint remain at their latest stable releases.
-Collections changes DequeModule's internal dependency from ContainersPreview to
-SpanPreview and updates standard-library availability for platform 27. Its
-additional ownership-aware APIs do not change our selected public interfaces.
-SwiftSyntax adds its 604 version marker and internal warning-control dependencies;
-the application still does not link DefaultsMacros. Neither update adds an
-external package dependency or changes the reviewed license text.
+The working application is **0.3.18** with source build number **1**.
+[Release engineering](docs/release-engineering.md) distinguishes source,
+submission and publication. The table records the September 25 package
+review and October UndoKit update.
 
 | Component | Reviewed capability and disposition |
 | --- | --- |
-| [Defaults 9.0.9](https://github.com/sindresorhus/Defaults/releases/tag/9.0.9) | Latest stable; Swift 6.2, iOS 14/macOS 11 minimum. MIT. Its library uses person-directed iCloud key-value transport and declares no collected data; UserDefaults reason C56D.1 remains in its privacy manifest. Optional macro targets resolve SwiftSyntax but are not linked. |
-| [Collections 1.7.0](https://github.com/apple/swift-collections/releases/tag/1.7.0) | Latest stable; selected manifest uses Swift 6.2. Apache 2.0 with Swift exception; no package dependency, plugin, executable/binary target, privacy manifest, or runtime network operation in the selected library products. |
-| [Algorithms 1.2.1](https://github.com/apple/swift-algorithms/releases/tag/1.2.1) | Latest stable; Swift 5.7. Same Swift-project license; Numerics is its only package dependency. No plugin, executable/binary target, privacy manifest, or runtime network operation. |
-| [Numerics 1.1.1](https://github.com/apple/swift-numerics/releases/tag/1.1.1) | Latest stable; Swift 5.9. Same Swift-project license; no further package dependency or executable/plugin/binary target. Its C shim remains a build input; no direct application import or new runtime transport. |
-| [SwiftSyntax 604.0.0](https://github.com/swiftlang/swift-syntax/releases/tag/604.0.0) | Latest stable; Swift 5.9 manifest, matching the installed Swift 6.4 generation. Apache 2.0. No root package dependency, plugin, binary target, or privacy manifest. 604.0.0 is now stable and within Defaults’ declared dependency range; prerelease 605 versions are excluded. |
-| [UndoKit 0.2.2](https://github.com/Folio-Suite/UndoKit/tree/9d04950fb314846e701890ac3095d28056820918) | Reviewed qualification source; Swift tools 6.0, macOS 14/iOS 17 minimums, dynamic library product, Core Data model resource, privacy manifest, and a ScaleProbe executable target. MIT. No external package dependencies, plugins, or binary targets. Its source manifest declares no tracking or collected data and lists File Timestamp reasons C617.1/3B52.1 and Disk Space reason E174.1. Only synthetic consumer qualification is implemented; production Recipe undo remains pending. |
-| [SwiftLintPlugins 0.65.1](https://github.com/SimplyDanny/SwiftLintPlugins/releases/tag/0.65.1) / [SwiftLint binary](https://github.com/realm/SwiftLint/releases/tag/0.65.1) | Latest stable patch; MIT, Swift tools 5.9/macOS 12 plugin minimum. Build and command plugins wrap the checksum-pinned executable; command-plugin write permission applies to explicit fixes. No product runtime linkage or new permissions. |
+| [Defaults 9.0.9](https://github.com/sindresorhus/Defaults/releases/tag/9.0.9) | Swift 6.2, iOS 14/macOS 11 minimum. MIT. Its library uses person-directed iCloud key-value transport and declares no collected data; UserDefaults reason C56D.1 remains in its privacy manifest. Optional macro targets resolve SwiftSyntax but are not linked. |
+| [Collections 1.7.0](https://github.com/apple/swift-collections/releases/tag/1.7.0) | selected manifest uses Swift 6.2. Apache 2.0 with Swift exception; no package dependency, plugin, executable/binary target, privacy manifest, or runtime network operation in the selected library products. |
+| [Algorithms 1.2.1](https://github.com/apple/swift-algorithms/releases/tag/1.2.1) | Swift 5.7. Same Swift-project license; Numerics is its only package dependency. No plugin, executable/binary target, privacy manifest, or runtime network operation. |
+| [Numerics 1.1.1](https://github.com/apple/swift-numerics/releases/tag/1.1.1) | Swift 5.9. Same Swift-project license; no further package dependency or executable/plugin/binary target. Its C shim remains a build input; no direct application import or new runtime transport. |
+| [SwiftSyntax 604.0.0](https://github.com/swiftlang/swift-syntax/releases/tag/604.0.0) | Swift 5.9 manifest, matching the installed Swift 6.4 generation. Apache 2.0. No root package dependency, plugin, binary target, or privacy manifest. 604.0.0 is now stable and within Defaults’ declared dependency range; prerelease 605 versions are excluded. |
+| [UndoKit 0.2.2](https://github.com/Folio-Suite/UndoKit/tree/9d04950fb314846e701890ac3095d28056820918) | Swift tools 6.0, macOS 14/iOS 17 minimums, dynamic library product, Core Data model resource, privacy manifest, and a ScaleProbe executable target. MIT. No external package dependencies, plugins, or binary targets. Its source manifest declares no tracking or collected data and lists File Timestamp reasons C617.1/3B52.1 and Disk Space reason E174.1. |
+| [SwiftLintPlugins 0.65.1](https://github.com/SimplyDanny/SwiftLintPlugins/releases/tag/0.65.1) / [SwiftLint binary](https://github.com/realm/SwiftLint/releases/tag/0.65.1) | MIT, Swift tools 5.9/macOS 12 plugin minimum. Build and command plugins wrap the checksum-pinned executable; command-plugin write permission applies to explicit fixes. No product runtime linkage or new permissions. |
 
 The selected revisions and SwiftLint binary checksum are recorded in the SBOM.
-The current validation toolchain is Xcode 27 / Swift 6.4,
-which satisfy these source requirements. Collections is the only updated runtime package. No new telemetry or data
-recipient is introduced by the reviewed dependency changes. Native frameworks and package
-code remain behind the existing application/Kit seams.
-
 ## Update procedure
 
 For every dependency change:

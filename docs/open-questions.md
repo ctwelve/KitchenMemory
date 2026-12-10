@@ -6,49 +6,25 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
+The [roadmap](https://github.com/ctwelve/KitchenMemory/issues/190) owns priority.
+The [product contracts](README.md#product-contracts) cover current behavior.
 
-These are future design questions, not a parallel issue backlog. Consult the
-[live roadmap](https://github.com/ctwelve/KitchenMemory/issues/190) before
-opening work. Recipe revisions, separate ingredient/instruction sections,
-Session Entries, flat Tags, causal organization conflicts, and
-`PackageDescription` have current contracts in the [documentation map](README.md);
-do not reopen them as unanswered questions.
+## Acquisition and portability
 
-## Product
+[Acquisition](https://github.com/ctwelve/KitchenMemory/issues/196) and
+[portability](https://github.com/ctwelve/KitchenMemory/issues/194) remain separate decisions.
 
-The remaining acquisition and multi-person sharing questions are respectively
-scoped by [#196](https://github.com/ctwelve/KitchenMemory/issues/196) and
-[#200](https://github.com/ctwelve/KitchenMemory/issues/200).
-
-- Which post-1.0 release should introduce multi-person Kitchen sharing?
-- Should an imported recipe be a private snapshot, a linked copy, or explicitly
-  selectable between the two?
-- How prominent should source updates be after a user has edited an import?
-
-## Recipe model
-
-[#201](https://github.com/ctwelve/KitchenMemory/issues/201) owns the next
-prioritized decision about recipe fidelity and composition.
-
-- Do we need alternate ingredient groups such as “either A or B” in the initial
-  model?
-- How should component yields work—for example, a sauce recipe embedded in a
-  larger dish?
-- Should temperatures and equipment become structured values early?
-- Which package-size reading, editing, import, or export behavior is useful
-  beyond the existing `PackageDescription` representation?
+- How should a person compare a changed source with a Recipe they have edited?
+- Which source material and private attachments should travel with an export?
+- Which feed formats and polling model are worth supporting first?
 
 ## Parsing and import
 
-- Which ingredient parser provides a useful starting point, and can it run fully
-  on-device?
+- Which additional ingredient forms should the [local parser](localization-architecture.md#ingredient-recognition) recognize?
 - How should parser confidence be calculated and communicated without creating a
   cleanup chore?
 - When several `Recipe` objects exist, what ranking signals are reliable?
-- Should remote images be copied locally by default or retained as external URLs?
-- What source material is appropriate to retain for private use and export?
-- Which feed formats and polling model are worth supporting first, and should
-  feeds create inbox candidates or saved drafts by default?
+- When should a person be offered a local copy of a remote image?
 
 ## Organization
 
@@ -56,12 +32,9 @@ prioritized decision about recipe fidelity and composition.
 
 ## Platform
 
-[#199](https://github.com/ctwelve/KitchenMemory/issues/199) owns the next
-native-workflow and automation plan; shared-Kitchen design remains with
-[#200](https://github.com/ctwelve/KitchenMemory/issues/200).
+[Shared Kitchen design](https://github.com/ctwelve/KitchenMemory/issues/200)
+remains post-1.0.
 
-- Native SwiftUI for iPhone, iPad, and Mac is the chosen initial application
-  platform. A display-centric tvOS cooking client is planned for a later phase.
 - Which combination of managed SwiftData synchronization, Core Data CloudKit
   integration, and direct CloudKit APIs best supports a shared Kitchen?
 - How should a shared Kitchen map to CloudKit record zones or hierarchies?
@@ -74,8 +47,7 @@ native-workflow and automation plan; shared-Kitchen design remains with
 
 ## Fuzzy pantry—deliberately deferred
 
-[#198](https://github.com/ctwelve/KitchenMemory/issues/198) selects the first
-useful readiness, shopping, and pantry slice before a persistence design.
+[Manual planning](planned-cooks.md) works independently of [pantry observations](fuzzy-pantry.md).
 
 - Which qualitative amount vocabulary feels natural: `a little`, `some`,
   `plenty`, or ingredient-specific alternatives?
@@ -94,36 +66,13 @@ useful readiness, shopping, and pantry slice before a persistence design.
 
 ## Cooking sessions and recipe evolution
 
-[#197](https://github.com/ctwelve/KitchenMemory/issues/197) scopes deferred
-Session media, timers, and recipe refinement.
+- When are repeated observations useful enough to suggest a Recipe change?
+- Who may adopt Session photos in a shared Kitchen?
+- Should video have a different retention or synchronization policy?
+- Do household ratings, comments and reactions need distinct identities?
 
-- When selected Session Entries become maintained Recipe work, should the person
-  create a new revision, a named variant, or a new Recipe?
-- How should repeated Session Entries trigger suggestions without becoming
-  nagging?
-- Which session media may be promoted to recipe media, and who may do so for a
-  shared recipe?
-- Are session reviews, durable recipe ratings, comments, and lightweight
-  reactions distinct enough to justify separate concepts?
-- Should photographs and video sync at original quality, optimized quality, or
-  according to kitchen policy?
+## Beyond individual Plans
 
-## Planned cooks and readiness
-
-[#198](https://github.com/ctwelve/KitchenMemory/issues/198) owns these staged
-planning and shopping decisions.
-
-- What user-facing verb best introduces readiness: Plan, Prepare, Get Ready, or
-  something else?
-- Does choosing “have” merely decide this planned cook, or should the interface
-  separately offer to refresh the pantry observation?
-- How are partial requirements represented when some is present and the remainder
-  should be purchased?
-- Which compatible quantities may combine automatically across planned cooks?
-- Are advance preparation items explicitly authored, derived from recipe steps,
-  or both?
-- How should undated planned cooks coexist with a weekly calendar?
-- When is a planned cook considered ready, and must every ingredient receive a
-  decision?
-- What happens to shopping-list completion when a planned cook is cancelled or
-  rescaled after items have been purchased?
+- Which compatible quantities may combine across Plans without losing their origins?
+- Should advance preparation be authored, derived from steps, or both?
+- How should undated Plans coexist with a weekly calendar?

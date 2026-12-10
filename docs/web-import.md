@@ -6,7 +6,6 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
-
 ## Interoperability target
 
 The first importer targets Schema.org [`Recipe`](https://schema.org/Recipe)
@@ -41,9 +40,9 @@ URL
  → explicitly save an immutable recipe revision
 ```
 
-Network fetching lives behind a small interface so the same pipeline can later
-consume a Safari share extension. The document picker already accepts saved HTML
-and JSON-LD in JSON documents through the same bounded parser, without networking.
+The document picker accepts saved HTML and JSON-LD in JSON documents
+through the same bounded parser without networking. [Shortcut imports](#shortcuts-and-spotlight)
+can explicitly request automatic Save.
 
 Candidates and accepted drafts live in the device-local Drafts collection, outside
 CloudKit and recipe authority. Closing review retains them; confirmed Discard
@@ -67,15 +66,13 @@ bounded JSON-LD transcription; the source title is the filename. A file URL is
 never promoted to an active attribution link. Unknown properties, diagnostics,
 and provisional ingredient interpretation survive candidate review and acceptance.
 
-`URLSessionRecipeDocumentLoader` now provides that interface for person-entered
-URLs. It uses a fresh ephemeral session, accepts only HTTPS, carries no cookies,
-URL cache, or credential store, limits redirects and total resource time, and
-streams at most 2 MiB into memory. It accepts HTML content only and rejects
-credential-bearing URLs,
-literal IP addresses, local-looking names, and nonstandard ports. URLSession
-owns DNS, connection setup, redirects, response streaming, and cancellation
-under one resource deadline; no separate blocking resolver can outlive the
-import. The same structural URL policy is applied to every redirect. Loading
+`URLSessionRecipeDocumentLoader` fetches HTML over HTTPS in a fresh ephemeral
+session without cookies, URL cache or credential store. It limits redirects
+and total resource time and streams at most 2 MiB into memory. It rejects
+credential-bearing URLs, literal IP addresses, local-looking names and
+nonstandard ports. URLSession handles DNS, connection setup, redirects,
+response streaming and cancellation under one resource deadline. No separate
+blocking resolver can outlive the import. The same structural URL policy is applied to every redirect. Loading
 cancels when the import surface closes. Each accepted redirect becomes a fresh,
 bodyless `GET` carrying only Kitchen Memory's `Accept` and `User-Agent` headers;
 Foundation-proposed methods, bodies, cookies, authorization, and arbitrary
@@ -102,11 +99,8 @@ and concern classification are coordinated by KitchenKit's Logic responsibility
 rather than the deterministic parser. SwiftUI presents the resulting import session and
 routes an accepted draft through the same `RecipeEditor` used by manual entry.
 
-When a reviewed candidate is saved, the revision retains one bounded JSON-LD
-block and the selected candidate coordinates. It does not persist the full HTML
-document, download referenced images, or duplicate the normalized candidate
-payload. Existing stores use the same optional encoded source field, so this
-addition remains compatible with the released V1 SwiftData schema.
+Saving retains that block and its coordinates. It never saves the surrounding
+HTML or fetches referenced images.
 
 The editable source link for a URL import is anchored to the final document URL
 that URLSession actually fetched after redirects. A publisher-declared
@@ -132,18 +126,9 @@ importer may discover candidates differently as Schema.org support improves.
 
 ## Candidate discovery
 
-A page may contain:
-
-- one `Recipe` object;
-- multiple JSON-LD script blocks;
-- a `Recipe` nested inside `@graph`;
-- multiple recipes or recipe variants;
-- malformed JSON-LD alongside a valid block;
-- an `ItemList` that references recipes rather than containing the full recipe.
-
-Discovery should collect all usable candidates. If there is exactly one clear
-candidate, select it automatically. Otherwise, the import result should ask the
-user which recipe to save.
+One candidate opens directly for review. Multiple candidates require a choice.
+A malformed sibling block does not discard a valid candidate. An empty result
+is a classified failure.
 
 ## Field mapping
 
@@ -152,9 +137,9 @@ user which recipe to save.
 | `name` | `RecipeRevision.title` | Required for a clean import; user may supply if absent |
 | `description` | `RecipeRevision.summary` | Strip unsafe markup, preserve text |
 | `author` | `RecipeRevision.authorName` | Accept person, organization, text, or arrays |
-| `url`, `mainEntityOfPage` | `RecipeSource.canonicalURL` | Resolve relative URLs; retain only structurally public HTTP(S) metadata; revalidate before activation |
-| `datePublished` | Source metadata | Not a local creation date |
-| `image` | `RecipeRevision.media` | Accept URL, object, or array |
+| `url`, `mainEntityOfPage` | Publisher metadata | Retained in the capture. The active link uses the final fetched URL |
+| `inLanguage` | `RecipeRevision.contentLanguage` | Preserve a usable authored language independently of UI locale |
+| `image` | `RecipeImportDraft.imageURLs` | Review references without downloading them or creating Recipe media |
 | `prepTime` | `RecipeRevision.prepDuration` | ISO 8601 duration |
 | `cookTime` | `RecipeRevision.cookDuration` | ISO 8601 duration |
 | `totalTime` | `RecipeRevision.totalDuration` | Preserve independently |
@@ -181,52 +166,17 @@ to model every Schema.org property before it can be lossless.
 
 ## Ingredient interpretation
 
-Web publishers overwhelmingly provide ingredient display strings even though
-Schema.org permits some structured forms. Ingredient parsing is therefore
-provisional.
-
-For each line:
-
-1. Save the untouched value as `originalText`.
-2. Detect and remove a section heading only when evidence is strong.
-3. Parse a leading quantity expression.
-4. Parse a unit or container phrase.
-5. Separate the likely ingredient name from preparation/modifier text.
-6. Attempt to resolve the name to an existing kitchen ingredient.
-7. Record parse state and confidence for review.
-
-Examples that must remain valid:
-
-```text
-2 cups all-purpose flour
-1½–2 tablespoons olive oil
-salt and freshly ground black pepper, to taste
-one 28-ounce can whole peeled tomatoes
-3 eggs, divided
-a generous handful of basil
-juice of 1 lemon
-```
-
-The first importer need not parse all of these perfectly. It must preserve all of
-them and clearly distinguish interpreted fields from source text.
+[Ingredient recognition](localization-architecture.md#ingredient-recognition)
+retains the original wording. Machine interpretations remain provisional.
+[Ingredient alternatives](recipe-domain-model.md#ingredient-alternatives)
+require explicit structure.
 
 ## Import review
 
-The review experience is a core product surface, not an error dialog.
-
-- Show the recipe as it will be saved.
-- Emphasize only low-confidence or incomplete fields.
-- Distinguish machine-parsed ingredients from person-reviewed ingredients.
-- Surface malformed sibling blocks, referenced-but-undownloaded images, and
-  taxonomy that is preserved even when the current editor cannot change it.
-- Allow bulk acceptance of high-confidence rows.
-- Let the user edit its structure, choose the original line, or supply an
-  explicit custom presentation.
-- Never require every ingredient to resolve to a canonical ingredient.
-- Retain the source link and attribution visibly.
-
-An import with a good title, intact ingredient lines, and usable instructions is
-successful even if every ingredient remains unparsed.
+`RecipeImportService` reports missing title, ingredients or instructions,
+unparsed and provisional lines, ignored blocks, preserved taxonomy and
+referenced images. A person can edit the draft, keep original wording or
+choose a custom presentation. A usable Recipe may have no parsed ingredients.
 
 ## Security and privacy
 
@@ -242,8 +192,7 @@ successful even if every ingredient remains unparsed.
 - Revalidate editable and legacy source metadata immediately before activation.
   Only bounded, credential-free HTTP(S) links become system-browser actions,
   and the destination host remains visible beside any untrusted source title.
-- Avoid downloading all media during the initial parse.
-- Make external image loading visible and controllable for privacy.
+- Leave external images as references.
 
 ### Destination-validation boundary
 
@@ -344,17 +293,11 @@ The actions run in the app process and require
 Find and Import can run in the background where the system permits it. A
 locked or unavailable library is not an empty result, and an unattended
 workflow does not bypass the local unlock requirement. Entity suggestions do
-not enumerate private content before the action runs. A known account change
-or failed Kitchen ownership reconciliation suspends integration access until
-the owner is revalidated. Account rejection is recorded on this device for the
-CloudKit container and Kitchen owner. It locks the library and pauses queued
-work across relaunches until CloudKit directly confirms that owner again. The
-saved work stays with its original Kitchen. An import already waiting for a
-page loses permission to retain or publish it when its ownership validation
-expires. A temporary network failure still allows offline access with a
-previously confirmed, eligible owner.
-After authentication,
-Find results are available to the user's subsequent Shortcut steps. Kitchen
+not enumerate private content before the action runs. [Owner rejection](personal-icloud-synchronization.md#kitchen-ownership)
+suspends integration access. An in-flight import cannot retain or publish a
+page after its ownership validation expires.
+
+After authentication, Find results are available to the user's subsequent Shortcut steps. Kitchen
 Memory does not relay them to a service.
 
 A named [Core Spotlight index](https://developer.apple.com/documentation/corespotlight/cssearchableindex)

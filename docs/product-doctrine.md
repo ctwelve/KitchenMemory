@@ -6,13 +6,11 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
-
 - Status: Accepted direction
 - Date: 2026-08-09
 
-This document consolidates the product ideas that should guide later design and
-implementation. It is deliberately more stable than the exploratory workflow
-documents and deliberately less specific than an implementation specification.
+This is product direction. See the [current contracts](README.md#product-contracts)
+for implemented behavior and [open questions](open-questions.md) for unresolved choices.
 
 ## Product thesis
 
@@ -59,7 +57,7 @@ manual editing, or selected discoveries from cooking sessions.
 ### Cooking session
 
 One performance of one recipe revision. It records working scale, progress,
-exact authored Session Entries, an optional outcome, and future session media
+exact authored Session Entries, an optional Outcome, and still photos
 without silently rewriting the maintained recipe.
 
 ### Ingredient
@@ -75,10 +73,9 @@ with different precision, locations, package states, and ages.
 
 ### Planned cook
 
-One intention to prepare a particular recipe revision at a particular scale,
-optionally on a date. It reconciles ingredient requirements with pantry evidence,
-shopping decisions, substitutions, omissions, and advance preparation before a
-cooking session begins.
+One intention to prepare a particular Recipe Revision at a chosen yield,
+optionally on a date. Readiness decisions and purchases belong to the Plan.
+The Session records what actually happened.
 
 ### Source capture
 
@@ -107,9 +104,9 @@ Recipe ──→ RecipeRevision ──→ CookingSession
 RecipeIngredient ──→ Ingredient ←── PantryHolding[]
 ```
 
-`ImportDraft` is a workflow boundary rather than necessarily a durable domain
-entity. It ensures that acquisition never writes questionable interpretations
-directly into the library.
+`ImportDraft` represents the review boundary. An explicitly authorized
+[automatic Save](web-import.md#shortcuts-and-spotlight) still uses the ordinary
+publication rules.
 
 `PlannedCook` is the shared unit beneath both single-recipe readiness and future
 weekly meal planning. A meal plan organizes planned cooks rather than creating a
@@ -130,14 +127,9 @@ progressive native understanding.
 
 ### Folders locate; tags classify
 
-A recipe initially has zero or one primary folder and any number of tags.
-
-- Folders provide a human navigational hierarchy and sense of place.
-- Tags provide flat, overlapping many-to-many classification.
-- Saved searches and smart collections may later project dynamic organization.
-
-Direct multi-folder membership is deferred. Aliases or smart collections may
-eventually provide that experience without complicating recipe identity.
+A Recipe has at most one primary [Folder](folders.md) and any number of
+[Tags](tags.md). [Smart Folders](recipe-library-organization.md#smart-folders)
+show live matches without changing either relationship.
 
 ### Small pantry vocabulary
 
@@ -176,19 +168,11 @@ Current pantry state is based on observations. Holdings retain when and, when
 relevant, by whom they were observed. The implementation need not be fully event-
 sourced, but it must leave room for staleness, cleanup, and correction.
 
-### Readiness maintenance is opportunistic
+### Planning starts with one cook
 
-Reconciling a planned cook is a natural moment to correct stale pantry knowledge.
-“Have,” “purchase,” “substitute,” “skip,” and “need to check” are decisions for
-one planned cook; accepting or correcting pantry evidence may also create a new
-observation. The app should ask when the answer matters rather than demand routine
-inventory audits.
-
-### One recipe and one week use the same planning unit
-
-A single planned cook can produce shopping and preparation decisions. A weekly
-plan is a dated collection of planned cooks using the same reconciliation rules.
-Combined shopping preserves which planned cooks created each requirement.
+[Readiness and shopping](planned-cooks.md) work without a pantry. Future
+pantry corrections need a distinct observation. Combined shopping would
+preserve the contribution of each Plan.
 
 ### Cooking sessions begin explicitly
 
@@ -269,10 +253,9 @@ Information moves between contexts intentionally:
 
 - A source capture creates a reviewed recipe revision.
 - A recipe revision and desired yield create a planned cook.
-- Planned decisions carry into a cooking session without editing the recipe.
+- A Planned Cook supplies its pinned Revision, yield and ingredient choices to Start.
 - Session media may be promoted to recipe media.
-- Selected Session Entries may inform a revision, variant, or new Recipe through
-  a later explicit review.
+- Selected Finished Session Entries can inform an edit or a new Recipe.
 - Session evidence may suggest a pantry correction.
 
 ## Platform doctrine
@@ -292,55 +275,9 @@ provide content portability. Multi-person Kitchen sharing is a separate
 post-1.0 collaboration slice whose direct or managed CloudKit integration
 follows a focused prototype; see ADRs 0003 and 0004.
 
-## Capability horizons
+## Future direction
 
-Horizons communicate dependency and focus, not dates or promises. [Current contracts](README.md#product-contracts) identify implemented behavior; the [live roadmap](https://github.com/ctwelve/KitchenMemory/issues/190) identifies remaining work and its dependencies.
-
-### Current foundation
-
-- Manual recipe entry and editing.
-- Recipe sections, ingredients, instructions, yield, and core metadata.
-- Lossless Schema.org JSON-LD URL import into reviewable drafts.
-- Local recipe library with folders and tags.
-- Recipe reading and safe quantity scaling.
-- Private iCloud synchronization across one person's devices.
-- Cooking Sessions with progress, Session Entries, Outcome, continuation,
-  history, deletion, and recovery.
-- Domain, import, storage, and UI boundaries suitable for multiple Apple targets.
-
-### Expansion candidates
-
-- Kitchen sharing and multi-person synchronization after 1.0.
-- A first Planned Cook/readiness/shopping slice, selected before pantry storage.
-- Pantry items with multiple exact, fuzzy, presence, and uncertain holdings.
-- Ingredient readiness decisions, combined shopping, and weekly collections of
-  planned cooks.
-- Session media, timers, and deliberate recipe refinement from Session evidence.
-- Shopping suggestions and lightweight pantry cleanup.
-- Safari sharing, richer Mac workflows, and saved searches.
-
-### Advanced
-
-- Recipe-card scanning and assisted transcription.
-- Batch folder ingestion, AppleScript, Shortcuts, and command-line automation.
-- Feed subscriptions and acquisition inboxes.
-- Explainable planning and replenishment suggestions.
-- tvOS cooking presentation.
-- Richer family reactions and cooking history if actual use warrants them.
-
-Capabilities may move between horizons as prototypes reveal dependencies. The
-foundation should be enjoyable and useful without requiring the advanced vision.
-
-## Not yet decided
-
-- Exact CloudKit integration for multi-participant Kitchen sharing.
-- Shared-Kitchen collaboration policy beyond the implemented Recipe authority
-  and Cooking Session evidence contracts.
-- Ingredient parser or assistance implementations.
-- Broader Session media and video policy beyond current private Recipe images.
-- Pantry observation storage strategy.
-- Public distribution and App Store strategy.
-- Product-name availability, trademark research, and final bundle/repository
-  naming for the working name “Kitchen Memory.”
-
-These are later design decisions, not omissions from the product vision.
+[Workflow exploration](workflows.md) covers acquisition and household use.
+[Apple platform direction](apple-platform.md) covers automation and additional
+clients. The [live roadmap](https://github.com/ctwelve/KitchenMemory/issues/190)
+owns delivery order and acceptance.

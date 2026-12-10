@@ -6,9 +6,6 @@ SPDX-License-Identifier: MIT
 
 # Kitchen Memory
 
-Current development source requires macOS 27 or iOS/iPadOS 27 or newer.
-Build with Xcode 27. See [ADR 0021](docs/adr/0021-adopt-platform-27-during-alpha.md).
-
 > Cook, remember, improve.
 
 Kitchen Memory is a private, local-first recipe book for Mac, iPhone, and iPad.
@@ -42,7 +39,7 @@ The core recipe and Cooking Session loops work, but the interface and storage
 contract are intentionally provisional. This freedom lets the project repair
 foundational mistakes aggressively before promising beta-grade durability.
 
-## What the alpha can do
+## What the published 0.3.5 alpha can do
 
 - Create and edit structured recipes without requiring every field.
 - Import bounded Schema.org `Recipe` JSON-LD from a webpage and review it before
@@ -63,8 +60,8 @@ foundational mistakes aggressively before promising beta-grade durability.
   Spanish, German, or Italian, with localized starter-recipe packs.
 
 Pantry knowledge, planning, shopping, household sharing, OCR, nutrition
-calculation, and public recipe discovery are deliberately not part of this
-alpha.
+calculation, and public recipe discovery are outside the 0.3.5 download.
+See the [development contracts](docs/README.md#product-contracts) for work since that release.
 
 ## Privacy
 
@@ -99,6 +96,7 @@ for issue, pull request, and validation guidance; the [Code of Conduct](CODE_OF_
 and [Security Policy](SECURITY.md) explain community expectations and private
 vulnerability reporting.
 
+Current source requires [Xcode 27 and macOS or iOS/iPadOS 27](docs/adr/0021-adopt-platform-27-during-alpha.md).
 Open `KitchenMemory.xcodeproj` in Xcode. Run the **KitchenMemory** scheme on
 an iPhone, iPad, iOS Simulator, or My Mac destination. Development builds use
 separate app sandboxes and `iCloud.net.ctwelve.dev.KitchenMemory`; the Production

@@ -89,10 +89,8 @@ Inactive Sessions and external evidence still enforce the existing history
 boundaries. While an inline caption is actually dirty, its draft does not become
 an app action and its editing takes precedence over the relevant reversal.
 
-Adding a Finished Session photo to a Recipe gallery earns the same Undo/Redo
-step as an ordinary gallery addition. Undo removes that gallery membership while
-retaining the Finished Session reference and its exact bytes. Redo restores the
-same gallery photo; neither direction changes the source Session.
+[Adding a Finished Session photo to a Recipe](recipe-media.md#structured-photo-history)
+uses gallery history and leaves the source attachment intact.
 
 Concurrent edits to one photo require an explicit choice of a reviewed version
 or withdrawal. Resolution records the exact competing photo frontier and refuses

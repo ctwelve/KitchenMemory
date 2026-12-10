@@ -22,7 +22,11 @@ no late evidence may remain. Multiple tombstones must all be eligible.
 
 References from surviving revisions (including partially delivered manifests),
 shared section identities, Recipe Component Links, and media keep payloads
-retained. Ordinary deletion is rejected at authority acceptance while a current
+retained. [Plan evidence](planned-cooks.md#persistence-and-concurrent-edits)
+also protects the whole source Recipe for as long as a Plan refers to it,
+including when the Plan is deleted but restorable.
+
+Ordinary deletion is rejected at authority acceptance while a current
 maintained Recipe depends on the source. Locally visible competing selections are
 checked conservatively. An older or deleted parent does not forbid ordinary
 deletion, but its surviving Revision still pins the source payload and private
@@ -30,12 +34,12 @@ media. A retained Revision can protect a pin while its parent's authority is
 still arriving. Ordinary dependency listings require locally owned authority.
 Physical retention works at Recipe-aggregate granularity and keeps
 unreadable dependency evidence rather than guessing. Local acceptance does not
-claim to know concurrent operations that have not arrived. A Cooking Session's self-contained Execution Snapshot does
-not pin its source Recipe or Revision solely for provenance. Its media references
-remain hard dependencies. Unreadable dependency evidence blocks pruning rather
-than guessing. Unowned orphan rows with no recoverable ownership or age are not
-deleted speculatively; descendants owned by an eligible revision are removed
-with it. The shared long-horizon orphan sweep preserves these ambiguous rows.
+claim to know concurrent operations that have not arrived.
+
+A Cooking Session's self-contained Execution Snapshot does not pin its source
+Recipe or Revision solely for provenance. Its media references remain hard
+dependencies. The orphan sweep preserves rows without recoverable ownership or
+age. Descendants owned by an eligible Revision are removed with it.
 
 Any retained Recipe root or authority/payload arriving behind a tombstone enters
 Recovery, even before a full revision can be decoded. It cannot restore the old

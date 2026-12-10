@@ -11,8 +11,8 @@ SwiftData's managed private-CloudKit transport. It is intentionally absent from
 the Kitchen Memory project, schemes, archives, and Production binaries.
 Reusable reconstruction and classification remain in `KitchenKit`; this tool
 only stages synthetic evidence and records bounded observations. Replica stores
-use the same current schema as the application (V7 for 0.3); the `schema` command
-still inspects the frozen V3 Session record families. Use new disposable replicas
+use the [current application schema](../../docs/implementation-architecture.md#persistence).
+The `schema` command inspects the V3 Session record families only. Use new disposable replicas
 when advancing the current schema rather than treating an old harness store as
 a migration fixture.
 
@@ -25,7 +25,7 @@ Production schema.
 
 Build the signed Mac harness explicitly after source changes; `run.sh` only
 builds when the executable is absent. Store commands emit `store-schema` with
-the selected version (7.0.0 for this candidate). Run the deterministic fixture
+the selected version. Run the deterministic fixture
 matrix:
 
 ```sh
@@ -36,8 +36,9 @@ Tools/SessionCloudKitAcceptance/run.sh --replica-root \
   /private/tmp/KitchenMemorySessionAcceptance-schema schema
 ```
 
-Initialize the additive V3 schema only when the Development environment is
-ready for it:
+The `initialize` operation uses the current model. Review the
+[Development schema workflow](../../docs/personal-icloud-synchronization.md#development-schema-workflow)
+before running it.
 
 ```sh
 Tools/SessionCloudKitAcceptance/run.sh --replica-root \

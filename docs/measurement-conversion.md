@@ -48,7 +48,7 @@ synchronization, or another device's local store.
 
 - [Authored quantities](recipe-domain-model.md#recipeingredient) retain exact
   integer ratios, ranges, wording, and parse provenance. The
-  [existing Session scale](cooking-session-interface.md#production-scaling-slice-250)
+  [existing Session scale](cooking-session-interface.md#scaling-and-culinary-judgement)
   supplies the exact working amount. Conversion starts from that value each
   time, or from the authored value when no working replacement applies. It
   never uses a previously rounded display as an input.

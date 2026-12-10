@@ -6,9 +6,8 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
-Issue [#116](https://github.com/ctwelve/KitchenMemory/issues/116) connects the
-[Folder](folders.md) and [Tag](tags.md) policies to the native library. Organization
-belongs to stable Recipes and never changes their Revision content.
+[Folders](folders.md) and [Tags](tags.md) organize stable Recipes independently
+of Revision content. [Smart Folders](#smart-folders) save live searches.
 
 ## Commit and retry boundaries
 
@@ -68,10 +67,8 @@ Recipe content or creates Deleted Items.
 
 ## Adaptive library shell
 
-Phase one of [#182](https://github.com/ctwelve/KitchenMemory/issues/182), implemented
-by [#184](https://github.com/ctwelve/KitchenMemory/issues/184), uses a balanced native
-three-column split: Organization, the current destination's list, and selected
-detail. All Recipes, Drafts when present, Session History, Deleted Items and
+The balanced three-column split view shows Organization, a destination list
+and selected detail. All Recipes, Drafts when present, Session History, Deleted Items and
 conditional Recovery are named sidebar destinations. Selecting a draft or a
 Session retains its middle-column context. Recipe detail retains its associated
 Sessions action. Session lifecycle and internal cooking interactions are unchanged.
@@ -95,7 +92,7 @@ moving their controls does not change ownership or persistence.
 
 ## Contextual browsing
 
-[#185](https://github.com/ctwelve/KitchenMemory/issues/185) pins the search,
+The library pins the search,
 scope, active Tags and bulk controls above the scrolling Recipe rows. The scope
 shows the full Folder path, including a selected Folder's descendants. Reset
 Filters clears the query, Tags and Untagged constraint while retaining that
@@ -123,12 +120,11 @@ remain in the navigation model across column reveal and resize.
 
 ## Recipe reading composition
 
-[#187](https://github.com/ctwelve/KitchenMemory/issues/187) measures the detail
-pane itself. Two columns require room for two text-scaled 320-point minimum
-columns, a 24-point gap and 48 points of outer padding; content is capped at
-1120 points. Accessibility text sizes always stack. A shared ordered section
-description keeps Ingredients before Instructions, above or toward the leading
-edge respectively. SwiftUI's AnyLayout preserves the section view identity when
+The detail pane needs room for two columns of at least 320 points each,
+scaled with text size, a 24-point gap and 48 points of outer padding.
+Content is capped at 1120 points. Accessibility text sizes always stack.
+The shared section order keeps Ingredients before Instructions, above them
+or on the leading side. SwiftUI's AnyLayout preserves the section view identity when
 the arrangement changes. Introductory media, metadata, source, equipment and
 scaling remain ahead of the ingredient/instruction body. Recipe actions and
 Cooking Session views are unchanged.
@@ -145,10 +141,9 @@ technology review is still required for release acceptance.
 
 ## Simple editing in the recipe pane
 
-[#188](https://github.com/ctwelve/KitchenMemory/issues/188) starts explicit Edit and
-New Recipe in the simple editor: title, multiline ingredients and instruction
-steps. Advanced Editor exposes the existing full recipe form; Ingredient Precision
-exposes those ingredient controls without leaving simple editing. Both surfaces
+Edit and New Recipe open the simple editor with a title, multiline ingredients
+and instruction steps. Advanced Editor opens the full form. Ingredient Precision
+exposes ingredient controls without leaving simple editing. Both surfaces
 write the same `RecipeEditingDraft`. Instruction section/step identities, media,
 equipment and other maintained metadata are retained across mode changes. Import
 review continues to use the full editor.
@@ -172,7 +167,8 @@ provide redundant visual distinctions without replacing authored text or moving
 the selection. A single `# ` prefix creates a real IngredientSection; removing it
 converts the line back. Add Ingredient Section inserts the same prefix through the
 native text control. Native text undo/redo restores text and its draft identities
-while that text control remains open; application-wide undo remains deferred.
+while that text control remains open. [Structured draft history](recipe-draft-history.md)
+survives Close and relaunch separately.
 
 `RecipeIngredientTextEditing` retains the transient semantic history for that
 native control. Text undo/redo restores historical quantities and identities
@@ -198,8 +194,9 @@ for untouched ingredients; explicit whole-Revision or ingredient-collection
 choices replace them. Restoration repairs legacy representation mismatches from
 maintained structured contents before exposing the live draft. Merely opening
 simple editing does not reinterpret maintained content.
-Close retains the draft, Save publishes a Revision, and Discard still uses the
-existing confirmation. Organization retains the commit boundaries documented above.
+
+Close retains the draft. [Save](recipe-reconciliation.md#ordinary-existing-recipe-save)
+publishes changed content. Discard requires confirmation.
 
 ## Smart Folders
 

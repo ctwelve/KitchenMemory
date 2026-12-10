@@ -6,9 +6,10 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
-The Recipe editor records the deliberate ingredient row and section commands,
-interpretation decisions, ingredient precision choices, instruction and equipment
-commands, and yield quantity and scaling choices introduced in #288 and #290–#293.
+The [structured editor commands](../KitchenKit/Interface/Logic/RecipeDraftHistoryCommand.swift)
+cover ingredients, alternatives, interpretation, instructions, equipment, yield,
+claims and component links. [Photo edits](recipe-media.md#structured-photo-history)
+use the same timeline.
 Each effective command is one named group in the initiating logical window's
 ordered Undo/Redo history. Typing, Simple editor heading insertion, disclosure
 changes, and opening or closing precision controls do not create app groups.
@@ -54,11 +55,9 @@ formats are unchanged. Draft group payloads and their version-1 preparation
 journal are device-local. Intermediate development-only draft-history encodings
 before this format landed are not a migration source.
 
-The December repairs add displaced component occurrence evidence to local
-section effects and placement evidence to hero-photo membership effects.
-Intermediate development payloads lacking that evidence are not a migration
-source. Unsafe history is withheld; current authored Recipe and draft meaning
-must remain intact.
+Section changes retain displaced component occurrences. Hero membership
+changes retain placement. History without the required evidence is withheld
+to preserve current authored content.
 
 A prepared delivery is retained before editing the live draft. Its current
 directional witness is written atomically with the authored state in the local

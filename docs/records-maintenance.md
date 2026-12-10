@@ -55,11 +55,10 @@ Their self-contained snapshots do not pin source Recipes solely for provenance,
 but referenced Recipe media remains a hard dependency of Recipe pruning.
 Incomplete or unreadable dependency evidence also prevents pruning.
 
-The user explicitly confirmed this boundary for #112. The later dependency-aware
-Session-retention policy should enable a deeper clean through this same mechanism
-once it defines the surviving compact evidence, dependency checks and recovery
-behavior for late arrivals. Until then, age alone never authorizes Session expiry
-or erasure of ambiguous orphan payload. See [Cooking Sessions](cooking-sessions.md).
+[Plan and component dependencies](recipe-retention.md) also prevent premature
+Recipe pruning. [Session photo payloads](cooking-session-photos.md#undo-and-retention)
+survive withdrawal, deletion and history rotation. Age alone never authorizes
+Session expiry or erasure of ambiguous orphan payloads.
 
 ## Device retirement boundary
 

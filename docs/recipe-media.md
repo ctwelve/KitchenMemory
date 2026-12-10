@@ -5,7 +5,7 @@ only for a decodable image explicitly assigned the hero role. Missing, delayed,
 or unsupported images leave the textual Recipe available.
 
 The native editor imports image files selected through the system picker. It
-rejects inputs larger than 20 MB and decodes the first frame into an oriented
+rejects inputs larger than 20 MiB and decodes the first frame into an oriented
 JPEG no larger than 2400 pixels on its longest edge. Encoding the decoded image
 omits source metadata such as location. Errors reveal neither file paths nor
 image contents. The person can preview, describe, replace, and remove the hero.
@@ -25,9 +25,8 @@ this reference and accessibility description but excludes the optional local
 `imageData`. Availability therefore cannot change authority digests. Resolved
 bytes must match the reference before presentation.
 
-Schema V6 adds only `RecipeImagePayloadRecord`, with scalar Revision and media
-identities and optional externally stored image bytes. V1–V5 definitions remain
-unchanged and V5 migrates through an additive lightweight stage. SwiftData's
+V6 introduced `RecipeImagePayloadRecord`, with scalar Revision and media
+identities and optional externally stored image bytes. SwiftData's
 private CloudKit configuration transports these records; image availability
 makes no assertion of global synchronization completion. Exact Save retry can
 replenish missing bytes without creating another Revision.
@@ -36,6 +35,7 @@ Replacement and removal do not erase older Revision payloads. Cooking Session
 Execution Snapshots continue to contain only `SessionMediaReference`, never
 image bytes. Dependency-aware reclamation remains governed by the Recipe
 pruning work; this media slice introduces no automatic image garbage collection.
+
 The gallery uses the same media representation, independently of hero selection.
 Multiple selected files are accepted into the local draft together. Explicit
 Move Up and Move Down actions reorder only gallery entries, retaining identities,

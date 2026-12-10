@@ -32,21 +32,9 @@ operations and transaction ownership in `Interface/Persistence`; its
 `Modules/Persistence` helpers own payload mapping, authority reads/writes, and
 Kitchen ownership. These are internal source boundaries, not additional products.
 
-Newcomers can start with the three domain identities—``Kitchen``, ``Recipe``,
-and ``RecipeRevision``—then move outward to a product-facing service such as
-``RecipeLibrary`` or ``CookingSessions``. Repository protocols mark the boundary
-where durable storage begins. Importers produce reviewable values; they never
-write directly to a library.
-
-```text
-Application presentation
-        ↓
-RecipeLibrary / CookingSessions       Logic
-        ↓
-Repository protocols                  Persistence boundary
-        ↓
-Domain values and evidence projector  Domain
-```
+Start with ``Kitchen``, ``Recipe`` and ``RecipeRevision``, then follow a product
+operation to its repository protocol. Importers return values for review
+without writing to the library.
 
 ### Editing a Recipe
 
@@ -56,10 +44,9 @@ Use identity-based ingredient operations or a ``RecipeIngredientTextEditing``
 interface for ingredient changes. Native controls retain one interface for their
 lifetime; completing a mode or replacing contents retires its transient history.
 
-For other form fields, edit a session copy and submit
-``RecipeEditingDraft/updateRecipeDetails(from:)``. Kit applies editable details
-while retaining ingredients and captured metadata. Restoration and reconciliation
-keep ingredient text and structured contents consistent before persistence.
+Apply changes to fields such as title, yield and instructions through
+``RecipeEditingDraft/updateRecipeDetails(from:)`` with an edited session copy.
+This preserves ingredients, captured metadata, language and classification.
 ``RecipeIngredientTextDraft`` contains recoverable wording, line identities, and
 interpretation proposals; it is not part of a published ``RecipeRevision``.
 
@@ -72,8 +59,11 @@ interpretation proposals; it is not part of a published ``RecipeRevision``.
 | Parse captured recipe markup | ``SchemaOrgRecipeImporter`` | Acquire input, choose a candidate, and review it before Save |
 | Retrieve a recipe webpage | ``RecipeImportService`` | Initiate acquisition explicitly and present import concerns |
 | Scale a reading copy | ``RecipeScalingState`` | Choose an honest numeric yield basis and show unchanged-row reasons |
+| Manage saved searches | ``SmartFolders`` | Preserve the observed definition when preparing changes |
+| Plan a cook or record purchases | ``PlannedCooks`` | Present readiness and shopping choices for the selected Plan |
+| Coordinate Undo and Redo | ``RecipeOrganizationHistory`` | Attach native presentation to the initiating scene |
 | Record cooking activity | ``CookingSessions`` | Retain prepared intentions for retry and handle classified results |
-| Implement storage | ``RecipeRepository`` / ``CookingSessionRepository`` | Preserve immutable command identities and evidence boundaries |
+| Implement storage | ``RecipeRepository`` / ``PlannedCookRepository`` / ``CookingSessionRepository`` | Preserve immutable command identities and evidence boundaries |
 
 Domain and Import values can move across isolation boundaries when their types
 are `Sendable`. Repository adapters, the live draft collection, and product
@@ -238,6 +228,7 @@ SwiftData records.
 - ``CookingSessions``
 - ``IngredientMeasurementConversion``
 - ``PlannedCooks``
+- ``SmartFolders``
 - ``RecipeOrganizationHistory``
 - ``RecipeImportDelivery``
 
@@ -251,6 +242,7 @@ SwiftData records.
 ### Persistence
 
 - ``RecipeRepository``
+- ``PlannedCookRepository``
 - ``CookingSessionRepository``
 - ``KitchenMemorySchema``
 - ``RecipeEditingStoring``
