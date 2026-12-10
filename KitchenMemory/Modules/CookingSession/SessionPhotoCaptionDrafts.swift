@@ -19,7 +19,7 @@ final class SessionPhotoCaptionDrafts {
     let id: Key
     var text: String
     var observedCaption: String?
-    var pendingSave: String?
+    var pendingSave: (id: UUID, text: String)?
 
     func observes(_ caption: String?) -> Bool {
       observedCaption.map { Data($0.utf8) } == caption.map { Data($0.utf8) }
@@ -60,23 +60,25 @@ final class SessionPhotoCaptionDrafts {
     return true
   }
 
-  func beginSave(_ text: String, photoID: SessionPhoto.ID, sessionID: CookingSession.ID) {
+  func beginSave(_ text: String, photoID: SessionPhoto.ID, sessionID: CookingSession.ID) -> UUID? {
     let key = Key(sessionID: sessionID, photoID: photoID)
-    guard let index = edits.firstIndex(where: { $0.id == key }) else { return }
-    edits[index].pendingSave = text
+    guard let index = edits.firstIndex(where: { $0.id == key }) else { return nil }
+    let saveID = UUID()
+    edits[index].pendingSave = (saveID, text)
+    return saveID
   }
 
   /// A completed Save cannot discard typing entered while its delivery was in flight.
-  func completeSave(_ text: String, photoID: SessionPhoto.ID, sessionID: CookingSession.ID, accepted: Bool) {
+  func completeSave(_ saveID: UUID, photoID: SessionPhoto.ID, sessionID: CookingSession.ID, accepted: Bool) {
     let key = Key(sessionID: sessionID, photoID: photoID)
     guard let index = edits.firstIndex(where: { $0.id == key }),
-          edits[index].pendingSave?.utf8.elementsEqual(text.utf8) == true else { return }
+          let submitted = edits[index].pendingSave, submitted.id == saveID else { return }
     edits[index].pendingSave = nil
     guard accepted else { return }
-    if edits[index].text.utf8.elementsEqual(text.utf8) {
+    if edits[index].text.utf8.elementsEqual(submitted.text.utf8) {
       discard(photoID, sessionID: sessionID)
     } else {
-      edits[index].observedCaption = text.isEmpty ? nil : text
+      edits[index].observedCaption = submitted.text.isEmpty ? nil : submitted.text
     }
   }
 

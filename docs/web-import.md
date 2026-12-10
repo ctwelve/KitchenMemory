@@ -346,9 +346,13 @@ locked or unavailable library is not an empty result, and an unattended
 workflow does not bypass the local unlock requirement. Entity suggestions do
 not enumerate private content before the action runs. A known account change
 or failed Kitchen ownership reconciliation suspends integration access until
-the owner is revalidated. An import already waiting for a page cannot retain
-or publish that page after losing its original ownership validation. A cached
-owner may still authorize offline access when the owner remains valid.
+the owner is revalidated. Account rejection is recorded on this device for the
+CloudKit container and Kitchen owner. It locks the library and pauses queued
+work across relaunches until CloudKit directly confirms that owner again. The
+saved work stays with its original Kitchen. An import already waiting for a
+page loses permission to retain or publish it when its ownership validation
+expires. A temporary network failure still allows offline access with a
+previously confirmed, eligible owner.
 After authentication,
 Find results are available to the user's subsequent Shortcut steps. Kitchen
 Memory does not relay them to a service.

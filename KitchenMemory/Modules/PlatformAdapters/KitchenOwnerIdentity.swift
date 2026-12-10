@@ -18,8 +18,24 @@ struct KitchenOwnerIdentity {
   }
 
   struct CloudAuthority {
-    let resolver: CloudKitKitchenOwnerIDResolver
+    let containerIdentifier: String
+    let owner: KitchenOwner.ID
+    let preferences: UserDefaults
+    let eligibilityStore: CloudOwnerEligibilityStore
     let verificationAtLaunch: CloudVerification
+    let resolveOwner: @MainActor () async throws -> KitchenOwner.ID
+
+    func confirm() throws {
+      try eligibilityStore.confirm(containerIdentifier: containerIdentifier, ownerID: owner)
+      if preferences.string(forKey: KitchenOwnerIdentity.defaultsKey) != owner.rawValue {
+        preferences.set(owner.rawValue, forKey: KitchenOwnerIdentity.defaultsKey)
+      }
+    }
+
+    func reject() {
+      KitchenOwnerIdentity.reject(owner, in: containerIdentifier,
+        preferences: preferences, eligibilityStore: eligibilityStore)
+    }
   }
 
   let id: KitchenOwner.ID
@@ -36,7 +52,11 @@ struct KitchenOwnerIdentity {
     if inputs.buildEnvironment.synchronizesWithPersonalCloud,
       let containerIdentifier = inputs.infoDictionary[AppLaunchInputs.cloudKitContainerInfoKey]
         as? String {
-      return try await resolveCloudOwner(containerIdentifier: containerIdentifier)
+      let resolver = CloudKitKitchenOwnerIDResolver(containerIdentifier: containerIdentifier)
+      return try await resolveCloudOwner(
+        containerIdentifier: containerIdentifier, preferences: .standard, eligibilityStore: .deviceLocal,
+        ownerID: { try await resolver.ownerID() }
+      )
     }
     if let cached = UserDefaults.standard.string(forKey: defaultsKey) {
       return Self(id: .init(rawValue: cached), cloudAuthority: nil)
@@ -46,20 +66,57 @@ struct KitchenOwnerIdentity {
     return Self(id: ownerID, cloudAuthority: nil)
   }
 
-  private static func resolveCloudOwner(
-    containerIdentifier: String
+  static func resolveCloudOwner(
+    containerIdentifier: String,
+    preferences: UserDefaults,
+    eligibilityStore: CloudOwnerEligibilityStore,
+    ownerID: @escaping @MainActor () async throws -> KitchenOwner.ID
   ) async throws -> Self {
-    let resolver = CloudKitKitchenOwnerIDResolver(containerIdentifier: containerIdentifier)
-    do {
-      let ownerID = try await resolver.ownerID()
-      UserDefaults.standard.set(ownerID.rawValue, forKey: defaultsKey)
-      return Self(id: ownerID, cloudAuthority: CloudAuthority(resolver: resolver, verificationAtLaunch: .verified))
-    } catch {
-      guard let cached = UserDefaults.standard.string(forKey: defaultsKey) else {
-        throw error
+    let lookup: Result<KitchenOwner.ID, Error>
+    do { lookup = .success(try await ownerID()) } catch { lookup = .failure(error) }
+    try Task.checkCancellation()
+    let cached = preferences.string(forKey: defaultsKey).map { KitchenOwner.ID(rawValue: $0) }
+
+    let id: KitchenOwner.ID
+    let verification: CloudVerification
+    switch lookup {
+    case .success(let observed):
+      id = observed
+      if let cached, cached != id {
+        reject(cached, in: containerIdentifier, preferences: preferences, eligibilityStore: eligibilityStore)
       }
-      return Self(id: .init(rawValue: cached),
-        cloudAuthority: CloudAuthority(resolver: resolver, verificationAtLaunch: .init(error: error)))
+      do {
+        try eligibilityStore.confirm(containerIdentifier: containerIdentifier, ownerID: id)
+        preferences.set(id.rawValue, forKey: defaultsKey)
+        verification = .verified
+      } catch {
+        reject(id, in: containerIdentifier, preferences: preferences, eligibilityStore: eligibilityStore)
+        verification = .rejected
+      }
+    case .failure(let error):
+      guard let cached else { throw error }
+      id = cached
+      if CloudVerification(error: error) == .rejected {
+        reject(id, in: containerIdentifier, preferences: preferences, eligibilityStore: eligibilityStore)
+      }
+      verification = eligibilityStore.permitsOfflineAccess(containerIdentifier: containerIdentifier, ownerID: id)
+        ? .unverified : .rejected
     }
+    return Self(id: id, cloudAuthority: CloudAuthority(
+      containerIdentifier: containerIdentifier, owner: id, preferences: preferences, eligibilityStore: eligibilityStore,
+      verificationAtLaunch: verification, resolveOwner: ownerID
+    ))
+  }
+
+  private static func reject(
+    _ owner: KitchenOwner.ID, in containerIdentifier: String, preferences: UserDefaults,
+    eligibilityStore: CloudOwnerEligibilityStore
+  ) {
+    guard !eligibilityStore.reject(containerIdentifier: containerIdentifier, ownerID: owner),
+          preferences.string(forKey: defaultsKey) == owner.rawValue else { return }
+    preferences.removeObject(forKey: defaultsKey)
+    // Flush the independent fallback revocation before returning when possible.
+    // The active graph stays locked even if both storage locations fail.
+    _ = preferences.synchronize()
   }
 }

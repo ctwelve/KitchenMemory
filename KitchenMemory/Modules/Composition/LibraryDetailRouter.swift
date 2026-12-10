@@ -6,12 +6,13 @@ import KitchenKit
 import SwiftUI
 
 struct LibraryDetailRouter: View {
+  @Environment(\.storeRefresh) private var storeRefresh
   @Bindable var libraryModel: RecipeLibraryModel
   @Bindable var sessionModel: CookingSessionPresentationModel
   var presentsEditor = true
   var planRecipe: (StoredRecipe) -> Void = { _ in }
   private var actions: LibraryCommandActions {
-    LibraryCommandActions(library: libraryModel, sessions: sessionModel)
+    LibraryCommandActions(library: libraryModel, sessions: sessionModel, storeRefresh: storeRefresh)
   }
 
   @ViewBuilder

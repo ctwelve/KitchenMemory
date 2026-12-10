@@ -15,7 +15,7 @@ final class OrganizationPreferenceCompositionTests: XCTestCase {
     let organization = try XCTUnwrap(app.libraryModel.organization)
     let kitchenID = try XCTUnwrap(app.recipeRepository.kitchens().first).id
     let settings = preferences.organizationPreferences(
-      scope: app.ownerID.rawValue + ".local", kitchenID: kitchenID)
+      scope: app.ownerID.rawValue + ".in-memory", kitchenID: kitchenID)
     let changed = expectation(description: "Sidebar observes shared visibility")
     withObservationTracking {
       _ = organization.preferences.foldersEnabled

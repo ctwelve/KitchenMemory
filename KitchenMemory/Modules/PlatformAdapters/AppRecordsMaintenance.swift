@@ -24,6 +24,7 @@ final class AppRecordsMaintenance: NSObject {
   private let observesCloud: Bool
   private let automaticallyRuns: Bool
   private let refresh: () -> Void
+  private let canRun: () -> Bool
   private let showRisk: (Bool) -> Void
   private let now: () -> Date
   private var task: Task<Void, Never>?
@@ -34,6 +35,7 @@ final class AppRecordsMaintenance: NSObject {
   init(container: ModelContainer, kitchenID: Kitchen.ID, scope: String,
        defaults: UserDefaults?, observesCloud: Bool, automaticallyRuns: Bool = true,
        now: @escaping () -> Date = Date.init,
+       canRun: @escaping () -> Bool = { true },
        refresh: @escaping () -> Void, showRisk: @escaping (Bool) -> Void) {
     self.container = container
     repository = RecordsMaintenanceRepository(modelContainer: container, kitchenID: kitchenID)
@@ -46,6 +48,7 @@ final class AppRecordsMaintenance: NSObject {
       try? JSONDecoder().decode(SynchronizationObservation.self, from: $0)
     } ?? SynchronizationObservation(beganObservingAt: now())
     self.now = now
+    self.canRun = canRun
     self.automaticallyRuns = automaticallyRuns
     self.observesCloud = observesCloud
     self.refresh = refresh
@@ -92,7 +95,7 @@ final class AppRecordsMaintenance: NSObject {
   }
 
   func observedSuccessfulTransfer(at date: Date) {
-    guard observesCloud else { return }
+    guard observesCloud, canRun() else { return }
     observation.recordSuccess(at: date)
     saveObservation()
     showRisk(observation.isStale(at: now()))
@@ -115,6 +118,7 @@ final class AppRecordsMaintenance: NSObject {
   }
 
   func opportunity() {
+    guard canRun() else { return }
     showRisk(observesCloud && observation.isStale(at: now()))
     guard task == nil else { return }
     task = Task { [weak self] in
@@ -124,7 +128,7 @@ final class AppRecordsMaintenance: NSObject {
       defer { task = nil }
       // One finite round, with a suspension point between atomic repository jobs.
       for job in schedule.due(at: now()) {
-        guard !Task.isCancelled else { break }
+        guard !Task.isCancelled, canRun() else { break }
         let date = now()
         do {
           let continuation = try repository.run(job, at: date, after: schedule.continuation(for: job))
@@ -137,7 +141,7 @@ final class AppRecordsMaintenance: NSObject {
         }
         await Task.yield()
       }
-      if !Task.isCancelled { refresh() }
+      if !Task.isCancelled, canRun() { refresh() }
     }
   }
 
@@ -159,7 +163,7 @@ final class AppRecordsMaintenance: NSObject {
 
 @MainActor
 func makeRecordsMaintenance(
-  plan: AppLaunchPlan, core: PreparedCore, sessionModel: CookingSessionPresentationModel
+  plan: AppLaunchPlan, core: PreparedCore, storeRefresh: AppStoreRefresh
 ) -> AppRecordsMaintenance {
   AppRecordsMaintenance(
     container: core.modelContainer, kitchenID: core.kitchenID,
@@ -167,10 +171,8 @@ func makeRecordsMaintenance(
     defaults: plan.store.isInMemory ? nil : .standard,
     observesCloud: plan.store.personalCloudContainerIdentifier != nil,
     automaticallyRuns: !plan.store.isInMemory,
-    refresh: {
-      performExternalStoreRefresh(libraryModel: core.libraryModel,
-        sessionRepository: core.cookingSessionRepository, sessionModel: sessionModel)
-    },
+    canRun: { [weak storeRefresh] in storeRefresh?.validatedOwnerEpoch != nil },
+    refresh: { [weak storeRefresh] in _ = storeRefresh?.perform() },
     showRisk: { core.libraryModel.synchronizationEvidenceIsStale = $0 }
   )
 }

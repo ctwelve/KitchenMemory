@@ -39,7 +39,7 @@ struct ContentView: View {
   private var libraryWithHistory: some View {
     Group {
       if let dependencies = preparedApp {
-        OrganizationHistoryNativeHost(history: organizationHistory) {
+        OrganizationHistoryNativeHost(history: organizationHistory, storeRefresh: dependencies.storeRefresh) {
           persistentRecipeLibrary(dependencies)
             .environment(\.organizationHistory, organizationHistory)
             .environment(\.recipeSessionObservations, RecipeSessionObservationEnvironment(
@@ -56,12 +56,13 @@ struct ContentView: View {
     // A view task runs when this shell appears and restarts when its phase
     // changes. Multiple windows may invoke it; the retained models' load guards
     // make initialization idempotent instead of tying data lifetime to a view.
-    .task(id: shellPresentation) {
+    .task(id: ownerIsAdmitted ? shellPresentation : nil) {
+      guard ownerIsAdmitted else { return }
       preparedApp?.libraryModel.loadIfNeeded()
       preparedApp?.sessionModel.loadIfNeeded()
     }
-    .task(id: preparedApp?.organizationHistory.generation) {
-      guard let registry = preparedApp?.organizationHistory,
+    .task(id: ownerIsAdmitted ? preparedApp?.organizationHistory.generation : nil) {
+      guard ownerIsAdmitted, let registry = preparedApp?.organizationHistory,
             let sceneID = UUID(uuidString: logicalSceneID) else { return }
       let presentation = registry.presentation(for: sceneID)
       if captionScope != registry.generation {
@@ -72,7 +73,9 @@ struct ContentView: View {
       organizationHistory = presentation
       presentation.updateLocale(locale)
       await presentation.open()
+      presentation.resumeDraftWork()
     }
+    .onChange(of: ownerIsAdmitted) { _, _ in organizationHistory?.refreshAvailability() }
     .onChange(of: locale) { _, locale in organizationHistory?.updateLocale(locale) }
     .onChange(of: preparedApp?.libraryModel.drafts.drafts.map(\.id)) { _, _ in
       organizationHistory?.refreshAvailability()
@@ -156,7 +159,8 @@ struct ContentView: View {
       set: { preparedApp?.libraryModel.organization?.failed = $0 }
     )) { Button(.actionCancel, role: .cancel) {} } message: { Text(.organizationFailureMessage) }
     .modifier(LibraryMenuBridge(
-      actions: libraryActions, isAvailable: activeSheet == nil && planningSheet == nil && !isShowingResetConfirmation
+      actions: libraryActions,
+      isAvailable: ownerIsAdmitted && activeSheet == nil && planningSheet == nil && !isShowingResetConfirmation
     ))
     .environment(\.storeRefresh, preparedApp?.storeRefresh)
     .environment(\.sessionPhotoCaptions, photoCaptions)
@@ -167,6 +171,7 @@ struct ContentView: View {
   }
 
   private var preparedApp: PreparedApp? { startupState.preparedApp }
+  private var ownerIsAdmitted: Bool { preparedApp?.storeRefresh.nativeOwnerIsAdmitted != false }
 
   @ViewBuilder
   private var phaseContent: some View {
@@ -213,7 +218,9 @@ struct ContentView: View {
     }
 #if os(macOS)
     .toolbar { libraryToolbar }
-    .focusedSceneValue(\.resetKitchenAction) { isShowingResetConfirmation = true }
+    .focusedSceneValue(\.resetKitchenAction) {
+      if ownerIsAdmitted { isShowingResetConfirmation = true }
+    }
     .kitchenResetConfirmation(isPresented: $isShowingResetConfirmation,
                              model: dependencies.libraryModel, locale: locale)
 #endif
@@ -299,6 +306,7 @@ private extension ContentView {
   var libraryActions: LibraryCommandActions? {
     preparedApp.map {
       LibraryCommandActions(library: $0.libraryModel, sessions: $0.sessionModel, history: organizationHistory,
+                            storeRefresh: $0.storeRefresh,
                             openImport: { activeSheet = .importURL }, focusDestination: applyNavigationFocus)
     }
   }
@@ -340,7 +348,7 @@ private extension ContentView {
   }
 
   func openPlanning(_ destination: PlannedCookSheetDestination) {
-    guard activeSheet == nil, preparedApp?.libraryModel.navigation.canLeave() == true else { return }
+    guard ownerIsAdmitted, activeSheet == nil, preparedApp?.libraryModel.navigation.canLeave() == true else { return }
     planningSheet = destination
   }
 
@@ -384,7 +392,7 @@ private extension ContentView {
 
   func showSettings() {
 #if !os(macOS)
-    isShowingSettings = true
+    if ownerIsAdmitted { isShowingSettings = true }
 #endif
   }
 }

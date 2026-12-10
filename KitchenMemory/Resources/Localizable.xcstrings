@@ -17743,6 +17743,38 @@
       "comment" : "Instruction shown in the detail area when no recipe is selected.",
       "extractionState" : "manual"
     },
+    "kitchen.owner-locked.title" : {
+      "comment" : "Title of the native lock over an open Kitchen after an iCloud account change.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de-DE" : {"stringUnit" : {"state" : "translated", "value" : "Küche gesperrt"}},
+        "en-GB" : {"stringUnit" : {"state" : "translated", "value" : "Kitchen Locked"}},
+        "en-US" : {"stringUnit" : {"state" : "translated", "value" : "Kitchen Locked"}},
+        "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "Cocina bloqueada"}},
+        "es-MX" : {"stringUnit" : {"state" : "translated", "value" : "Cocina bloqueada"}},
+        "fr-CA" : {"stringUnit" : {"state" : "translated", "value" : "Cuisine verrouillée"}},
+        "fr-FR" : {"stringUnit" : {"state" : "translated", "value" : "Cuisine verrouillée"}},
+        "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "Cucina bloccata"}},
+        "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "キッチンはロックされています"}},
+        "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Cozinha bloqueada"}}
+      }
+    },
+    "kitchen.owner-locked.message" : {
+      "comment" : "Recovery instruction on the native Kitchen lock. The app never displays the account or Kitchen name here.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de-DE" : {"stringUnit" : {"state" : "translated", "value" : "Melde dich bei dem iCloud-Account an, den du für diese Küche verwendet hast, und versuche es erneut."}},
+        "en-GB" : {"stringUnit" : {"state" : "translated", "value" : "Sign in to the iCloud account used for this Kitchen, then try again."}},
+        "en-US" : {"stringUnit" : {"state" : "translated", "value" : "Sign in to the iCloud account used for this Kitchen, then try again."}},
+        "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "Inicia sesión en la cuenta de iCloud que usaste para esta cocina y vuelve a intentarlo."}},
+        "es-MX" : {"stringUnit" : {"state" : "translated", "value" : "Inicia sesión en la cuenta de iCloud que usaste para esta cocina y vuelve a intentarlo."}},
+        "fr-CA" : {"stringUnit" : {"state" : "translated", "value" : "Connectez-vous au compte iCloud utilisé pour cette cuisine, puis réessayez."}},
+        "fr-FR" : {"stringUnit" : {"state" : "translated", "value" : "Connectez-vous au compte iCloud utilisé pour cette cuisine, puis réessayez."}},
+        "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "Accedi all’account iCloud usato per questa cucina, quindi riprova."}},
+        "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "このキッチンで使用したiCloudアカウントにサインインしてから、もう一度お試しください。"}},
+        "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Entre na conta do iCloud usada para esta cozinha e tente novamente."}}
+      }
+    },
     "startup.unavailable.title" : {
       "localizations" : {
         "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "No se pudo abrir Memoria de cocina"}},

@@ -9,14 +9,64 @@ import XCTest
 
 @MainActor
 final class SessionDispositionAndEntryHistoryTests: XCTestCase {
+  func testEarlierInlineCompletionCannotSettleALaterSaveInTheSameEditor() {
+    let original = SessionEntry(id: .init(), target: nil, text: "Before")
+    let current = SessionEntry(id: original.id, target: nil, text: "Saved")
+    var edit = CookingSessionInlineEntryEdit(entryID: original.id)
+    edit.updateText(current.text, comparedTo: original)
+    let earlier = edit.beginSave()
+    let later = edit.beginSave()
+
+    XCTAssertFalse(edit.completeSave(of: earlier, accepted: true))
+    edit.updateText(original.text, comparedTo: original)
+    XCTAssertFalse(edit.completeSave(of: later, accepted: true))
+    XCTAssertEqual(edit.displayed(over: current), original)
+  }
+
+  func testSceneRetryCompletesTheOriginalInlineEntrySave() async throws {
+    let app = try startedApp()
+    let model = app.sessionModel
+    let sessionID = try XCTUnwrap(model.currentSessionID)
+    model.updateCurrentEntryDraft(text: "Before", target: nil)
+    XCTAssertTrue(model.submitCurrentEntryDraft())
+    let entry = try XCTUnwrap(model.currentSession?.entries.first)
+    let repository = app.cookingSessionRepository
+    let kitchenID = try XCTUnwrap(repository.evidence(id: sessionID)?.roots.first?.kitchenID)
+    let boundary = InterruptedProgressHistoryRepository(
+      SwiftDataRecipeOrganizationRepository(modelContainer: app.modelContainer))
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let registry = try OrganizationHistoryRegistry(repository: boundary,
+      organization: XCTUnwrap(app.libraryModel.organization), ownerID: app.ownerID,
+      storeID: "inline-entry-recovery-test",
+      kitchenID: kitchenID, directory: directory.appendingPathComponent(String(repeating: "a", count: 64)))
+    registry.installSessions(model, repository: repository)
+    let history = registry.presentation(for: UUID())
+    await history.open()
+    var edit = CookingSessionInlineEntryEdit(entryID: entry.id)
+    edit.updateText("Saved", comparedTo: entry)
+    boundary.failNextAcceptance = true
+    var completed = false
+    XCTAssertTrue(model.saveInlineEntry(edit, history: history) { completed = $0 })
+    await model.delivery.waitForHistoryDelivery()
+    XCTAssertEqual(history.pendingSessionID, sessionID)
+    XCTAssertFalse(completed)
+
+    await history.retry()
+
+    XCTAssertNil(history.pendingSessionID)
+    XCTAssertTrue(completed)
+    XCTAssertEqual(try repository.evidence(id: sessionID)?.facts.count, 2)
+    await history.disconnect()
+  }
+
   func testReturningToOldEntryValuesDuringSaveKeepsBothNewerEdits() {
     let old = SessionEntry(id: .init(), target: nil, text: "10 minutes")
     let accepted = SessionEntry(id: old.id, target: .instruction(.init()), text: "15 minutes")
     var edit = CookingSessionInlineEntryEdit(entryID: old.id)
     edit.updateText(accepted.text, comparedTo: old)
     edit.updateTarget(accepted.target, comparedTo: old)
-    let submitted = edit
-    edit.beginSave()
+    let submitted = edit.beginSave()
 
     edit.updateText(old.text, comparedTo: old)
     edit.updateTarget(old.target, comparedTo: old)

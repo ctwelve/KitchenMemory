@@ -23,7 +23,7 @@ final class AppStoreRefresh {
   private let cloudAuthority: KitchenOwnerIdentity.CloudAuthority?
   @ObservationIgnored private var storeOwnerIsValid = true
   @ObservationIgnored private var ownerEpoch: UInt64 = 0
-  @ObservationIgnored private var cloudVerification: KitchenOwnerIdentity.CloudVerification
+  private var cloudVerification: KitchenOwnerIdentity.CloudVerification
   @ObservationIgnored private var cloudOwnerCheck: Task<Void, Never>?
   @ObservationIgnored private var ownerObservers: [NSObjectProtocol] = []
 
@@ -55,7 +55,7 @@ final class AppStoreRefresh {
       ownerObservers.append(NotificationCenter.default.addObserver(
         forName: activation, object: nil, queue: nil
       ) { [weak self] _ in
-        Task { @MainActor in self?.revalidateOwnerOnActivation() }
+        Task { @MainActor in await self?.revalidateOwner() }
       })
     }
   }
@@ -69,41 +69,61 @@ final class AppStoreRefresh {
   /// A known account transition or failed store reconciliation invalidates an
   /// outstanding action even if this graph later recovers.
   var validatedOwnerEpoch: UInt64? {
-    guard storeOwnerIsValid, cloudVerification != .rejected else { return nil }
+    guard storeOwnerIsValid, nativeOwnerIsAdmitted else { return nil }
     return ownerEpoch
   }
 
   @discardableResult
   func perform() -> Bool {
-    guard reconcileOwner() else { return false }
+    guard nativeOwnerIsAdmitted, reconcileOwner() else { return false }
+    refreshPreparedGraph()
+    return true
+  }
+
+  private func refreshPreparedGraph() {
     performExternalStoreRefresh(libraryModel: core.libraryModel,
       sessionRepository: core.cookingSessionRepository, sessionModel: sessionModel)
     core.smartFolders.refresh()
     core.organizationHistory.requestReconciliation()
     refreshSpotlight()
     revision &+= 1
-    return true
   }
 
-  /// An activation can expose an account change that arrived while suspended.
-  private func revalidateOwnerOnActivation() {
-    guard cloudOwnerCheck == nil else { return }
-    if let cloudAuthority {
-      recipeSpotlight?.suspend(core.libraryModel)
-      verifyCloudOwner(using: cloudAuthority.resolver)
-    } else if reconcileOwner() {
-      refreshSpotlight()
+  /// Known rejection keeps the retained native graph closed to authoring and automatic delivery.
+  var nativeOwnerIsAdmitted: Bool { cloudVerification != .rejected }
+
+  /// Rechecks the owner on activation or when the unavailable surface requests a retry.
+  func revalidateOwner() async {
+    if cloudOwnerCheck == nil {
+      if let cloudAuthority {
+        recipeSpotlight?.suspend(core.libraryModel)
+        verifyCloudOwner(using: cloudAuthority)
+      } else if reconcileOwner() {
+        if nativeOwnerIsAdmitted {
+          refreshSpotlight()
+        } else {
+          cloudVerification = .verified
+          refreshPreparedGraph()
+        }
+      }
     }
+    await cloudOwnerCheck?.value
   }
 
   private func reconcileOwner() -> Bool {
-    storeOwnerIsValid = (try? reconcileKitchenOwnership(repository: core.recipeRepository,
-      ownerID: core.ownerID, locale: core.locale)) != nil
-    if !storeOwnerIsValid {
+    do {
+      try reconcileKitchenOwnership(repository: core.recipeRepository,
+        ownerID: core.ownerID, locale: core.locale)
+      storeOwnerIsValid = true
+      return true
+    } catch KitchenMemoryPersistenceError.kitchenOwnedByAnotherOwner(_) {
+      rejectOwner(using: cloudAuthority)
+    } catch {
       ownerEpoch &+= 1
       recipeSpotlight?.retire(core.libraryModel)
     }
-    return storeOwnerIsValid
+    storeOwnerIsValid = false
+    return false
   }
 
   private func refreshSpotlight() {
@@ -117,35 +137,47 @@ final class AppStoreRefresh {
 
   private func accountChanged() {
     guard let cloudAuthority else { return }
+    rejectOwner(using: cloudAuthority)
+    cloudOwnerCheck?.cancel()
+    verifyCloudOwner(using: cloudAuthority)
+  }
+
+  private func rejectOwner(using authority: KitchenOwnerIdentity.CloudAuthority?) {
     cloudVerification = .rejected
     ownerEpoch &+= 1
     recipeSpotlight?.retire(core.libraryModel)
-    cloudOwnerCheck?.cancel()
-    verifyCloudOwner(using: cloudAuthority.resolver)
+    authority?.reject()
   }
 
-  private func verifyCloudOwner(using resolver: CloudKitKitchenOwnerIDResolver) {
+  private func verifyCloudOwner(using authority: KitchenOwnerIdentity.CloudAuthority) {
     let expectedOwner = core.ownerID
     cloudOwnerCheck = Task { [weak self] in
       let verification: KitchenOwnerIdentity.CloudVerification
       do {
-        let observedOwner = try await resolver.ownerID()
+        let observedOwner = try await authority.resolveOwner()
         verification = observedOwner == expectedOwner ? .verified : .rejected
       } catch {
         verification = .init(error: error)
       }
       guard let self, !Task.isCancelled else { return }
       cloudOwnerCheck = nil
-      if verification == .rejected { ownerEpoch &+= 1 }
-      // A temporary lookup failure cannot restore a previously rejected owner.
-      if verification != .unverified || cloudVerification != .rejected {
-        cloudVerification = verification
-      }
-      guard cloudVerification == .verified else {
+      switch verification {
+      case .rejected:
+        rejectOwner(using: authority)
+      case .unverified:
+        if nativeOwnerIsAdmitted { cloudVerification = .unverified }
         recipeSpotlight?.retire(core.libraryModel)
-        return
+      case .verified:
+        let wasRejected = !nativeOwnerIsAdmitted
+        guard reconcileOwner() else { return }
+        do {
+          try authority.confirm()
+          cloudVerification = .verified
+          if wasRejected { refreshPreparedGraph() } else { refreshSpotlight() }
+        } catch {
+          rejectOwner(using: authority)
+        }
       }
-      if reconcileOwner() { refreshSpotlight() }
     }
   }
 }

@@ -237,6 +237,7 @@ extension CookingSessionPresentationModel {
       dismissObservedFinishedSession()
     }
     if case .waitingComponentStart? = issue { return }
+    if issue == .photoMetadataConsentChanged, isShowingIssue { return }
     if pendingCommands.isEmpty {
       issue = nil
       isShowingIssue = false

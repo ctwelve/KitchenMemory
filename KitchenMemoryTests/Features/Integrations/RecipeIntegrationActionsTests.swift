@@ -171,7 +171,7 @@ final class RecipeIntegrationActionsTests: XCTestCase {
     XCTAssertTrue(index.entries.isEmpty)
   }
 
-  func testIntegrationReadsRequireCurrentKitchenOwnership() throws {
+  func testIntegrationReadsRequireCurrentKitchenOwnership() async throws {
     let app = try AppRuntime.testing(.init(library: .empty))
     let recipe = try app.libraryModel.library.create(from: RecipeDraft(title: "Private Soup"))
     let kitchen = try XCTUnwrap(try app.recipeRepository.kitchens().first)
@@ -189,7 +189,7 @@ final class RecipeIntegrationActionsTests: XCTestCase {
     }
 
     try app.recipeRepository.save(kitchen)
-    XCTAssertTrue(app.storeRefresh.perform())
+    await app.storeRefresh.revalidateOwner()
     XCTAssertEqual(try app.recipeIntegrations.find(criteria).map(\.id), [recipe.id])
   }
 
@@ -214,7 +214,8 @@ final class RecipeIntegrationActionsTests: XCTestCase {
     try app.recipeRepository.save(conflictingKitchen)
     XCTAssertFalse(app.storeRefresh.perform())
     try app.recipeRepository.save(kitchen)
-    XCTAssertTrue(app.storeRefresh.perform())
+    await app.storeRefresh.revalidateOwner()
+    XCTAssertTrue(app.storeRefresh.nativeOwnerIsAdmitted)
     response.continuation.yield([
       RecipeImportOption(id: .init(blockIndex: 0, objectIndex: 0),
         draft: RecipeDraft(title: "Soup", ingredientLines: ["water"], instructionLines: ["Simmer"]), concerns: []),
@@ -262,7 +263,7 @@ final class RecipeIntegrationActionsTests: XCTestCase {
     XCTAssertFalse(index.upsertedTitles.contains("Queued Stew"))
 
     try app.recipeRepository.save(kitchen)
-    app.reloadAfterExternalStoreChange()
+    await app.storeRefresh.revalidateOwner()
     await spotlight.finishPendingUpdates()
     let queuedID = RecipeIntegrationReference.recipe(queued.id).identifier
     XCTAssertEqual(index.entries[firstID]?.title, "In-flight Soup")
@@ -321,7 +322,8 @@ final class RecipeIntegrationActionsTests: XCTestCase {
     await spotlight.finishPendingUpdates()
     try app.recipeRepository.save(kitchen)
     let newer = try library.create(from: RecipeDraft(title: "Stew"))
-    XCTAssertTrue(app.storeRefresh.perform())
+    await app.storeRefresh.revalidateOwner()
+    XCTAssertTrue(app.storeRefresh.nativeOwnerIsAdmitted)
     await spotlight.finishPendingUpdates()
     let newerID = RecipeIntegrationReference.recipe(newer.id).identifier
     XCTAssertNil(index.entries[newerID])

@@ -11,6 +11,61 @@ import XCTest
 
 @MainActor
 final class StoppedSessionPhotoFinishTests: XCTestCase {
+  func testSceneRetryCompletesTheOriginalCaptionSave() async throws {
+    try await verifyRetriedCaptionSave(usingRegistry: false)
+  }
+
+  func testRegistryRecoveryCompletesTheOriginalCaptionSave() async throws {
+    try await verifyRetriedCaptionSave(usingRegistry: true)
+  }
+
+  private func verifyRetriedCaptionSave(usingRegistry: Bool) async throws {
+    let app = try AppRuntime.testing(.init(library: .empty))
+    let recipe = try app.libraryModel.library.create(from: .init(title: "Soup",
+      ingredientLines: [], instructionLines: ["Simmer"]))
+    let model = app.sessionModel
+    model.loadIfNeeded()
+    XCTAssertTrue(model.start(from: recipe))
+    let sessionID = try XCTUnwrap(model.currentSessionID)
+    let input = try SessionPhotoInput(jpeg: jpeg(), caption: "Before")
+    _ = try app.cookingSessions.attachPhotos([input], intention: .init(id: .init(),
+      sessionID: sessionID, authoredAt: Date()))
+    let boundary = InterruptedProgressHistoryRepository(
+      SwiftDataRecipeOrganizationRepository(modelContainer: app.modelContainer))
+    let repo = app.cookingSessionRepository
+    let kitchenID = try XCTUnwrap(repo.evidence(id: sessionID)?.roots.first?.kitchenID)
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let registry = try OrganizationHistoryRegistry(repository: boundary,
+      organization: XCTUnwrap(app.libraryModel.organization), ownerID: app.ownerID,
+      storeID: "caption-recovery-test", kitchenID: kitchenID,
+      directory: directory.appendingPathComponent(String(repeating: "a", count: 64)))
+    registry.installSessions(model, repository: repo)
+    let history = registry.presentation(for: UUID())
+    await history.open()
+    boundary.failNextAcceptance = true
+    var completions: [Bool] = []
+    let save = SessionPhotoHistoryOperation.changeCaption(input.photo.id, from: "Before", replacement: "Saved")
+    XCTAssertTrue(model.submitPhotoHistory(save, sessionID: sessionID, history: history) { completions.append($0) })
+    await model.delivery.waitForHistoryDelivery()
+    XCTAssertEqual(history.pendingSessionID, sessionID)
+    XCTAssertTrue(completions.isEmpty)
+
+    if usingRegistry { await registry.recoverRetainedSessionHistory() } else { await history.retry() }
+
+    XCTAssertNil(history.pendingSessionID)
+    await history.reconcile()
+    XCTAssertEqual(completions, [true])
+    let alreadyCurrent = SessionPhotoHistoryOperation.changeCaption(input.photo.id, from: "Saved", replacement: "Saved")
+    XCTAssertTrue(model.submitPhotoHistory(alreadyCurrent, sessionID: sessionID, history: history) {
+      completions.append($0)
+    })
+    await model.delivery.waitForHistoryDelivery()
+    XCTAssertEqual(completions, [true, true])
+    XCTAssertEqual(try repo.evidence(id: sessionID)?.facts.count, 2)
+    await history.disconnect()
+  }
+
   func testStalePhotoEditAsksForReviewWithoutOfferingToRetryTheRejectedSave() async throws {
     let app = try AppRuntime.testing(.init(library: .empty))
     let recipe = try app.libraryModel.library.create(from: .init(title: "Soup",

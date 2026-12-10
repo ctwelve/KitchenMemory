@@ -22,10 +22,14 @@ final class OrganizationHistoryPresentation {
   private var locale = Locale.current
   private(set) var available: Bool
   private var opening = false
+  @ObservationIgnored weak var storeRefresh: AppStoreRefresh?
   @ObservationIgnored private var draftTail: Task<Void, Never>?
-  @ObservationIgnored private var lastDraftCommand: UUID?
+  @ObservationIgnored private var queuedDraftWork: [@MainActor () async -> Void] = []
   @ObservationIgnored private var pendingMove: Task<Void, Never>?
   @ObservationIgnored private var attachment: HistoryAttachment?
+  @ObservationIgnored private var pendingSessionEdits: [(
+    outcome: RecipeOrganizationHistory.SessionEditOutcome, complete: (Bool) -> Void
+  )] = []
   private(set) var planningRevision: UInt64 = 0
   @ObservationIgnored private var presentedPlanningReceiptID: UUID?
   private(set) var canUndo = false
@@ -37,8 +41,9 @@ final class OrganizationHistoryPresentation {
   private(set) var failureMessage: LocalizedStringResource = .organizationUndoUnavailableMessage
   @ObservationIgnored private let sceneManager = SceneHistoryUndoManager()
   var attachedManager: UndoManager? { attachment?.undoManager }
+  var nativeOwnerIsAdmitted: Bool { storeRefresh?.nativeOwnerIsAdmitted != false }
   var nativeUndoManager: UndoManager? {
-    available && attachment != nil ? sceneManager : nil
+    available && nativeOwnerIsAdmitted && attachment != nil ? sceneManager : nil
   }
 
   init(history: RecipeOrganizationHistory, organization: RecipeOrganizationModel,
@@ -57,7 +62,7 @@ final class OrganizationHistoryPresentation {
   }
 
   func open() async {
-    guard available, !opening, !ready else { return }
+    guard nativeOwnerIsAdmitted, available, !opening, !ready else { return }
     opening = true
     defer { opening = false }
     do {
@@ -67,7 +72,7 @@ final class OrganizationHistoryPresentation {
         try await history.open(scope: scope, historyURL: historyURL)
       }
       guard available else { await history.close(); return }
-      guard let session = history.session else { return }
+      guard nativeOwnerIsAdmitted, let session = history.session else { return }
       installActionNameResolver()
       attachment = try session.attach(owner: self) { owner, _ in owner.refresh() }
       refresh()
@@ -100,7 +105,9 @@ final class OrganizationHistoryPresentation {
   }
 
   func submitHistoryChange(_ submit: @MainActor () async throws -> HistorySubmissionResult) async -> Bool {
+    guard nativeOwnerIsAdmitted else { return false }
     await open()
+    guard nativeOwnerIsAdmitted else { return false }
     guard available, ready, !busy else { failed = true; return false }
     busy = true
     defer { busy = false; refresh() }
@@ -113,7 +120,7 @@ final class OrganizationHistoryPresentation {
   }
 
   func refreshAvailability() {
-    let allowed = available && !history.sessionDeliveryIsBlocked && !deliveryInFlight()
+    let allowed = available && nativeOwnerIsAdmitted && !history.sessionDeliveryIsBlocked && !deliveryInFlight()
     var withheld = history.withheldActions(editingSession: editingEntrySessionID, editingEntry: editingEntryID,
       editingPhotoSession: editingPhotoSessionID, editingPhoto: editingPhotoID)
     for edit in photoCaptionDrafts?.edits ?? [] {
@@ -124,6 +131,26 @@ final class OrganizationHistoryPresentation {
     attachment?.isAvailable = allowed
     canUndo = ready && allowed && !withheld.undo && history.session?.status.canUndo == true
     canRedo = ready && allowed && !withheld.redo && history.session?.status.canRedo == true
+  }
+
+  func completeSessionEdit(accepted: Bool, outcome: RecipeOrganizationHistory.SessionEditOutcome?,
+                           completion: @escaping (Bool) -> Void) {
+    guard available else { return }
+    if !accepted, let outcome {
+      pendingSessionEdits.append((outcome, completion))
+      settleSessionEdits()
+      refreshAvailability()
+    } else {
+      completion(accepted)
+    }
+  }
+
+  private func settleSessionEdits() {
+    let pending = pendingSessionEdits
+    pendingSessionEdits = []
+    for edit in pending {
+      if let accepted = try? edit.outcome() { edit.complete(accepted) } else { pendingSessionEdits.append(edit) }
+    }
   }
 
   func requestMove(_ ids: Set<Recipe.ID>, to folder: Folder.ID?) {
@@ -144,6 +171,7 @@ final class OrganizationHistoryPresentation {
 
   func classify(_ ids: Set<Recipe.ID>, tagID: Tag.ID, adding: Bool) async {
     await open()
+    guard nativeOwnerIsAdmitted else { return }
     guard available, ready, !busy else { failed = true; return }
     busy = true
     defer { busy = false; refresh() }
@@ -157,6 +185,7 @@ final class OrganizationHistoryPresentation {
 
   func move(_ ids: Set<Recipe.ID>, to folder: Folder.ID?) async {
     await open()
+    guard nativeOwnerIsAdmitted else { return }
     guard available, ready, !busy else { failed = true; return }
     busy = true
     defer { busy = false; refresh() }
@@ -187,18 +216,19 @@ final class OrganizationHistoryPresentation {
   }
 
   func retry() async {
-    guard available, !busy else { return }
+    guard nativeOwnerIsAdmitted, available, !busy else { return }
     failed = false
     await open()
+    guard nativeOwnerIsAdmitted else { return }
     do {
       if let result = try await history.retryPending() { receive(result) }
-      if let result = await history.reconcile() { receive(result) }
+      if nativeOwnerIsAdmitted, let result = await history.reconcile() { receive(result) }
     } catch { failed = true }
     refresh()
   }
 
   func discardRejectedCompensation() async {
-    guard available, !busy, canDiscardRejectedCompensation else { return }
+    guard nativeOwnerIsAdmitted, available, !busy, canDiscardRejectedCompensation else { return }
     busy = true
     do {
       try await history.discardRejectedCompensation()
@@ -214,7 +244,7 @@ final class OrganizationHistoryPresentation {
   }
 
   func reconcile() async {
-    guard available, ready, !busy, history.session?.snapshot.hasPending != true else { return }
+    guard nativeOwnerIsAdmitted, available, ready, !busy, history.session?.snapshot.hasPending != true else { return }
     if let result = await history.reconcile() { receive(result) }
     refresh()
   }
@@ -237,6 +267,8 @@ final class OrganizationHistoryPresentation {
 
   func block() {
     available = false
+    queuedDraftWork = []
+    pendingSessionEdits = []
     attachment?.isAvailable = false
     canUndo = false
     canRedo = false
@@ -273,6 +305,7 @@ final class OrganizationHistoryPresentation {
       refreshSmartFolders()
     }
     refreshSessions()
+    settleSessionEdits()
     organization.refresh()
     if previous != organization.snapshot { organization.organizationDidChange() }
     ready = available && history.session?.status.phase == .ready
@@ -307,20 +340,26 @@ extension OrganizationHistoryPresentation {
   }
 
   func enqueueDraftWork(_ deliver: @escaping @MainActor () async -> Void) {
-    let previous = draftTail
-    let ticket = UUID()
-    lastDraftCommand = ticket
+    guard available else { return }
+    queuedDraftWork.append(deliver)
+    resumeDraftWork()
+  }
+
+  func resumeDraftWork() {
+    guard available, nativeOwnerIsAdmitted, draftTail == nil, !queuedDraftWork.isEmpty else { return }
     draftTail = Task {
-      await previous?.value
-      await deliver()
-      if lastDraftCommand == ticket {
-        draftTail = nil
-        lastDraftCommand = nil
+      defer { draftTail = nil }
+      while available, nativeOwnerIsAdmitted, !queuedDraftWork.isEmpty {
+        let deliver = queuedDraftWork.removeFirst()
+        await deliver()
       }
     }
   }
 
-  func waitForDraftCommands() async { await draftTail?.value }
+  func waitForDraftCommands() async {
+    resumeDraftWork()
+    await draftTail?.value
+  }
 
   func editDraft(_ draftID: UUID, command: RecipeDraftHistoryCommand) async -> Bool {
     await submitHistoryChange { try await history.editDraft(draftID, command: command) }

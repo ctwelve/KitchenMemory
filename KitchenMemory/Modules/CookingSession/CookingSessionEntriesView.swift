@@ -124,10 +124,9 @@ struct CookingSessionEntriesView: View {
   }
 
   private func save() {
-    guard let submitted = inlineEdit else { return }
-    inlineEdit?.beginSave()
+    guard let submitted = inlineEdit?.beginSave() else { return }
     let started = model.saveInlineEntry(submitted, history: history) { accepted in
-      guard accepted || !model.hasPendingDeliveryWork else { return }
+      guard history != nil || accepted || !model.hasPendingDeliveryWork else { return }
       if inlineEdit?.completeSave(of: submitted, accepted: accepted) == true { endEditing() }
     }
     if !started, !model.hasPendingDeliveryWork {

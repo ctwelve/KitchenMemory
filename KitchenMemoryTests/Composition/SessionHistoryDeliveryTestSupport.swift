@@ -100,3 +100,15 @@ final class InterruptedProgressHistoryRepository: SessionHistoryRepository {
   }
   private struct LostReply: Error {}
 }
+
+extension InterruptedProgressHistoryRepository: SessionPhotoHistoryRepository {
+  func prepareHistoryPhoto(_ sessionID: CookingSession.ID, operation: SessionPhotoHistoryOperation,
+                           in scope: RecipeOrganizationHistoryScope) throws -> RecipeOrganizationHistoryChange? {
+    try base.prepareHistoryPhoto(sessionID, operation: operation, in: scope)
+  }
+
+  func acceptPhotoHistory(_ delivery: RecipeOrganizationHistoryDelivery, inputs: [SessionPhotoInput])
+    throws -> RecipeOrganizationHistoryReceipt {
+    try base.acceptPhotoHistory(delivery, inputs: inputs)
+  }
+}

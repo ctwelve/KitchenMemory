@@ -10,12 +10,14 @@ extension OrganizationHistoryPresentation {
   func publishDraft(_ id: UUID, drafts: RecipeDrafts) async -> RecipeDrafts.Publication? {
     await waitForDraftCommands()
     await open()
+    guard nativeOwnerIsAdmitted else { return nil }
     guard available, history.scope != nil, !busy else { failed = true; return nil }
     busy = true
     defer { busy = false; refresh() }
     if let origin = drafts.pendingPublicationScope(for: id), origin != history.scope {
       do {
         if try await proveRecipeSceneRetired(origin) {
+          guard nativeOwnerIsAdmitted else { return nil }
           return drafts.finishSaveFromRetiredScene(id, history: history, retiredScope: origin)
         }
       } catch {
@@ -23,12 +25,14 @@ extension OrganizationHistoryPresentation {
         return nil
       }
     }
+    guard nativeOwnerIsAdmitted else { return nil }
     return await drafts.save(id, history: history)
   }
 
   func submitDisposition(_ request: RecipeDispositionRequest, library: RecipeLibrary) async -> Bool {
     await waitForDraftCommands()
     await open()
+    guard nativeOwnerIsAdmitted else { return false }
     guard available, !busy else { failed = true; return false }
     busy = true
     defer { busy = false; refresh() }

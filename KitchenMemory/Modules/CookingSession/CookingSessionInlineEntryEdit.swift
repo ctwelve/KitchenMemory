@@ -16,7 +16,7 @@ struct CookingSessionInlineEntryEdit {
   private let editorID = UUID()
   private var changedText: String?
   private var changedTarget: TargetChange?
-  private var saveInFlight = false
+  private var pendingSaveID: UUID?
 
   init(entryID: SessionEntry.ID) {
     self.entryID = entryID
@@ -29,21 +29,24 @@ struct CookingSessionInlineEntryEdit {
   }
 
   mutating func updateText(_ text: String, comparedTo current: SessionEntry) {
-    changedText = !saveInFlight && text.utf8.elementsEqual(current.text.utf8) ? nil : text
+    changedText = pendingSaveID == nil && text.utf8.elementsEqual(current.text.utf8) ? nil : text
   }
 
   mutating func updateTarget(_ target: SessionProgressTarget?, comparedTo current: SessionEntry) {
-    changedTarget = !saveInFlight && target == current.target ? nil : TargetChange(value: target)
+    changedTarget = pendingSaveID == nil && target == current.target ? nil : TargetChange(value: target)
   }
 
-  mutating func beginSave() {
-    saveInFlight = true
+  mutating func beginSave() -> Self {
+    pendingSaveID = UUID()
+    return self
   }
 
   /// Returns whether the accepted submission still represents every edit in this editor.
   mutating func completeSave(of submitted: Self, accepted: Bool) -> Bool {
-    guard editorID == submitted.editorID else { return false }
-    saveInFlight = false
+    guard editorID == submitted.editorID, let pendingSaveID, pendingSaveID == submitted.pendingSaveID else {
+      return false
+    }
+    self.pendingSaveID = nil
     return accepted && isSameDraft(as: submitted)
   }
 

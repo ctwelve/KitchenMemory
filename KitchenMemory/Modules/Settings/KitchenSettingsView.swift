@@ -40,19 +40,21 @@ extension FocusedValues {
 #if os(macOS)
 struct KitchenCommands: Commands {
   let model: RecipeLibraryModel?
+  var storeRefresh: AppStoreRefresh?
   @Environment(\.locale) private var locale
   @FocusedValue(\.resetKitchenAction) private var resetKitchenAction
 
   var body: some Commands {
     CommandMenu(.menuKitchenTitle) {
       Button(.settingsResetAction, role: .destructive) {
+        guard storeRefresh?.nativeOwnerIsAdmitted != false else { return }
         if let resetKitchenAction {
           resetKitchenAction()
         } else if let model {
           confirmReset(model)
         }
       }
-      .disabled(model?.startupState != .ready)
+      .disabled(storeRefresh?.nativeOwnerIsAdmitted == false || model?.startupState != .ready)
     }
   }
 
@@ -67,7 +69,7 @@ struct KitchenCommands: Commands {
     )
     reset.hasDestructiveAction = true
     // Cancel is the default; Reset requires an explicit destructive choice.
-    guard alert.runModal() == .alertSecondButtonReturn else { return }
+    guard alert.runModal() == .alertSecondButtonReturn, storeRefresh?.nativeOwnerIsAdmitted != false else { return }
     if !model.resetKitchen() {
       let failure = NSAlert()
       failure.alertStyle = .warning

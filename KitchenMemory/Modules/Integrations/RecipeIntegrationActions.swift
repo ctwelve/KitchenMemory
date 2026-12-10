@@ -96,7 +96,7 @@ final class RecipeIntegrationActions {
       try requireOwner(owner)
       return result
     }
-    let task = Task { try await performImport(request) }
+    let task = Task { try await performImport(request, owner: owner) }
     importing[request.id] = Flight(request: request, task: task)
     defer { importing.removeValue(forKey: request.id) }
     let result = try await withTaskCancellationHandler {
@@ -122,8 +122,8 @@ final class RecipeIntegrationActions {
     do { return try model.library.load().recipes } catch { throw RecipeIntegrationFailure.libraryUnavailable }
   }
 
-  private func performImport(_ request: RecipeURLImportRequest) async throws -> RecipeURLImportResult {
-    let owner = try requireOwnerEpoch()
+  private func performImport(_ request: RecipeURLImportRequest, owner: UInt64) async throws -> RecipeURLImportResult {
+    try requireOwner(owner)
     try Task.checkCancellation()
     let fingerprint = request.fingerprint
     let drafts = model.drafts

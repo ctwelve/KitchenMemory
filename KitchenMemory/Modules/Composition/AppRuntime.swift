@@ -9,6 +9,7 @@ import SwiftData
 enum AppLaunchPlanError: Error, Equatable {
   case cloudKitContainerIdentifierMissing
   case simulatedStartupFailure
+  case cloudOwnerRequiresVerification
 }
 
 struct AppLaunchInputs {
@@ -146,6 +147,7 @@ enum AppRuntime {
     var cookingTimerStore: (any CookingTimerStoring)?
     var plannedStartStore: (any PlannedCookStartStoring)?
     var recipeSpotlightIndex: (any RecipeSpotlightIndexing)?
+    var kitchenOwner: KitchenOwnerIdentity?
   }
 
   /// Prepares the live graph when ``AppStartupCoordinator`` starts an attempt.
@@ -185,14 +187,23 @@ enum AppRuntime {
       try initializeCloudKitSchemaIfRequested(plan: plan)
       let owner = try await KitchenOwnerIdentity.resolve(plan: plan, inputs: inputs)
       try Task.checkCancellation()
-      let app = try PreparedApp(
-        plan: plan,
-        ownerID: owner.id,
-        preferences: preferences,
-        samples: BundledSampleRecipeProvider(),
-        recipeSpotlight: recipeSpotlight,
-        cloudAuthority: owner.cloudAuthority
-      )
+      guard owner.cloudAuthority?.verificationAtLaunch != .rejected else {
+        throw AppLaunchPlanError.cloudOwnerRequiresVerification
+      }
+      let app: PreparedApp
+      do {
+        app = try PreparedApp(
+          plan: plan,
+          ownerID: owner.id,
+          preferences: preferences,
+          samples: BundledSampleRecipeProvider(),
+          recipeSpotlight: recipeSpotlight,
+          cloudAuthority: owner.cloudAuthority
+        )
+      } catch let error as KitchenMemoryPersistenceError {
+        if case .kitchenOwnedByAnotherOwner = error { owner.cloudAuthority?.reject() }
+        throw error
+      }
 #if TESTING
       if plan.store.isInMemory, inputs.arguments.contains("--ui-testing"),
          inputs.arguments.contains("--ui-testing-recovery-fixture") {
@@ -229,7 +240,7 @@ enum AppRuntime {
     )
     return try PreparedApp(
       plan: plan,
-      ownerID: KitchenOwner.ID(rawValue: "testing:personal-kitchen-owner"),
+      ownerID: configuration.kitchenOwner?.id ?? KitchenOwner.ID(rawValue: "testing:personal-kitchen-owner"),
       preferences: preferences,
       samples: configuration.sampleProvider ?? BundledSampleRecipeProvider(),
       locale: configuration.locale,
@@ -239,7 +250,8 @@ enum AppRuntime {
         ?? VolatileCookingSessionPresentationStore(),
       cookingTimerStore: configuration.cookingTimerStore,
       plannedStartStore: configuration.plannedStartStore,
-      recipeSpotlight: configuration.recipeSpotlightIndex.map { RecipeSpotlight(index: $0) }
+      recipeSpotlight: configuration.recipeSpotlightIndex.map { RecipeSpotlight(index: $0) },
+      cloudAuthority: configuration.kitchenOwner?.cloudAuthority
     )
   }
 

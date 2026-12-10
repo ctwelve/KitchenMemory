@@ -7,9 +7,14 @@ import UndoKit
 
 @MainActor
 extension RecipeOrganizationHistory {
+  /// Reads exact acceptance across history reopen. Nil means the forward sidecar remains retained.
+  public typealias SessionEditOutcome = @MainActor () throws -> Bool?
+  /// Receives the lookup once the exact forward delivery is durable and before it reaches authority.
+  public typealias PreparedSessionEdit = @MainActor (@escaping SessionEditOutcome) -> Void
+
   /// Runs one deliberate photo action in the same scene timeline as Entry, progress, and Outcome.
-  public func photos(_ sessionID: CookingSession.ID, operation photoOperation: SessionPhotoHistoryOperation)
-    async throws -> HistorySubmissionResult {
+  public func photos(_ sessionID: CookingSession.ID, operation photoOperation: SessionPhotoHistoryOperation,
+                     preparedEdit: PreparedSessionEdit? = nil) async throws -> HistorySubmissionResult {
     guard let session, let host, let operation else { throw RecipeOrganizationHistoryError.notOpen }
     _ = try await invalidateInterference()
     guard host.pending == nil, !sessionDeliveryIsBlocked, sessionAdmission(sessionID),
@@ -23,13 +28,13 @@ extension RecipeOrganizationHistory {
     }
     guard let change = try repository.prepareHistoryPhoto(sessionID, operation: photoOperation, in: host.scope)
     else { return .rejected }
-    return await (try session.commands(for: operation)).submit(change)
+    return try await host.submitSessionEdit(change, using: session.commands(for: operation), preparedEdit: preparedEdit)
   }
 
   /// Submits one deliberate ordinary change to a single Active Session Entry.
   /// A save changing both text and target is one group.
-  public func entry(_ sessionID: CookingSession.ID, operation entryOperation: SessionEntryHistoryOperation)
-    async throws -> HistorySubmissionResult {
+  public func entry(_ sessionID: CookingSession.ID, operation entryOperation: SessionEntryHistoryOperation,
+                     preparedEdit: PreparedSessionEdit? = nil) async throws -> HistorySubmissionResult {
     guard let session, let host, let operation else { throw RecipeOrganizationHistoryError.notOpen }
     _ = try await invalidateInterference()
     guard host.pending == nil, !sessionDeliveryIsBlocked, sessionAdmission(sessionID),
@@ -38,7 +43,7 @@ extension RecipeOrganizationHistory {
     }
     guard let change = try repository.prepareHistoryEntry(sessionID, operation: entryOperation, in: host.scope)
     else { return .rejected }
-    return await (try session.commands(for: operation)).submit(change)
+    return try await host.submitSessionEdit(change, using: session.commands(for: operation), preparedEdit: preparedEdit)
   }
 
   /// Accepts a new visibility action. Restore must carry the complete frontier

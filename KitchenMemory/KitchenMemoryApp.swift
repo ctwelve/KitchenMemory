@@ -40,14 +40,16 @@ struct KitchenMemoryApp: App {
     }
     .commands {
       SidebarCommands()
-      OrganizationHistoryCommands()
+      OrganizationHistoryCommands(storeRefresh: startup.state.preparedApp?.storeRefresh)
       RecipeLibraryCommands(app: startup.state.preparedApp)
-      KitchenCommands(model: startup.state.preparedApp?.libraryModel)
+      KitchenCommands(model: startup.state.preparedApp?.libraryModel,
+                      storeRefresh: startup.state.preparedApp?.storeRefresh)
     }
 
     Window(Text(.recipeImportTitle), id: RecipeLibraryCommands.importWindowID) {
       if let app = startup.state.preparedApp {
         RecipeImportWindow(model: app.libraryModel)
+          .modifier(NativeKitchenOwnerLock(refresh: app.storeRefresh))
       }
     }
     .defaultLaunchBehavior(.suppressed)
@@ -113,6 +115,7 @@ struct KitchenMemoryApp: App {
         app.recordsMaintenance.launchOpportunity()
       }
     }
+    .modifier(NativeKitchenOwnerLock(refresh: startup.state.preparedApp?.storeRefresh))
   }
 
 #if os(macOS)
@@ -130,6 +133,7 @@ struct KitchenMemoryApp: App {
           safariImportPreferences: dependencies.safariImportPreferences
         )
       }
+      .modifier(NativeKitchenOwnerLock(refresh: dependencies.storeRefresh))
     case .unavailable:
       KitchenUnavailableView(retry: retryPreparation)
     }

@@ -146,18 +146,33 @@ extension CookingSessionPresentationModel {
   func submitPhotoHistory(_ operation: SessionPhotoHistoryOperation, sessionID: CookingSession.ID,
                           history: OrganizationHistoryPresentation, completion: @escaping (Bool) -> Void = { _ in })
     -> Bool {
-    delivery.submitHistory({ [weak self] in
-      await history.submitHistoryChange {
+    var outcome: RecipeOrganizationHistory.SessionEditOutcome?
+    let preparedEdit: RecipeOrganizationHistory.PreparedSessionEdit? = if case .changeCaption = operation {
+      { outcome = $0 }
+    } else { nil }
+    return delivery.submitHistory({ [weak self] in
+      var unchangedCaption = false
+      let accepted = await history.submitHistoryChange {
         do {
-          return try await history.history.photos(sessionID, operation: operation)
+          let result = try await history.history.photos(sessionID, operation: operation, preparedEdit: preparedEdit)
+          if case .rejected = result, case let .changeCaption(_, observed, replacement) = operation {
+            unchangedCaption = observed.map { Data($0.utf8) } == replacement.map { Data($0.utf8) }
+          }
+          return result
         } catch RecipeOrganizationHistoryError.photoMetadataConsentChanged {
           self?.present(.photoMetadataConsentChanged)
           return .rejected
         }
       }
+      return accepted || unchangedCaption
     }, completion: { [weak self] accepted in
+      if accepted, self?.issue == .photoMetadataConsentChanged { self?.dismissIssuePresentation() }
       self?.reload(preservingNavigation: true)
-      completion(accepted)
+      if case .changeCaption = operation {
+        history.completeSessionEdit(accepted: accepted, outcome: outcome, completion: completion)
+      } else {
+        completion(accepted)
+      }
     })
   }
 }

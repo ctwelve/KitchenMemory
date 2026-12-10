@@ -116,19 +116,17 @@ struct CookingSessionPhotoRow: View {
   }
 
   private func saveCaption(observing observed: String?) {
-    guard let history, let photoCaptions, let text = draft?.text else { return }
-    photoCaptions.beginSave(text, photoID: photo.id, sessionID: session.id)
+    guard let history, let photoCaptions, let text = draft?.text,
+          let saveID = photoCaptions.beginSave(text, photoID: photo.id, sessionID: session.id) else { return }
     let operation = SessionPhotoHistoryOperation.changeCaption(photo.id, from: observed,
       replacement: text.isEmpty ? nil : text)
     let submitted = model.submitPhotoHistory(operation,
       sessionID: session.id, history: history) { accepted in
-      if accepted || history.pendingSessionID != session.id {
-        photoCaptions.completeSave(text, photoID: photo.id, sessionID: session.id, accepted: accepted)
-      }
+      photoCaptions.completeSave(saveID, photoID: photo.id, sessionID: session.id, accepted: accepted)
       if accepted, draft == nil { editingCaption = false; clearCaptionGuard() }
     }
     if !submitted {
-      photoCaptions.completeSave(text, photoID: photo.id, sessionID: session.id, accepted: false)
+      photoCaptions.completeSave(saveID, photoID: photo.id, sessionID: session.id, accepted: false)
     }
   }
 }

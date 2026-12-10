@@ -25,6 +25,7 @@ final class OrganizationHistoryHost: MainActorHistoryOperationHandler, HistoryHo
   private let photoStaging: SessionPhotoStagingStore?
   private(set) var pending: Pending?
   private(set) var latestAuthorityReceiptID: UUID?
+  private var sessionEdit: (change: Command, prepared: RecipeOrganizationHistory.PreparedSessionEdit?)?
   var activeSave: RecipeSaveCommand?
   var otherFamilyOwnsOutcome: (HistoryToken) -> Bool = { _ in false }
 
@@ -97,6 +98,16 @@ final class OrganizationHistoryHost: MainActorHistoryOperationHandler, HistoryHo
       inverse: pending.inverse, retainRejection: true)
   }
 
+  func submitSessionEdit(_ change: Command, using commands: HistoryCommands<Command>,
+                         preparedEdit: RecipeOrganizationHistory.PreparedSessionEdit?) async throws
+    -> HistorySubmissionResult {
+    guard sessionEdit == nil else { throw RecipeOrganizationHistoryError.ineligible }
+    // Keep the observer reserved for this exact forward change while the engine supplies its token.
+    sessionEdit = (change, preparedEdit)
+    defer { sessionEdit = nil }
+    return await commands.submit(change)
+  }
+
   private func freeze(changes change: Effect, memberID: UUID, context: HistoryOperationContext,
                       inverse: Bool) throws -> Pending {
     // New submissions are withheld while pending; retryPending supplies the
@@ -113,6 +124,14 @@ final class OrganizationHistoryHost: MainActorHistoryOperationHandler, HistoryHo
       at: pendingURL.deletingLastPathComponent(), withIntermediateDirectories: true)
     try OrganizationCoding.encode(retained).write(to: pendingURL, options: .atomic)
     pending = retained
+    if !inverse, sessionEdit?.change == change, let prepared = sessionEdit?.prepared {
+      sessionEdit?.prepared = nil
+      prepared { [repository, pendingURL] in
+        let current = try Self.readPending(at: pendingURL, scope: delivery.scope)
+        guard current?.delivery.token != delivery.token else { return nil }
+        return try repository.historyReceipt(for: delivery.token.value, in: delivery.scope)?.delivery == delivery
+      }
+    }
     return retained
   }
 

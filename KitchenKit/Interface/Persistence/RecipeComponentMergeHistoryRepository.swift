@@ -7,4 +7,3 @@ public protocol RecipeComponentMergeHistoryRepository: RecipeOrganizationHistory
   func previewComponentMerge(_ component: Recipe.ID, in scope: RecipeOrganizationHistoryScope)
     throws -> RecipeComponentMergePreview
 }
-

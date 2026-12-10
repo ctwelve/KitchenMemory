@@ -13,4 +13,3 @@ public struct RecipeComponentMergeSource: Codable, Equatable, Sendable {
   public let quantity: RecipeYield
   public let multiplier: RationalQuantity
 }
-

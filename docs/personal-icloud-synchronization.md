@@ -217,6 +217,13 @@ Kitchen. A Kitchen carrying a different explicit owner makes convergence fail
 without mutation. Remote-store refresh repeats the same guarded reconciliation
 so a late legacy row cannot recreate the 0.2.0 collision.
 
+When the app detects a different owner, a native lock covers the open Library,
+Import, and Settings windows and their sheets. The lock keeps their editors,
+pending work, and navigation mounted. Authoring commands and automatic retry
+pause while the lock is visible. **Try Again** checks the owner of the existing
+Kitchen and restores access after that owner is verified. If the app discovers
+the conflict during startup, the startup recovery screen handles the check.
+
 This one-time legacy claim is permitted by the alpha data contract in
 [ADR 0016](adr/0016-alpha-data-contract-and-beta-stabilization.md). It is not a
 general account-transfer mechanism. Beta begins with a deliberate hard reset

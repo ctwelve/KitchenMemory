@@ -20,12 +20,14 @@ struct RecipeLibraryCommands: Commands {
   @Environment(\.openWindow) private var openWindow
   @FocusedValue(\.libraryCommandActions) private var actions
   @FocusedValue(\.libraryWindowPresent) private var libraryWindowPresent
+  private var ownerIsAdmitted: Bool { app?.storeRefresh.nativeOwnerIsAdmitted != false }
 
   var body: some Commands {
     CommandGroup(after: .windowArrangement) {
       Button(.menuWindowNewLibrary) {
-        openWindow(id: Self.windowID)
+        if ownerIsAdmitted { openWindow(id: Self.windowID) }
       }
+      .disabled(!ownerIsAdmitted)
       .keyboardShortcut("n", modifiers: [.command, .shift])
     }
     CommandGroup(replacing: .newItem) {
@@ -70,9 +72,10 @@ struct RecipeLibraryCommands: Commands {
     app: PreparedApp?, focused: LibraryCommandActions?, libraryWindowPresent: Bool,
     openLibrary: @escaping () -> Void
   ) -> LibraryCommandActions? {
+    guard app?.storeRefresh.nativeOwnerIsAdmitted != false else { return nil }
     if libraryWindowPresent { return focused }
     return app.map {
-      LibraryCommandActions(library: $0.libraryModel, sessions: $0.sessionModel,
+      LibraryCommandActions(library: $0.libraryModel, sessions: $0.sessionModel, storeRefresh: $0.storeRefresh,
                             focusDestination: { _ in openLibrary() })
     }
   }
@@ -82,17 +85,18 @@ struct RecipeLibraryCommands: Commands {
     app: PreparedApp?, focused: LibraryCommandActions?, libraryWindowPresent: Bool,
     openImport: @escaping () -> Void
   ) -> LibraryCommandActions? {
+    guard app?.storeRefresh.nativeOwnerIsAdmitted != false else { return nil }
     // A window with blocked actions must not fall through to the app command.
     if libraryWindowPresent { return focused }
     return app.map {
-      LibraryCommandActions(library: $0.libraryModel, sessions: $0.sessionModel,
+      LibraryCommandActions(library: $0.libraryModel, sessions: $0.sessionModel, storeRefresh: $0.storeRefresh,
                             openImport: openImport)
     }
   }
 
   private func action(_ title: LocalizedStringResource, _ command: LibraryCommandActions.Command) -> some View {
-    Button(title) { actions?.perform(command) }
-      .disabled(actions?.canPerform(command) != true)
+    Button(title) { if ownerIsAdmitted { actions?.perform(command) } }
+      .disabled(!ownerIsAdmitted || actions?.canPerform(command) != true)
   }
 }
 #endif

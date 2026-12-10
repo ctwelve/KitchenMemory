@@ -7,8 +7,9 @@ import KitchenKit
 
 @MainActor
 extension OrganizationHistoryPresentation {
-  func entry(_ sessionID: CookingSession.ID, operation: SessionEntryHistoryOperation) async -> Bool {
-    await submitHistoryChange { try await history.entry(sessionID, operation: operation) }
+  func entry(_ sessionID: CookingSession.ID, operation: SessionEntryHistoryOperation,
+             preparedEdit: RecipeOrganizationHistory.PreparedSessionEdit? = nil) async -> Bool {
+    await submitHistoryChange { try await history.entry(sessionID, operation: operation, preparedEdit: preparedEdit) }
   }
 
   func disposition(_ sessionID: CookingSession.ID, deleting: Bool, observed: [SessionDeletion.ID], id: UUID)
@@ -26,10 +27,20 @@ extension CookingSessionPresentationModel {
     history: OrganizationHistoryPresentation, publication: CookingSessionHistoryPublication? = nil,
     completion: @escaping (Bool) -> Void = { _ in }
   ) -> Bool {
-    delivery.submitHistory({ await history.entry(sessionID, operation: operation) }, publication: publication,
+    var outcome: RecipeOrganizationHistory.SessionEditOutcome?
+    let preparedEdit: RecipeOrganizationHistory.PreparedSessionEdit? = if case .revise = operation {
+      { outcome = $0 }
+    } else { nil }
+    return delivery.submitHistory({
+      await history.entry(sessionID, operation: operation, preparedEdit: preparedEdit)
+    }, publication: publication,
       completion: { [weak self] accepted in
       self?.reload(preservingNavigation: true)
-      completion(accepted)
+      if case .revise = operation {
+        history.completeSessionEdit(accepted: accepted, outcome: outcome, completion: completion)
+      } else {
+        completion(accepted)
+      }
     })
   }
 

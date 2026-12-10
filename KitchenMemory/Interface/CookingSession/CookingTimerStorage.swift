@@ -15,4 +15,3 @@ import Foundation
   func load() throws -> [CookingTimer]
   func save(_ timers: [CookingTimer]) throws
 }
-

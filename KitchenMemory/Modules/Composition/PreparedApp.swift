@@ -86,6 +86,7 @@ struct PreparedApp {
       recipeSpotlight: recipeSpotlight, cloudAuthority: cloudAuthority,
       observesApplicationActivation: !plan.store.isInMemory)
     self.storeRefresh = storeRefresh
+    core.organizationHistory.storeRefresh = storeRefresh
     recipeIntegrations = RecipeIntegrationActions(
       model: core.libraryModel, safariPreferences: preferences, locale: locale,
       ownerEpoch: { [weak storeRefresh] in storeRefresh?.validatedOwnerEpoch })
@@ -95,7 +96,7 @@ struct PreparedApp {
         isEnabledAtLaunch: plan.cloudSyncIsEnabledAtLaunch
       )
       : nil
-    let recordsMaintenance = makeRecordsMaintenance(plan: plan, core: core, sessionModel: sessionModel)
+    let recordsMaintenance = makeRecordsMaintenance(plan: plan, core: core, storeRefresh: storeRefresh)
     self.recordsMaintenance = recordsMaintenance
     persistentStoreChangeObserver = makePersistentStoreChangeObserver(
       plan: plan,

@@ -30,6 +30,7 @@ final class OrganizationHistoryRegistry {
   weak var plannedCooks: PlannedCooks?
   weak var smartFolders: SmartFolderCatalog?
   weak var libraryModel: RecipeLibraryModel?
+  @ObservationIgnored weak var storeRefresh: AppStoreRefresh?
   private weak var sessionModel: CookingSessionPresentationModel?
   private var sessionRepository: SwiftDataCookingSessionRepository?
   private var recoveringSessionHistory = false
@@ -91,6 +92,7 @@ final class OrganizationHistoryRegistry {
       dispose: { [weak self] in self?.dispose(sceneID) },
       recordSession: { [weak self] sessionID in self?.recordSession(sessionID, for: sceneID) },
       refreshSessions: { [weak self] in self?.refreshSessions() })
+    value.storeRefresh = storeRefresh
     value.refreshSmartFolders = { [weak self] in self?.smartFolders?.refresh() }
     value.refreshRecipes = { [weak self] in self?.libraryModel?.reloadAfterRecipeCompensation() }
     value.proveRecipeSceneRetired = { [weak self] scope in
@@ -168,11 +170,14 @@ final class OrganizationHistoryRegistry {
     guard reconciliationTask == nil else { return }
     reconciliationTask = Task { [weak self] in
       guard let self else { return }
-      repeat {
+      defer { self.reconciliationTask = nil }
+      while self.nativeOwnerIsAdmitted, self.reconciliationRequested {
         self.reconciliationRequested = false
-        for presentation in Array(self.presentations.values) { await presentation.reconcile() }
-      } while self.reconciliationRequested
-      self.reconciliationTask = nil
+        for presentation in Array(self.presentations.values) {
+          guard self.nativeOwnerIsAdmitted else { return }
+          await presentation.reconcile()
+        }
+      }
     }
   }
 
@@ -260,11 +265,13 @@ final class OrganizationHistoryRegistry {
 }
 
 extension OrganizationHistoryRegistry {
+  private var nativeOwnerIsAdmitted: Bool { storeRefresh?.nativeOwnerIsAdmitted != false }
+
   private func makeSceneHistory(_ sceneID: UUID) -> RecipeOrganizationHistory {
     RecipeOrganizationHistory(repository: repository, drafts: libraryModel?.drafts,
       plannedCooks: plannedCooks, smartFolders: smartFolders?.service,
       photoStaging: sessionModel?.delivery.photoStore, sessionAdmission: { [weak self] id in
-        guard let self, let pending = try? pendingSessionHistory() else { return false }
+        guard let self, nativeOwnerIsAdmitted, let pending = try? pendingSessionHistory() else { return false }
         return sessionModel?.pendingCommands.contains(where: { $0.sessionID == id }) != true
           && self.sessionModel?.delivery.photoBatches.contains { $0.sessionID == id && $0.phase == .approved } != true
           && !pending.contains { $0.key != sceneID && $0.value == id }
@@ -302,12 +309,16 @@ extension OrganizationHistoryRegistry {
 
   /// Recovery is independent of presentation availability; disposal never revives Undo.
   func recoverRetainedSessionHistory(discardRejected: Bool = false) async {
-    guard !recoveringSessionHistory else { return }
+    guard nativeOwnerIsAdmitted, !recoveringSessionHistory else { return }
     recoveringSessionHistory = true
     defer { recoveringSessionHistory = false }
     do {
       let sceneIDs = discardRejected ? rejectedSessionScenes : Set(try pendingSessionHistory().keys)
-      for sceneID in sceneIDs { try await recoverScene(sceneID, discardRejected: discardRejected) }
+      for sceneID in sceneIDs {
+        guard nativeOwnerIsAdmitted else { return }
+        try await recoverScene(sceneID, discardRejected: discardRejected)
+      }
+      guard nativeOwnerIsAdmitted else { return }
       refreshSessions()
       recoveringSessionHistory = false
       if try pendingSessionHistory().isEmpty { sessionModel?.retryPendingCommands() }
@@ -317,19 +328,23 @@ extension OrganizationHistoryRegistry {
 
   private func recoverScene(_ sceneID: UUID, discardRejected: Bool) async throws {
     await presentations[sceneID]?.disconnect()
+    guard nativeOwnerIsAdmitted else { return }
     let history = RecipeOrganizationHistory(repository: repository, drafts: libraryModel?.drafts,
       plannedCooks: plannedCooks, smartFolders: smartFolders?.service,
-      photoStaging: sessionModel?.delivery.photoStore)
+      photoStaging: sessionModel?.delivery.photoStore,
+      sessionAdmission: { [weak self] _ in self?.nativeOwnerIsAdmitted == true })
     let scope = RecipeOrganizationHistoryScope(ownerID: ownerID, storeID: storeID,
       kitchenID: kitchenID, logicalSceneID: sceneID)
     let url = directory.appendingPathComponent(generation.uuidString).appendingPathComponent(sceneID.uuidString)
       .appendingPathComponent("History.sqlite")
     do {
       try await history.open(scope: scope, historyURL: url)
+      guard nativeOwnerIsAdmitted else { await history.close(); return }
       if discardRejected { try await history.discardRejectedCompensation() } else {
         _ = try await history.retryPending()
-        _ = await history.reconcile()
+        if nativeOwnerIsAdmitted { _ = await history.reconcile() }
       }
+      guard nativeOwnerIsAdmitted else { await history.close(); return }
       if history.canDiscardRejectedCompensation { rejectedSessionScenes.insert(sceneID) } else {
         rejectedSessionScenes.remove(sceneID)
       }

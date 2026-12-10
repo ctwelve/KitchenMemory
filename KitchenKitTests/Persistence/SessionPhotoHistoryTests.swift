@@ -9,6 +9,36 @@ import XCTest
 
 @MainActor
 final class SessionPhotoHistoryTests: XCTestCase {
+  func testCaptionObserverIsPreparedBeforeAcceptanceAndOutlivesItsSidecar() async throws {
+    let fixture = try ProgressHistoryFixture()
+    defer { fixture.base.removeFiles() }
+    let input = try SessionPhotoInput(jpeg: makeSessionPhotoJPEGFixture(), caption: "Before")
+    _ = try fixture.sessions.attachPhotos([input], intention: .init(id: .init(),
+      sessionID: fixture.id, authoredAt: Date()))
+    let history = RecipeOrganizationHistory(repository: fixture.base.repository)
+    try await history.open(scope: fixture.base.scope, historyURL: fixture.base.historyURL)
+    var recorded: (@MainActor () throws -> Bool?)?
+    let edit = SessionPhotoHistoryOperation.changeCaption(input.photo.id, from: "Before", replacement: "Saved")
+    let result = try await history.photos(fixture.id, operation: edit, preparedEdit: { lookup in
+      recorded = lookup
+      do {
+        let outcome = try lookup()
+        let photos = try fixture.session().photos
+        XCTAssertNil(outcome)
+        XCTAssertEqual(photos, [input.photo])
+      } catch {
+        XCTFail("Could not read the prepared edit before authority: \(error)")
+      }
+    })
+    assertOrganizationHistoryAccepted(result)
+    XCTAssertNil(history.pendingSessionID)
+    let lookup = try XCTUnwrap(recorded)
+    await history.close()
+
+    XCTAssertTrue(try XCTUnwrap(lookup()))
+    XCTAssertEqual(try fixture.session().photos.first?.caption, "Saved")
+  }
+
   func testStoppedCookMustResumeBeforeResolvingTwoVersionsByWithdrawal() throws {
     let fixture = try ProgressHistoryFixture()
     defer { fixture.base.removeFiles() }
@@ -176,16 +206,20 @@ final class SessionPhotoHistoryTests: XCTestCase {
     try await history.open(scope: fixture.base.scope, historyURL: fixture.base.historyURL)
     boundary.loseNextReply = true
     boundary.withholdReceipts = true
-    let unresolved = try await history.photos(fixture.id, operation: .attach(batch))
+    var captured: RecipeOrganizationHistory.SessionEditOutcome?
+    let unresolved = try await history.photos(fixture.id, operation: .attach(batch), preparedEdit: { captured = $0 })
     guard case .unresolved = unresolved else {
       XCTFail("The acceptance reply was lost")
       return
     }
     XCTAssertEqual(try store.load(), [batch])
     XCTAssertEqual(try fixture.repository.evidence(id: fixture.id)?.facts.count, 1)
+    let outcome = try XCTUnwrap(captured)
+    XCTAssertNil(try outcome())
     await history.close()
     boundary.withholdReceipts = false
     try await history.open(scope: fixture.base.scope, historyURL: fixture.base.historyURL)
+    XCTAssertEqual(try outcome(), true)
     XCTAssertTrue(try store.load().isEmpty)
     XCTAssertEqual(try fixture.repository.evidence(id: fixture.id)?.facts.count, 1)
     XCTAssertEqual(try fixture.session().photos, [initial.photo])
