@@ -117,6 +117,8 @@ struct CookingSessionView: View {
       )) {
         Button(.actionCancel, role: .cancel) { photoCaptions?.finishWarning = nil }
         Button(.sessionPhotosCaptionDiscardAndFinish, role: .destructive) {
+          guard model.currentSessionID == session.id, canFinish,
+                model.delivery.canBeginExclusiveWork() else { return }
           photoCaptions?.discardAll(in: session.id)
           history?.refreshAvailability()
           requestFinish()

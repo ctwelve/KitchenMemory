@@ -295,12 +295,21 @@ return }
     let fixture = try HistoryFixture()
     defer { fixture.removeFiles() }
     let boundary = ControlledHistoryRepository(fixture.repository)
-    let history = RecipeOrganizationHistory(repository: boundary)
+    var admitted = true
+    let admission = HistoryOwnerAdmission(isAdmitted: { admitted }, waitForAdmission: { false })
+    let history = RecipeOrganizationHistory(repository: boundary, ownerAdmission: admission)
     try await history.open(scope: fixture.scope, historyURL: fixture.historyURL)
     assertOrganizationHistoryAccepted(try await history.move([fixture.recipeID], to: fixture.first))
     boundary.rejectNextAcceptance = true
     _ = await history.undo()
     XCTAssertTrue(history.canDiscardRejectedCompensation)
+    admitted = false
+    do {
+      try await history.discardRejectedCompensation()
+      XCTFail("A rejected owner cannot discard another owner's compensation")
+    } catch RecipeOrganizationHistoryError.ineligible {}
+    XCTAssertTrue(history.canDiscardRejectedCompensation)
+    admitted = true
     try await history.discardRejectedCompensation()
     XCTAssertFalse(history.hasPendingCompensation)
     XCTAssertFalse(history.canDiscardRejectedCompensation)
