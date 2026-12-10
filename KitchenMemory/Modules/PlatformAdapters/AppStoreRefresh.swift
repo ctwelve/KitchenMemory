@@ -26,9 +26,17 @@ final class AppStoreRefresh {
   private let sessionModel: CookingSessionPresentationModel
   private let recipeSpotlight: RecipeSpotlight?
   private let cloudAuthority: KitchenOwnerIdentity.CloudAuthority?
-  @ObservationIgnored private var storeOwnerIsValid = true
+  @ObservationIgnored private var storeOwnerIsValid = true {
+    didSet {
+      if storeOwnerIsValid != oldValue { sessionModel.delivery.checkHistory() }
+    }
+  }
   @ObservationIgnored private var ownerEpoch: UInt64 = 0
-  private var cloudVerification: KitchenOwnerIdentity.CloudVerification
+  private var cloudVerification: KitchenOwnerIdentity.CloudVerification {
+    didSet {
+      if cloudVerification != oldValue { sessionModel.delivery.checkHistory() }
+    }
+  }
   @ObservationIgnored private var cloudOwnerCheck: Task<Void, Never>?
   @ObservationIgnored private var ownerObservers: [NSObjectProtocol] = []
   @ObservationIgnored private var historyWaiters:

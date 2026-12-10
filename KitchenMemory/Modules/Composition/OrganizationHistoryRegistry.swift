@@ -26,12 +26,16 @@ final class OrganizationHistoryRegistry {
   private let directory: URL
   private(set) var generation: UUID
   private var presentations: [UUID: OrganizationHistoryPresentation] = [:]
-  private var unavailable = false
+  private var unavailable = false {
+    didSet { sessionModel?.delivery.checkHistory() }
+  }
   private var retiredSceneIDs: Set<UUID> = []
   weak var plannedCooks: PlannedCooks?
   weak var smartFolders: SmartFolderCatalog?
   weak var libraryModel: RecipeLibraryModel?
-  @ObservationIgnored weak var storeRefresh: AppStoreRefresh?
+  @ObservationIgnored weak var storeRefresh: AppStoreRefresh? {
+    didSet { sessionModel?.delivery.checkHistory() }
+  }
   private weak var sessionModel: CookingSessionPresentationModel?
   private var sessionRepository: CoreDataCookingSessionRepository?
   private var recoveringSessionHistory = false
@@ -105,6 +109,7 @@ final class OrganizationHistoryRegistry {
     }
     value.deliveryInFlight = { [weak self] in self?.sessionModel?.delivery.historyInFlight == true }
     presentations[sceneID] = value
+    sessionModel?.delivery.checkHistory()
     return value
   }
 
@@ -206,6 +211,7 @@ final class OrganizationHistoryRegistry {
 
   private func retireNativeScene(_ sceneID: UUID) {
     retiredSceneIDs.insert(sceneID)
+    sessionModel?.delivery.checkHistory()
     presentations[sceneID]?.block()
     storeRefresh?.cancelHistoryAdmission(generation: generation, sceneID: sceneID)
   }
@@ -325,6 +331,7 @@ extension OrganizationHistoryRegistry {
       guard let self else { throw RecipeOrganizationHistoryError.invalidScope }
       return try self.pendingSessionHistory()
     }
+    model.delivery.checkHistory()
     model.delivery.retryRetainedHistory = { [weak self] in
       Task { await self?.recoverRetainedSessionHistory() }
     }
@@ -343,7 +350,10 @@ extension OrganizationHistoryRegistry {
     let recovery = ownerAdmission(for: nil)
     guard recovery.isAdmitted, !recoveringSessionHistory, sessionModel?.delivery.historyInFlight != true else { return }
     recoveringSessionHistory = true
-    defer { recoveringSessionHistory = false }
+    defer {
+      recoveringSessionHistory = false
+      sessionModel?.delivery.checkHistory()
+    }
     do {
       let sceneIDs = discardRejected ? rejectedSessionScenes : Set(try pendingSessionHistory().keys)
       for sceneID in sceneIDs {

@@ -210,6 +210,14 @@ ordered outbox and Entry draft effects. [UndoKit](undokit-integration.md)
 coordinates eligible history with that delivery. Presentation owns selection,
 dialogs, visits and optimistic projections.
 
+Session controls observe the delivery queue, approved photos, publication,
+in-flight work and the latest scoped history read. The registry supplies the
+durable scene records, including unopened scenes. Delivery refreshes that read
+on preparation, reload, recovery, owner and scene changes. A control may lag a
+write in another window. Commands recheck the affected work before acting and
+the history host repeats admission after suspension. An unreadable record
+withholds delivery until recovery succeeds.
+
 Views bind to projections and workflow values, localize typed failures, and own
 transient presentation. They do not coordinate repository transactions or
 reconstruct evidence. Container width selects Compact, Regular, or Wide Session

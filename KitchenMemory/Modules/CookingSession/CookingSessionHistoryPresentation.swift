@@ -177,6 +177,7 @@ extension CookingSessionPresentationModel {
   }
 
   func reload(preservingNavigation: Bool = false) {
+    delivery.checkHistory()
     delivery.reloadPhotoStaging()
     do {
       let read = try service.history()
