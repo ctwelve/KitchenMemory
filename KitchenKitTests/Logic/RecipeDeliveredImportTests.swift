@@ -13,7 +13,7 @@ final class RecipeDeliveredImportTests: XCTestCase {
     let directory = fixture.store.url.deletingLastPathComponent()
     defer { try? FileManager.default.removeItem(at: directory) }
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    // Receipts written by the app-owned fingerprint path, with their candidates already discarded.
+    // Version 1 receipts using the earlier app-owned fingerprint, after candidate disposal.
     try Data("""
       {"version":1,"drafts":[],"deliveries":[
         {"id":"EEEEEEEE-EEEE-EEEE-EEEE-EEEEEEEEEEEE","draftIDs":["11111111-1111-1111-1111-111111111111"],
@@ -64,12 +64,14 @@ final class RecipeDeliveredImportTests: XCTestCase {
       RecipeURLImportRequest(id: id, url: url, automaticSave: true, organization: organization, origin: .safari),
     ]
 
+    XCTAssertEqual(request, same)
     let first = RecipeDrafts(library: fixture.library, store: fixture.store)
     let retained = try first.retainDeliveredImport(request, options: [complete])
     let reopened = RecipeDrafts(library: fixture.library, store: fixture.store)
     for drafts in [first, reopened] {
       XCTAssertEqual(try drafts.retainDeliveredImport(same, options: [option]).draftIDs, retained.draftIDs)
       for changed in changes {
+        XCTAssertNotEqual(request, changed)
         XCTAssertThrowsError(try drafts.deliveredImport(changed)) {
           XCTAssertEqual($0 as? RecipeImportDelivery.Failure, .conflictingRequest)
         }
@@ -96,7 +98,9 @@ final class RecipeDeliveredImportTests: XCTestCase {
     let retry = try reopened.retainDeliveredImport(request, options: [option])
     XCTAssertEqual(retry.draftIDs, [draftID])
     XCTAssertTrue(reopened.drafts.isEmpty)
-    let new = try reopened.retainDeliveredImport(makeRequest(automaticSave: false), options: [option])
+    let newRequest = try makeRequest(automaticSave: false)
+    XCTAssertNotEqual(request, newRequest)
+    let new = try reopened.retainDeliveredImport(newRequest, options: [option])
     XCTAssertNotEqual(new.draftIDs, retry.draftIDs)
     XCTAssertEqual(reopened.drafts.count, 1)
     XCTAssertTrue(try fixture.library.load().recipes.isEmpty)
