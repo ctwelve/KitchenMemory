@@ -33,7 +33,8 @@ The [product contracts](README.md#product-contracts) cover current behavior.
 ## Platform
 
 [Shared Kitchen design](https://github.com/ctwelve/KitchenMemory/issues/200)
-remains post-1.0.
+informs the [pre-1.0 KitchenKit sharing requirement](adr/0026-kitchen-sharing-before-1-0.md).
+The transport and person-facing interactions remain open.
 
 - Which combination of Core Data mirroring and direct CloudKit APIs best supports a shared Kitchen?
 - How should a shared Kitchen map to CloudKit record zones or hierarchies?

@@ -35,6 +35,9 @@ amends them.
 - [0021: Adopt platform 27 during alpha](0021-adopt-platform-27-during-alpha.md)
 - [0022: Share durable semantic undo through UndoKit](0022-shared-durable-undo-framework.md)
 - [0023: Organize source around discoverable interfaces and modules](0023-interface-first-source-organization.md)
+- [0024: Distribute KitchenKit as one Swift package product](0024-package-kitchenkit.md)
+- [0025: Keep Kitchen meaning and integrity independent of optional capabilities](0025-kitchenkit-and-optional-capabilities.md)
+- [0026: Require working Kitchen sharing in KitchenKit before 1.0](0026-kitchen-sharing-before-1-0.md)
 
 ## Superseded architecture decisions
 

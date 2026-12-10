@@ -11,10 +11,10 @@ iPhone, iPad, and Mac through the private CloudKit database. Local Core Data
 storage remains authoritative while offline; CloudKit transports changes when
 the person's iCloud account and network are available.
 
-This is deliberately narrower than a shared Kitchen. Multi-person membership,
-invitations, permissions, attribution, and shared-database ownership remain a
-post-1.0 product slice. The first integration must not erase those concepts or
-make them Core Data concerns.
+This describes the current private transport. [ADR 0026](adr/0026-kitchen-sharing-before-1-0.md)
+requires separate multi-person access, permission enforcement and a signed
+two-account exercise in KitchenKit before 1.0. Personal sync provides no
+evidence of participation. A complete sharing interface can follow later.
 
 ## Architectural boundary
 

@@ -31,7 +31,9 @@ remains. The system should preserve that varying level of confidence.
 The [product doctrine](product-doctrine.md) owns the durable principles:
 local-first operation, source fidelity, honest uncertainty, progressive
 structure, and explicit separation of maintained intent from cooking evidence.
-Kitchen is the ownership boundary; multi-person sharing remains future work.
+The Kitchen is the scope of ownership and collaboration. Before 1.0,
+[KitchenKit must support sharing](adr/0026-kitchen-sharing-before-1-0.md)
+independently of a complete person-facing sharing interface.
 
 ## Primary users
 

@@ -9,6 +9,9 @@ SPDX-License-Identifier: MIT
 - Status: Accepted; source organization adopted
 - Date: 2026-10-07
 
+[ADR 0024](0024-package-kitchenkit.md) retains this layout for the package
+transition and permits compiler-enforced internal targets behind one product.
+
 Organize source so a reader can start with the public contract and descend into
 its implementation. Comprehensibility is the primary reason: an interface-first
 source tree makes the architecture visible without requiring readers to discover
