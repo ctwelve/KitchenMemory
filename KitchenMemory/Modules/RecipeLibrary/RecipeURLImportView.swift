@@ -238,6 +238,7 @@ struct RecipeURLImportView: View {
     ).post()
     importTask?.cancel()
     importTask = Task {
+      guard ownerEpoch == owner else { session.cancel(); return }
       do {
         let loaded = try await load(url)
         guard !Task.isCancelled else { return }

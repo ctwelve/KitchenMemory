@@ -375,9 +375,10 @@ extension OrganizationHistoryRegistry {
     do {
       try await history.open(scope: scope, historyURL: url)
       guard await admission.waitUntilAdmitted() else { await history.close(); return }
+      var recoveryResult: HistorySubmissionResult?
       if discardRejected { try await history.discardRejectedCompensation() } else {
-        _ = try await history.retryPending()
-        if nativeOwnerIsAdmitted { _ = await history.reconcile() }
+        recoveryResult = try await history.retryPending()
+        if nativeOwnerIsAdmitted { recoveryResult = await history.reconcile() ?? recoveryResult }
       }
       guard nativeOwnerIsAdmitted else { await history.close(); return }
       if history.canDiscardRejectedCompensation { rejectedSessionScenes.insert(sceneID) } else {
@@ -388,8 +389,17 @@ extension OrganizationHistoryRegistry {
         _ = try history.session?.advanced.clearHistory(adopting:
           HistoryPayload(family: "kitchenmemory.recipe-organization.baseline", data: Data("disposed".utf8)))
       }
+      let settled = history.pendingSessionID == nil && !history.hasPendingCompensation
+        && history.session?.status.phase == .ready && history.session?.status.issue == nil
       await history.close()
-      if !FileManager.default.fileExists(atPath: disposed.path) { await presentations[sceneID]?.open() }
+      if !FileManager.default.fileExists(atPath: disposed.path), let presentation = presentations[sceneID] {
+        switch recoveryResult {
+        case nil, .accepted, .rejected:
+          if settled { presentation.failed = false }
+        default: break
+        }
+        await presentation.open()
+      }
     } catch {
       if history.canDiscardRejectedCompensation { rejectedSessionScenes.insert(sceneID) }
       await history.close()

@@ -147,4 +147,74 @@ final class KitchenOwnerDraftQueueTests: XCTestCase {
     XCTAssertEqual(editor.session.instructionSections.count, 1)
     await history.disconnect()
   }
+
+  func testOwnerRecoveryQueuesBehindTheEarlierUnsettledEdit() async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString,
+      directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let preferences = try makeTestUserDefaults(suiteNamePrefix: "KitchenOwnerBusyDraftQueue").defaults
+    let firstOwner = KitchenOwner.ID(rawValue: "cloudkit:iCloud.owner-queue-tests:first")
+    let secondOwner = KitchenOwner.ID(rawValue: "cloudkit:iCloud.owner-queue-tests:second")
+    var observedOwner = firstOwner
+    let identity = try await KitchenOwnerIdentity.resolveCloudOwner(
+      containerIdentifier: "iCloud.owner-queue-tests", preferences: preferences,
+      eligibilityStore: CloudOwnerEligibilityStore(directory: directory), ownerID: { observedOwner }
+    )
+    let app = try AppRuntime.testing(.init(kitchenOwner: identity))
+    app.libraryModel.loadIfNeeded()
+    app.libraryModel.beginEditing()
+    let editor = try XCTUnwrap(app.libraryModel.editor)
+    let history = app.organizationHistory.presentation(for: UUID())
+    await history.open()
+
+    let started = expectation(description: "The earlier edit owns the history presentation")
+    var releaseEarlierEdit: CheckedContinuation<Void, Never>?
+    defer { releaseEarlierEdit?.resume() }
+    let earlier = Task { @MainActor in
+      await history.submitHistoryChange {
+        await withCheckedContinuation { continuation in
+          releaseEarlierEdit = continuation
+          started.fulfill()
+        }
+        return try await history.history.editDraft(editor.id, command: .addIngredientSection)
+      }
+    }
+    await fulfillment(of: [started], timeout: 2)
+    XCTAssertTrue(history.busy)
+
+    observedOwner = secondOwner
+    await app.storeRefresh.revalidateOwner()
+    XCTAssertFalse(app.storeRefresh.nativeOwnerIsAdmitted)
+    history.enqueueDraftEdit(editor.id, command: .addInstructionSection)
+    observedOwner = firstOwner
+    await app.storeRefresh.revalidateOwner()
+    XCTAssertTrue(app.storeRefresh.nativeOwnerIsAdmitted)
+    await history.waitForDraftCommands()
+    XCTAssertTrue(history.busy)
+    XCTAssertTrue(editor.session.instructionSections.isEmpty)
+
+    let release = try XCTUnwrap(releaseEarlierEdit)
+    releaseEarlierEdit = nil
+    release.resume()
+    let accepted = await earlier.value
+    XCTAssertTrue(accepted)
+    if editor.session.instructionSections.isEmpty {
+      let applied = expectation(description: "The retained edit applies after the earlier edit settles")
+      withObservationTracking {
+        _ = editor.session.instructionSections
+      } onChange: { applied.fulfill() }
+      await fulfillment(of: [applied], timeout: 2)
+    }
+
+    let ingredients = editor.session.ingredientSections
+    let instructions = editor.session.instructionSections
+    XCTAssertEqual(ingredients.count, 1)
+    XCTAssertEqual(instructions.count, 1)
+    await history.undo()
+    XCTAssertEqual(editor.session.ingredientSections, ingredients)
+    XCTAssertTrue(editor.session.instructionSections.isEmpty)
+    await history.redo()
+    XCTAssertEqual(editor.session.instructionSections, instructions)
+    await history.disconnect()
+  }
 }

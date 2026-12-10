@@ -55,6 +55,7 @@ final class StoppedSessionPhotoFinishTests: XCTestCase {
 
     XCTAssertNil(history.pendingSessionID)
     await history.reconcile()
+    XCTAssertFalse(history.failed)
     XCTAssertEqual(completions, [true])
     let alreadyCurrent = SessionPhotoHistoryOperation.changeCaption(input.photo.id, from: "Saved", replacement: "Saved")
     XCTAssertTrue(model.submitPhotoHistory(alreadyCurrent, sessionID: sessionID, history: history) {

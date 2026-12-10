@@ -244,15 +244,16 @@ final class OrganizationHistoryPresentation {
 
   func retry() async {
     guard nativeOwnerIsAdmitted, available, !busy else { return }
+    busy = true
+    defer { busy = false; refresh() }
     failed = false
     await open()
-    guard nativeOwnerIsAdmitted else { return }
+    guard nativeOwnerIsAdmitted, available, history.session != nil else { return }
+    if attachment != nil { failed = false }
     do {
       if let result = try await history.retryPending() { receive(result) }
       if nativeOwnerIsAdmitted, let result = await history.reconcile() { receive(result) }
     } catch { failed = true }
-    refresh()
-    if ready, !busy, !failed { resumeDraftWork() }
   }
 
   func discardRejectedCompensation() async {
@@ -346,6 +347,7 @@ final class OrganizationHistoryPresentation {
       failed = true
       failureMessage = ready ? .historyUndoFailureMessage : .organizationUndoUnavailableMessage
     }
+    if ready { resumeDraftWork() }
   }
 
 }
@@ -373,14 +375,19 @@ extension OrganizationHistoryPresentation {
     resumeDraftWork()
   }
 
+  private var canDrainDraftWork: Bool {
+    available && nativeOwnerIsAdmitted && !busy && !history.hasPendingCompensation
+      && (history.session?.status.phase ?? .ready) == .ready
+  }
+
   func resumeDraftWork() {
-    guard available, nativeOwnerIsAdmitted, draftTail == nil, !queuedDraftWork.isEmpty else { return }
+    guard canDrainDraftWork, draftTail == nil, !queuedDraftWork.isEmpty else { return }
     draftTail = Task {
       defer { draftTail = nil }
-      while available, nativeOwnerIsAdmitted, let deliver = queuedDraftWork.first {
+      while canDrainDraftWork, let deliver = queuedDraftWork.first {
         await open()
-        // Opening can discover a lock. Keep the original gesture at the head until handoff.
-        guard available, nativeOwnerIsAdmitted, ready else { return }
+        // Keep the original gesture at the head until the open and any other submission settle.
+        guard canDrainDraftWork, ready else { return }
         await deliver()
         if available { queuedDraftWork.removeFirst() }
       }
