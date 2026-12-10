@@ -2,31 +2,33 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 
 // Cooking Session rows are immutable document evidence joined only by stable
-// scalar identities. Recognizable declaration defaults satisfy managed
+// scalar identities. Recognizable model defaults satisfy managed
 // CloudKit's nonoptional-field requirements; repository mapping rejects them
 // rather than treating framework-created placeholders as authored evidence.
 
-@Model final class CookingSessionRecord {
-  var id: UUID = UUID.zero
-  var kitchenID: UUID = UUID.zero
-  var recipeID: UUID = UUID.zero
-  var recipeRevisionID: UUID = UUID.zero
-  var startedAt: Date = Date.distantPast
-  var snapshotFormatVersion: Int = -1
-  var snapshotData: Data = Data()
-  var snapshotDigest: Data = Data()
-  var sourceSessionID: UUID?
-  var sourceClosureID: UUID?
+@objc(CookingSessionRecord)
+final class CookingSessionRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var kitchenID: UUID
+  @NSManaged var recipeID: UUID
+  @NSManaged var recipeRevisionID: UUID
+  @NSManaged var startedAt: Date
+  @NSManaged var snapshotFormatVersion: Int
+  @NSManaged var snapshotData: Data
+  @NSManaged var snapshotDigest: Data
+  @NSManaged var sourceSessionID: UUID?
+  @NSManaged var sourceClosureID: UUID?
 
-  init(
+  convenience init(
     id: UUID, kitchenID: UUID, recipeID: UUID, recipeRevisionID: UUID,
     startedAt: Date, snapshotFormatVersion: Int, snapshotData: Data,
     snapshotDigest: Data, sourceSessionID: UUID?, sourceClosureID: UUID?
   ) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.kitchenID = kitchenID
     self.recipeID = recipeID
@@ -40,25 +42,27 @@ import SwiftData
   }
 }
 
-@Model final class SessionFactRecord {
-  var id: UUID = UUID.zero
-  var sessionID: UUID = UUID.zero
-  var kitchenID: UUID = UUID.zero
-  var kind: String = ""
-  var targetSnapshotElementID: UUID?
-  var authoredAt: Date = Date.distantPast
-  var causalHeadsFormatVersion: Int = -1
-  var causalHeadsData: Data = Data()
-  var payloadFormatVersion: Int = -1
-  var payloadData: Data = Data()
-  var payloadDigest: Data = Data()
+@objc(SessionFactRecord)
+final class SessionFactRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var sessionID: UUID
+  @NSManaged var kitchenID: UUID
+  @NSManaged var kind: String
+  @NSManaged var targetSnapshotElementID: UUID?
+  @NSManaged var authoredAt: Date
+  @NSManaged var causalHeadsFormatVersion: Int
+  @NSManaged var causalHeadsData: Data
+  @NSManaged var payloadFormatVersion: Int
+  @NSManaged var payloadData: Data
+  @NSManaged var payloadDigest: Data
 
-  init(
+  convenience init(
     id: UUID, sessionID: UUID, kitchenID: UUID, kind: String,
     targetSnapshotElementID: UUID?, authoredAt: Date,
     causalHeadsFormatVersion: Int, causalHeadsData: Data,
     payloadFormatVersion: Int, payloadData: Data, payloadDigest: Data
   ) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.sessionID = sessionID
     self.kitchenID = kitchenID
@@ -73,27 +77,33 @@ import SwiftData
   }
 }
 
-@Model final class SessionClosureRecord {
-  var id: UUID = UUID.zero
-  var sessionID: UUID = UUID.zero
-  var kitchenID: UUID = UUID.zero
-  var finishedAt: Date = Date.distantPast
-  var causalHeadsFormatVersion: Int = -1
-  var causalHeadsData: Data = Data()
-  var snapshotFormatVersion: Int = -1
-  var snapshotDigest: Data = Data()
-  var projectionFormatVersion: Int = -1
-  var projectionDigest: Data = Data()
-  var outcomeFormatVersion: Int?
-  var outcomeData: Data?
+@objc(SessionClosureRecord)
+final class SessionClosureRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var sessionID: UUID
+  @NSManaged var kitchenID: UUID
+  @NSManaged var finishedAt: Date
+  @NSManaged var causalHeadsFormatVersion: Int
+  @NSManaged var causalHeadsData: Data
+  @NSManaged var snapshotFormatVersion: Int
+  @NSManaged var snapshotDigest: Data
+  @NSManaged var projectionFormatVersion: Int
+  @NSManaged var projectionDigest: Data
+  @objc(outcomeFormatVersion) @NSManaged private var outcomeFormatVersionNumber: NSNumber?
+  var outcomeFormatVersion: Int? {
+    get { outcomeFormatVersionNumber?.intValue }
+    set { outcomeFormatVersionNumber = newValue.map(NSNumber.init(value:)) }
+  }
+  @NSManaged var outcomeData: Data?
 
-  init(
+  convenience init(
     id: UUID, sessionID: UUID, kitchenID: UUID, finishedAt: Date,
     causalHeadsFormatVersion: Int, causalHeadsData: Data,
     snapshotFormatVersion: Int, snapshotDigest: Data,
     projectionFormatVersion: Int, projectionDigest: Data,
     outcomeFormatVersion: Int?, outcomeData: Data?
   ) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.sessionID = sessionID
     self.kitchenID = kitchenID
@@ -109,21 +119,23 @@ import SwiftData
   }
 }
 
-@Model final class SessionDeletionRecord {
-  var id: UUID = UUID.zero
-  var sessionID: UUID = UUID.zero
-  var kitchenID: UUID = UUID.zero
-  var deletedAt: Date = Date.distantPast
-  var sessionHeadsFormatVersion: Int = -1
-  var sessionHeadsData: Data = Data()
-  var dispositionHeadsFormatVersion: Int = -1
-  var dispositionHeadsData: Data = Data()
+@objc(SessionDeletionRecord)
+final class SessionDeletionRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var sessionID: UUID
+  @NSManaged var kitchenID: UUID
+  @NSManaged var deletedAt: Date
+  @NSManaged var sessionHeadsFormatVersion: Int
+  @NSManaged var sessionHeadsData: Data
+  @NSManaged var dispositionHeadsFormatVersion: Int
+  @NSManaged var dispositionHeadsData: Data
 
-  init(
+  convenience init(
     id: UUID, sessionID: UUID, kitchenID: UUID, deletedAt: Date,
     sessionHeadsFormatVersion: Int, sessionHeadsData: Data,
     dispositionHeadsFormatVersion: Int, dispositionHeadsData: Data
   ) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.sessionID = sessionID
     self.kitchenID = kitchenID
@@ -135,20 +147,22 @@ import SwiftData
   }
 }
 
-@Model final class SessionDeletionResolutionRecord {
-  var id: UUID = UUID.zero
-  var deletionID: UUID = UUID.zero
-  var sessionID: UUID = UUID.zero
-  var kitchenID: UUID = UUID.zero
-  var restoredAt: Date = Date.distantPast
-  var dispositionHeadsFormatVersion: Int = -1
-  var dispositionHeadsData: Data = Data()
+@objc(SessionDeletionResolutionRecord)
+final class SessionDeletionResolutionRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var deletionID: UUID
+  @NSManaged var sessionID: UUID
+  @NSManaged var kitchenID: UUID
+  @NSManaged var restoredAt: Date
+  @NSManaged var dispositionHeadsFormatVersion: Int
+  @NSManaged var dispositionHeadsData: Data
 
-  init(
+  convenience init(
     id: UUID, deletionID: UUID, sessionID: UUID, kitchenID: UUID,
     restoredAt: Date, dispositionHeadsFormatVersion: Int,
     dispositionHeadsData: Data
   ) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.deletionID = deletionID
     self.sessionID = sessionID
@@ -157,8 +171,4 @@ import SwiftData
     self.dispositionHeadsFormatVersion = dispositionHeadsFormatVersion
     self.dispositionHeadsData = dispositionHeadsData
   }
-}
-
-private extension UUID {
-  static let zero = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 }

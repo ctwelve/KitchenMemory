@@ -2,14 +2,14 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 import UndoKit
 
-extension SwiftDataRecipeOrganizationRepository {
+extension CoreDataRecipeOrganizationRepository {
   public func prepareHistorySave(_ command: RecipeSaveCommand, in scope: RecipeOrganizationHistoryScope)
     throws -> RecipeOrganizationHistoryChange {
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     let snapshot = try authorityHistorySnapshot(command.recipe.id, scope: scope, context: context)
     guard command.recipe.kitchenID == scope.kitchenID, snapshot.isVisible,
           !snapshot.witness.heads.isEmpty,
@@ -25,12 +25,12 @@ extension SwiftDataRecipeOrganizationRepository {
 
   public func prepareHistoryDelete(_ command: RecipeDeleteCommand, in scope: RecipeOrganizationHistoryScope)
     throws -> RecipeOrganizationHistoryChange? {
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     let snapshot = try authorityHistorySnapshot(command.recipeID, scope: scope, context: context)
     guard command.kitchenID == scope.kitchenID else { throw RecipeOrganizationHistoryError.invalidScope }
     let identifier = command.id
-    let existing = try context.fetch(FetchDescriptor<RecipeDeletionRecord>(
-      predicate: #Predicate { $0.id == identifier }))
+    let existing = try context.fetch(RecipeDeletionRecord.request(
+      predicate: NSPredicate(format: "id == %@", identifier as NSUUID)))
     guard existing.allSatisfy({ $0.recipeID == command.recipeID.rawValue && $0.kitchenID == command.kitchenID.rawValue
       && $0.deletedAt == command.deletedAt }) else { throw RecipeDispositionError.identityCollision }
     guard snapshot.isVisible, existing.isEmpty else { return nil }
@@ -40,7 +40,7 @@ extension SwiftDataRecipeOrganizationRepository {
 
   public func prepareHistoryRestore(_ command: RecipeRestoreCommand, in scope: RecipeOrganizationHistoryScope)
     throws -> RecipeOrganizationHistoryChange? {
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     let snapshot = try authorityHistorySnapshot(command.recipeID, scope: scope, context: context)
     guard command.kitchenID == scope.kitchenID else { throw RecipeOrganizationHistoryError.invalidScope }
     try validateRestorationIdentity(command, disposition: snapshot.witness.disposition, context: context)
@@ -50,14 +50,14 @@ extension SwiftDataRecipeOrganizationRepository {
   }
 
   private func validateRestorationIdentity(_ command: RecipeRestoreCommand, disposition: RecipeHistoryDisposition,
-                                           context: ModelContext) throws {
+                                           context: NSManagedObjectContext) throws {
     let observed = Set(command.observedDeletionIDs)
     let IDs = Set(command.restorations.map(\.id))
     guard !observed.isEmpty, observed.count == command.restorations.count,
           IDs.count == command.restorations.count, observed.isSubset(of: Set(disposition.deletions)) else {
       throw RecipeDispositionError.invalidCommand
     }
-    let existing = try context.fetch(FetchDescriptor<RecipeDeletionResolutionRecord>()).filter { IDs.contains($0.id) }
+    let existing = try context.fetch(RecipeDeletionResolutionRecord.request()).filter { IDs.contains($0.id) }
     guard existing.allSatisfy({ row in
       row.recipeID == command.recipeID.rawValue && row.kitchenID == command.kitchenID.rawValue
         && row.restoredAt == command.restoredAt
@@ -67,7 +67,7 @@ extension SwiftDataRecipeOrganizationRepository {
 
   public func historySaveWasAccepted(_ command: RecipeSaveCommand, in scope: RecipeOrganizationHistoryScope)
     throws -> Bool {
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     try validateHistoryScope(scope, context: context)
     guard command.recipe.kitchenID == scope.kitchenID else { throw RecipeOrganizationHistoryError.invalidScope }
     let matches = try historyReceipts(in: scope.kitchenID, context: context).filter {
@@ -88,7 +88,7 @@ extension SwiftDataRecipeOrganizationRepository {
     guard let intent = change.recipeAuthority, token.scope == scope.identity else {
       throw RecipeOrganizationHistoryError.invalidScope
     }
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     let snapshot = try RecipeHistoryAuthoritySnapshot(recipeID: intent.recipeID, kitchenID: scope.kitchenID,
                                                        context: context)
     let receipts = try historyReceipts(in: scope.kitchenID, context: context)
@@ -109,7 +109,7 @@ extension SwiftDataRecipeOrganizationRepository {
 
   // The outer context owns the receipt and all domain rows in one transaction.
   func commitAuthorityHistory(_ delivery: RecipeOrganizationHistoryDelivery, save: RecipeSaveCommand?,
-                              receipts: [RecipeOrganizationHistoryReceipt], context: ModelContext)
+                              receipts: [RecipeOrganizationHistoryReceipt], context: NSManagedObjectContext)
     throws -> RecipeOrganizationHistoryReceipt {
     let scope = delivery.scope
     guard let change = delivery.change.recipeAuthority, delivery.token.scope == scope.identity,
@@ -159,14 +159,14 @@ extension SwiftDataRecipeOrganizationRepository {
 
   func authorityHistoryIsEligible(_ change: RecipeAuthorityHistoryChange, scope: RecipeOrganizationHistoryScope,
                                   token: OrganizationHistoryToken, receipts: [RecipeOrganizationHistoryReceipt],
-                                  context: ModelContext) throws -> Bool {
+                                  context: NSManagedObjectContext) throws -> Bool {
     guard let snapshot = try RecipeHistoryAuthoritySnapshot(recipeID: change.recipeID, kitchenID: scope.kitchenID,
                                                             context: context) else { return false }
     return try snapshot.data == foldedAuthorityHistoryWitness(change, token: token, receipts: receipts)
   }
 
   func authorityHistorySnapshot(
-    _ recipeID: Recipe.ID, scope: RecipeOrganizationHistoryScope, context: ModelContext
+    _ recipeID: Recipe.ID, scope: RecipeOrganizationHistoryScope, context: NSManagedObjectContext
   ) throws -> RecipeHistoryAuthoritySnapshot {
     try validateHistoryScope(scope, context: context)
     guard let snapshot = try RecipeHistoryAuthoritySnapshot(recipeID: recipeID, kitchenID: scope.kitchenID,
@@ -223,8 +223,8 @@ extension SwiftDataRecipeOrganizationRepository {
 
   private func applyAuthorityHistory(_ operation: RecipeAuthorityHistoryIntent, change: RecipeAuthorityHistoryChange,
                                      snapshot: RecipeHistoryAuthoritySnapshot, save: RecipeSaveCommand?,
-                                     context: ModelContext) throws {
-    let repository = SwiftDataRecipeRepository(context: context)
+                                     context: NSManagedObjectContext) throws {
+    let repository = CoreDataRecipeRepository(context: context)
     let witness = snapshot.witness
     switch operation {
     case let .save(id):

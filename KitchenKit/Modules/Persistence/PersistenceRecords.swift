@@ -2,50 +2,55 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 
 // These records are storage representations, not objects used to create new
 // domain entities. Their initializers therefore copy already-validated values
 // and preserve UUIDs supplied by the domain, an import, or synchronization; they
 // must not generate replacement identities. Construction and validation belong
 // to domain/application workflows, while the repository is the only code that
-// maps those values into these deliberately boring setters. The property-level
-// values below are CloudKit schema defaults, required for every nonoptional
-// attribute. App construction always replaces them through these initializers;
+// maps those values into these deliberately boring setters. The model and its loader
+// supply defaults for every required attribute. App construction always replaces them through these initializers;
 // they are not domain defaults or permission to invent missing synchronized
-// data. SwiftData still gives every record an internal identity, but that
+// data. Core Data still gives every record an internal identity, but that
 // implementation detail never crosses into KitchenKit's Domain responsibility.
 
-@Model final class KitchenRecord {
-  var id: UUID = UUID()
-  var name: String = ""
+@objc(KitchenRecord)
+final class KitchenRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var name: String
 
-  init(id: UUID, name: String) {
+  convenience init(id: UUID, name: String) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.name = name
   }
 }
 
 /// Additive V4 ownership evidence for a published Kitchen record.
-@Model final class KitchenOwnershipRecord {
-  var id: UUID = UUID()
-  var kitchenID: UUID = UUID()
-  var ownerID: String = ""
+@objc(KitchenOwnershipRecord)
+final class KitchenOwnershipRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var kitchenID: UUID
+  @NSManaged var ownerID: String
 
-  init(id: UUID, kitchenID: UUID, ownerID: String) {
+  convenience init(id: UUID, kitchenID: UUID, ownerID: String) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.kitchenID = kitchenID
     self.ownerID = ownerID
   }
 }
 
-@Model final class RecipeRecord {
-  var id: UUID = UUID()
-  var kitchenID: UUID = UUID()
-  var currentRevisionID: UUID = UUID()
+@objc(RecipeRecord)
+final class RecipeRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var kitchenID: UUID
+  @NSManaged var currentRevisionID: UUID
 
-  init(id: UUID, kitchenID: UUID, currentRevisionID: UUID) {
+  convenience init(id: UUID, kitchenID: UUID, currentRevisionID: UUID) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.kitchenID = kitchenID
     self.currentRevisionID = currentRevisionID
@@ -57,13 +62,15 @@ import SwiftData
 /// Records are append-only. A recipe remains deleted while any marker lacks an
 /// explicit resolution, so a disconnected edit cannot accidentally masquerade
 /// as a deliberate restore.
-@Model final class RecipeDeletionRecord {
-  var id: UUID = UUID()
-  var recipeID: UUID = UUID()
-  var kitchenID: UUID = UUID()
-  var deletedAt: Date?
+@objc(RecipeDeletionRecord)
+final class RecipeDeletionRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var recipeID: UUID
+  @NSManaged var kitchenID: UUID
+  @NSManaged var deletedAt: Date?
 
-  init(id: UUID, recipeID: UUID, kitchenID: UUID, deletedAt: Date? = nil) {
+  convenience init(id: UUID, recipeID: UUID, kitchenID: UUID, deletedAt: Date? = nil) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.recipeID = recipeID
     self.kitchenID = kitchenID
@@ -75,17 +82,19 @@ import SwiftData
 ///
 /// Keeping the marker and its resolution makes the outcome convergent even if
 /// CloudKit delivers them out of order or repeats either row.
-@Model final class RecipeDeletionResolutionRecord {
-  var id: UUID = UUID()
-  var deletionID: UUID = UUID()
-  var recipeID: UUID = UUID()
-  var kitchenID: UUID?
-  var restoredAt: Date?
+@objc(RecipeDeletionResolutionRecord)
+final class RecipeDeletionResolutionRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var deletionID: UUID
+  @NSManaged var recipeID: UUID
+  @NSManaged var kitchenID: UUID?
+  @NSManaged var restoredAt: Date?
 
-  init(
+  convenience init(
     id: UUID, deletionID: UUID, recipeID: UUID,
     kitchenID: UUID? = nil, restoredAt: Date? = nil
   ) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.deletionID = deletionID
     self.recipeID = recipeID
@@ -94,32 +103,46 @@ import SwiftData
   }
 }
 
-@Model final class RecipeRevisionRecord {
-  var id: UUID = UUID()
-  var recipeID: UUID = UUID()
-  var revisionNumber: Int = 0
-  var title: String = ""
-  var summary: String?
-  var authorName: String?
-  var contentLanguage: String?
-  var sourceData: Data?
-  var claimsData: Data?
-  var componentsData: Data?
-  var componentMergeSourcesData: Data?
-  var yieldData: Data?
-  var prepSeconds: Int?
-  var cookSeconds: Int?
-  var totalSeconds: Int?
-  var cuisinesData: Data = Data()
-  var categoriesData: Data = Data()
-  var keywordsData: Data = Data()
+@objc(RecipeRevisionRecord)
+final class RecipeRevisionRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var recipeID: UUID
+  @NSManaged var revisionNumber: Int
+  @NSManaged var title: String
+  @NSManaged var summary: String?
+  @NSManaged var authorName: String?
+  @NSManaged var contentLanguage: String?
+  @NSManaged var sourceData: Data?
+  @NSManaged var claimsData: Data?
+  @NSManaged var componentsData: Data?
+  @NSManaged var componentMergeSourcesData: Data?
+  @NSManaged var yieldData: Data?
+  @objc(prepSeconds) @NSManaged private var prepSecondsNumber: NSNumber?
+  var prepSeconds: Int? {
+    get { prepSecondsNumber?.intValue }
+    set { prepSecondsNumber = newValue.map(NSNumber.init(value:)) }
+  }
+  @objc(cookSeconds) @NSManaged private var cookSecondsNumber: NSNumber?
+  var cookSeconds: Int? {
+    get { cookSecondsNumber?.intValue }
+    set { cookSecondsNumber = newValue.map(NSNumber.init(value:)) }
+  }
+  @objc(totalSeconds) @NSManaged private var totalSecondsNumber: NSNumber?
+  var totalSeconds: Int? {
+    get { totalSecondsNumber?.intValue }
+    set { totalSecondsNumber = newValue.map(NSNumber.init(value:)) }
+  }
+  @NSManaged var cuisinesData: Data
+  @NSManaged var categoriesData: Data
+  @NSManaged var keywordsData: Data
 
-  init(
+  convenience init(
     id: UUID, recipeID: UUID, revisionNumber: Int, title: String, summary: String?,
     authorName: String?, contentLanguage: String?, sourceData: Data?, claimsData: Data? = nil, yieldData: Data?,
     prepSeconds: Int?, cookSeconds: Int?,
     totalSeconds: Int?, cuisinesData: Data, categoriesData: Data, keywordsData: Data
   ) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.recipeID = recipeID
     self.revisionNumber = revisionNumber
@@ -139,21 +162,21 @@ import SwiftData
   }
 }
 
-@Model final class RecipeMediaRecord {
-  var id: UUID = UUID()
-  var revisionID: UUID = UUID()
-  var sortIndex: Int = 0
-  var role: String = ""
-  var assetName: String = ""
-  // Avoid the iOS accessibility runtime's property name while retaining the
-  // original on-disk field name for existing V1 stores.
-  @Attribute(originalName: "accessibilityLabel")
-  var mediaAccessibilityLabel: String?
+@objc(RecipeMediaRecord)
+final class RecipeMediaRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var revisionID: UUID
+  @NSManaged var sortIndex: Int
+  @NSManaged var role: String
+  @NSManaged var assetName: String
+  // Avoid colliding with the iOS accessibility runtime.
+  @NSManaged var mediaAccessibilityLabel: String?
 
-  init(
+  convenience init(
     id: UUID, revisionID: UUID, sortIndex: Int, role: String, assetName: String,
     accessibilityLabel: String?
   ) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.revisionID = revisionID
     self.sortIndex = sortIndex
@@ -163,19 +186,21 @@ import SwiftData
   }
 }
 
-@Model final class EquipmentRecord {
-  var id: UUID = UUID()
-  var revisionID: UUID = UUID()
-  var sortIndex: Int = 0
-  var originalText: String = ""
-  var quantityData: Data?
-  var name: String = ""
-  var isOptional: Bool = false
+@objc(EquipmentRecord)
+final class EquipmentRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var revisionID: UUID
+  @NSManaged var sortIndex: Int
+  @NSManaged var originalText: String
+  @NSManaged var quantityData: Data?
+  @NSManaged var name: String
+  @NSManaged var isOptional: Bool
 
-  init(
+  convenience init(
     id: UUID, revisionID: UUID, sortIndex: Int, originalText: String, quantityData: Data?,
     name: String, isOptional: Bool
   ) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.revisionID = revisionID
     self.sortIndex = sortIndex
@@ -186,13 +211,15 @@ import SwiftData
   }
 }
 
-@Model final class IngredientSectionRecord {
-  var id: UUID = UUID()
-  var revisionID: UUID = UUID()
-  var sortIndex: Int = 0
-  var title: String?
+@objc(IngredientSectionRecord)
+final class IngredientSectionRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var revisionID: UUID
+  @NSManaged var sortIndex: Int
+  @NSManaged var title: String?
 
-  init(id: UUID, revisionID: UUID, sortIndex: Int, title: String?) {
+  convenience init(id: UUID, revisionID: UUID, sortIndex: Int, title: String?) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.revisionID = revisionID
     self.sortIndex = sortIndex
@@ -200,31 +227,33 @@ import SwiftData
   }
 }
 
-@Model final class RecipeIngredientRecord {
-  var id: UUID = UUID()
-  var sectionID: UUID = UUID()
-  var sortIndex: Int = 0
-  var originalText: String = ""
-  var presentationMode: String = ""
-  var customDisplayText: String?
-  var quantityData: Data?
-  var unitText: String?
-  var packageData: Data?
-  var ingredientText: String?
-  var preparation: String?
-  var note: String?
-  var isOptional: Bool = false
-  var scalingBehavior: String = ""
-  var parseState: String = ""
-  var alternativeData: Data?
+@objc(RecipeIngredientRecord)
+final class RecipeIngredientRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var sectionID: UUID
+  @NSManaged var sortIndex: Int
+  @NSManaged var originalText: String
+  @NSManaged var presentationMode: String
+  @NSManaged var customDisplayText: String?
+  @NSManaged var quantityData: Data?
+  @NSManaged var unitText: String?
+  @NSManaged var packageData: Data?
+  @NSManaged var ingredientText: String?
+  @NSManaged var preparation: String?
+  @NSManaged var note: String?
+  @NSManaged var isOptional: Bool
+  @NSManaged var scalingBehavior: String
+  @NSManaged var parseState: String
+  @NSManaged var alternativeData: Data?
 
-  init(
+  convenience init(
     id: UUID, sectionID: UUID, sortIndex: Int, originalText: String,
     presentationMode: String, customDisplayText: String?,
     quantityData: Data?, unitText: String?, packageData: Data?, ingredientText: String?,
     preparation: String?, note: String?, isOptional: Bool, scalingBehavior: String,
     parseState: String, alternativeData: Data? = nil
   ) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.sectionID = sectionID
     self.sortIndex = sortIndex
@@ -244,13 +273,15 @@ import SwiftData
   }
 }
 
-@Model final class InstructionSectionRecord {
-  var id: UUID = UUID()
-  var revisionID: UUID = UUID()
-  var sortIndex: Int = 0
-  var title: String?
+@objc(InstructionSectionRecord)
+final class InstructionSectionRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var revisionID: UUID
+  @NSManaged var sortIndex: Int
+  @NSManaged var title: String?
 
-  init(id: UUID, revisionID: UUID, sortIndex: Int, title: String?) {
+  convenience init(id: UUID, revisionID: UUID, sortIndex: Int, title: String?) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.revisionID = revisionID
     self.sortIndex = sortIndex
@@ -258,19 +289,25 @@ import SwiftData
   }
 }
 
-@Model final class InstructionStepRecord {
-  var id: UUID = UUID()
-  var sectionID: UUID = UUID()
-  var sortIndex: Int = 0
-  var name: String?
-  var text: String = ""
-  var durationSeconds: Int?
-  var temperatureData: Data?
+@objc(InstructionStepRecord)
+final class InstructionStepRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var sectionID: UUID
+  @NSManaged var sortIndex: Int
+  @NSManaged var name: String?
+  @NSManaged var text: String
+  @objc(durationSeconds) @NSManaged private var durationSecondsNumber: NSNumber?
+  var durationSeconds: Int? {
+    get { durationSecondsNumber?.intValue }
+    set { durationSecondsNumber = newValue.map(NSNumber.init(value:)) }
+  }
+  @NSManaged var temperatureData: Data?
 
-  init(
+  convenience init(
     id: UUID, sectionID: UUID, sortIndex: Int, name: String?, text: String, durationSeconds: Int?,
     temperatureData: Data?
   ) {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.sectionID = sectionID
     self.sortIndex = sortIndex

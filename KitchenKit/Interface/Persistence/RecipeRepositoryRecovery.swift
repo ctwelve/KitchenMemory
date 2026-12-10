@@ -2,10 +2,10 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 
-extension SwiftDataRecipeRepository {
+extension CoreDataRecipeRepository {
   /// Reads unavailable or invalid authority and independently decodable recovery payloads.
   /// Competing Selections use reconciliation; malformed payloads are not offered as recovered content.
   public func recoveryRecipes(in kitchenID: Kitchen.ID) throws -> [RecipeRecovery] {
@@ -26,24 +26,26 @@ extension SwiftDataRecipeRepository {
       try RecipeAuthorityFrontierCodec.decode(formatVersion: $0.frontierFormatVersion, data: $0.frontierData)
         .revisionHeads.map(\.rawValue)
     })
-    var referenced = Set(try context.fetch(FetchDescriptor<RecipeMediaRecord>()).map(\.revisionID))
-    referenced.formUnion(try context.fetch(FetchDescriptor<RecipeImagePayloadRecord>()).map(\.revisionID))
-    referenced.formUnion(try context.fetch(FetchDescriptor<EquipmentRecord>()).map(\.revisionID))
-    referenced.formUnion(try context.fetch(FetchDescriptor<IngredientSectionRecord>()).map(\.revisionID))
-    referenced.formUnion(try context.fetch(FetchDescriptor<InstructionSectionRecord>()).map(\.revisionID))
+    var referenced = Set(try context.fetch(RecipeMediaRecord.request()).map(\.revisionID))
+    referenced.formUnion(try context.fetch(RecipeImagePayloadRecord.request()).map(\.revisionID))
+    referenced.formUnion(try context.fetch(EquipmentRecord.request()).map(\.revisionID))
+    referenced.formUnion(try context.fetch(IngredientSectionRecord.request()).map(\.revisionID))
+    referenced.formUnion(try context.fetch(InstructionSectionRecord.request()).map(\.revisionID))
     return !revisions.isDisjoint(with: referenced)
   }
 
   private func recoveryPayloads(id: Recipe.ID, kitchenID: Kitchen.ID) throws -> [RecipeRevision] {
     let identifier = id.rawValue
-    let owners = try context.fetch(FetchDescriptor<RecipeRecord>(predicate: #Predicate { $0.id == identifier }))
-    let saves = try context.fetch(FetchDescriptor<RecipeSaveRecord>(
-      predicate: #Predicate { $0.recipeID == identifier }
+    let owners = try context.fetch(RecipeRecord.request(
+      predicate: NSPredicate(format: "id == %@", identifier as NSUUID)
+    ))
+    let saves = try context.fetch(RecipeSaveRecord.request(
+      predicate: NSPredicate(format: "recipeID == %@", identifier as NSUUID)
     ))
     guard owners.allSatisfy({ $0.kitchenID == kitchenID.rawValue }),
           saves.allSatisfy({ $0.kitchenID == kitchenID.rawValue }) else { return [] }
-    let records = try context.fetch(FetchDescriptor<RecipeRevisionRecord>(
-      predicate: #Predicate { $0.recipeID == identifier }
+    let records = try context.fetch(RecipeRevisionRecord.request(
+      predicate: NSPredicate(format: "recipeID == %@", identifier as NSUUID)
     ))
     return Dictionary(grouping: records, by: \.id).values.compactMap { records in
       let values = records.compactMap { try? domainRevision(from: $0) }

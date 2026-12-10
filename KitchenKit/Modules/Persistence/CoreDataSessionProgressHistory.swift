@@ -2,14 +2,14 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 import UndoKit
 
-extension SwiftDataRecipeOrganizationRepository {
+extension CoreDataRecipeOrganizationRepository {
   public func historySessionIDs(in scope: RecipeOrganizationHistoryScope, generation: UUID)
     throws -> Set<CookingSession.ID> {
-    Set(try historyReceipts(in: scope.kitchenID, context: ModelContext(container)).compactMap {
+    Set(try historyReceipts(in: scope.kitchenID, context: container.newSiblingContext()).compactMap {
       $0.delivery.scope == scope && $0.delivery.token.generation == generation
         ? $0.delivery.change.sessionID : nil
     })
@@ -18,7 +18,7 @@ extension SwiftDataRecipeOrganizationRepository {
   public func prepareHistoryProgress(
     _ sessionID: CookingSession.ID, to progress: SessionProgress, in scope: RecipeOrganizationHistoryScope
   ) throws -> RecipeOrganizationHistoryChange? {
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     try validateHistoryScope(scope, context: context)
     let (evidence, session) = try editableHistorySession(sessionID, scope: scope, context: context)
     let before = try historyProgress(progress.target, in: session)
@@ -31,7 +31,7 @@ extension SwiftDataRecipeOrganizationRepository {
   public func prepareHistoryScale(
     _ sessionID: CookingSession.ID, to scale: SessionWorkingScale, in scope: RecipeOrganizationHistoryScope
   ) throws -> RecipeOrganizationHistoryChange? {
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     try validateHistoryScope(scope, context: context)
     let (evidence, session) = try editableHistorySession(sessionID, scope: scope, context: context)
     guard let before = session.workingScale else { throw RecipeOrganizationHistoryError.ineligible }
@@ -44,7 +44,7 @@ extension SwiftDataRecipeOrganizationRepository {
   public func prepareHistoryOutcome(
     _ sessionID: CookingSession.ID, to outcome: SessionOutcome?, in scope: RecipeOrganizationHistoryScope
   ) throws -> RecipeOrganizationHistoryChange? {
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     try validateHistoryScope(scope, context: context)
     let (evidence, session) = try editableHistorySession(sessionID, scope: scope, context: context)
     guard session.outcome != outcome else { return nil }
@@ -59,7 +59,7 @@ extension SwiftDataRecipeOrganizationRepository {
     guard token.scope == scope.identity, let sessionID = change.sessionID else {
       throw RecipeOrganizationHistoryError.invalidScope
     }
-    let repository = SwiftDataCookingSessionRepository(modelContainer: container)
+    let repository = CoreDataCookingSessionRepository(modelContainer: container)
     guard let evidence = try repository.evidence(id: sessionID) else {
       throw RecipeOrganizationHistoryError.ineligible
     }
@@ -67,7 +67,7 @@ extension SwiftDataRecipeOrganizationRepository {
     let command = RecipeOrganizationCommand(id: token.command, kitchenID: scope.kitchenID,
       authoredAt: now, folders: [], tags: [])
     if let disposition = change.sessionDisposition {
-      let receipts = try historyReceipts(in: scope.kitchenID, context: ModelContext(container))
+      let receipts = try historyReceipts(in: scope.kitchenID, context: container.newSiblingContext())
       let frozen = try prepareDispositionEvidence(disposition, token: OrganizationHistoryToken(token), command: command,
         evidence: evidence, receipts: receipts)
       return RecipeOrganizationHistoryDelivery(scope: scope, token: OrganizationHistoryToken(token), memberID: memberID,
@@ -88,7 +88,7 @@ extension SwiftDataRecipeOrganizationRepository {
   }
 
   func commitSessionHistory(_ delivery: RecipeOrganizationHistoryDelivery, recovery: Bool,
-                            receipts: [RecipeOrganizationHistoryReceipt], context: ModelContext,
+                            receipts: [RecipeOrganizationHistoryReceipt], context: NSManagedObjectContext,
                             photos: [SessionPhotoInput])
     throws -> RecipeOrganizationHistoryReceipt {
     try validateHistoryScope(delivery.scope, context: context)
@@ -118,7 +118,7 @@ extension SwiftDataRecipeOrganizationRepository {
   private func applySessionHistoryFact(
     _ delivery: RecipeOrganizationHistoryDelivery, evidence: inout SessionEvidence,
     session: CookingSessionProjection,
-    transactionContext: (model: ModelContext, receipts: [RecipeOrganizationHistoryReceipt]), photos: [SessionPhotoInput]
+    transactionContext: (model: NSManagedObjectContext, receipts: [RecipeOrganizationHistoryReceipt]), photos: [SessionPhotoInput]
   ) throws {
     guard session.lifecycle == .active, session.disposition == .ordinary,
           let frozen = delivery.sessionFact, delivery.sessionDispositionEvidence == nil,
@@ -168,11 +168,11 @@ extension SwiftDataRecipeOrganizationRepository {
     })
     let records = try transaction.records()
     try records.validateForPersistence()
-    SwiftDataCookingSessionRepository(context: context).insert(records)
+    CoreDataCookingSessionRepository(context: context).insert(records)
   }
 
   private func saveSessionHistoryReceipt(
-    _ delivery: RecipeOrganizationHistoryDelivery, evidence: SessionEvidence, recovery: Bool, context: ModelContext
+    _ delivery: RecipeOrganizationHistoryDelivery, evidence: SessionEvidence, recovery: Bool, context: NSManagedObjectContext
   ) throws -> RecipeOrganizationHistoryReceipt {
     let receipt = RecipeOrganizationHistoryReceipt(delivery: delivery,
       afterWitness: try sessionHistoryWitness(evidence))
@@ -190,7 +190,7 @@ extension SwiftDataRecipeOrganizationRepository {
 
   func sessionHistoryIsEligible(_ change: RecipeOrganizationHistoryChange, scope: RecipeOrganizationHistoryScope,
                                 token: OrganizationHistoryToken, receipts: [RecipeOrganizationHistoryReceipt],
-                                context: ModelContext) throws -> Bool {
+                                context: NSManagedObjectContext) throws -> Bool {
     guard let sessionID = change.sessionID else { return false }
     // Same-generation disposition compensation can hide an otherwise intact
     // Session and its later editable groups. Only folded accepted evidence can
@@ -223,7 +223,7 @@ extension SwiftDataRecipeOrganizationRepository {
   }
 
   private func editableHistorySession(_ id: CookingSession.ID, scope: RecipeOrganizationHistoryScope,
-                                      context: ModelContext) throws -> (SessionEvidence, CookingSessionProjection) {
+                                      context: NSManagedObjectContext) throws -> (SessionEvidence, CookingSessionProjection) {
     let (evidence, session) = try readableHistorySession(id, scope: scope, context: context)
     guard session.lifecycle == .active, session.disposition == .ordinary, session.conflicts.isEmpty else {
       throw RecipeOrganizationHistoryError.ineligible
@@ -232,8 +232,8 @@ extension SwiftDataRecipeOrganizationRepository {
   }
 
   func readableHistorySession(_ id: CookingSession.ID, scope: RecipeOrganizationHistoryScope,
-                              context: ModelContext) throws -> (SessionEvidence, CookingSessionProjection) {
-    let repository = SwiftDataCookingSessionRepository(context: context)
+                              context: NSManagedObjectContext) throws -> (SessionEvidence, CookingSessionProjection) {
+    let repository = CoreDataCookingSessionRepository(context: context)
     guard let evidence = try repository.evidence(id: id),
           evidence.roots.allSatisfy({ $0.kitchenID == scope.kitchenID }),
           case let .session(session) = try repository.session(id: id) else {

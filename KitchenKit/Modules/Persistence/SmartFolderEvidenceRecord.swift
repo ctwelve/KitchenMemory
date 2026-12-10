@@ -3,18 +3,20 @@
 // SPDX-License-Identifier: MIT
 
 import CryptoKit
+import CoreData
 import Foundation
-import SwiftData
 
-@Model final class SmartFolderEvidenceRecord {
-  var id: UUID = UUID()
-  var folderID: UUID = UUID()
-  var kitchenID: UUID = UUID()
-  var formatVersion: Int = 1
-  var payload: Data = Data()
-  var digest: Data = Data()
+@objc(SmartFolderEvidenceRecord)
+final class SmartFolderEvidenceRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var folderID: UUID
+  @NSManaged var kitchenID: UUID
+  @NSManaged var formatVersion: Int
+  @NSManaged var payload: Data
+  @NSManaged var digest: Data
 
-  init(_ operation: SmartFolderOperation, in kitchenID: Kitchen.ID) throws {
+  convenience init(_ operation: SmartFolderOperation, in kitchenID: Kitchen.ID) throws {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = operation.id.rawValue
     self.folderID = operation.folderID.rawValue
     self.kitchenID = kitchenID.rawValue

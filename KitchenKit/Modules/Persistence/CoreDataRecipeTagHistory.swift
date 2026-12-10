@@ -2,16 +2,16 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 import UndoKit
 
-extension SwiftDataRecipeOrganizationRepository {
+extension CoreDataRecipeOrganizationRepository {
   public func prepareHistoryTags(_ recipeIDs: Set<Recipe.ID>, tagID: Tag.ID, adding: Bool,
                                  in scope: RecipeOrganizationHistoryScope) throws -> RecipeOrganizationHistoryChange? {
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     try validateHistoryScope(scope, context: context)
-    let tags = try SwiftDataTagRepository(modelContainer: container).library(in: scope.kitchenID, context: context)
+    let tags = try CoreDataTagRepository(modelContainer: container).library(in: scope.kitchenID, context: context)
     try requireHistoryTag(tagID, tags: tags)
     let projection = TagProjection(evidence: try OrganizationEvidence(
       tags.actions, checkpoints: tags.checkpointEvidence))
@@ -33,8 +33,8 @@ extension SwiftDataRecipeOrganizationRepository {
     guard token.scope == scope.identity, let intent = change.tagChange else {
       throw RecipeOrganizationHistoryError.invalidScope
     }
-    let context = ModelContext(container)
-    let tags = try SwiftDataTagRepository(modelContainer: container).library(in: scope.kitchenID, context: context)
+    let context = container.newSiblingContext()
+    let tags = try CoreDataTagRepository(modelContainer: container).library(in: scope.kitchenID, context: context)
     let receipts = try historyReceipts(in: scope.kitchenID, context: context)
     let authoredAt = Date()
     let commands = try tagHistoryCommands(intent, token: OrganizationHistoryToken(token), scope: scope,
@@ -46,13 +46,13 @@ extension SwiftDataRecipeOrganizationRepository {
   }
 
   func commitTagHistory(_ delivery: RecipeOrganizationHistoryDelivery, recovery: Bool,
-                        receipts: [RecipeOrganizationHistoryReceipt], context: ModelContext)
+                        receipts: [RecipeOrganizationHistoryReceipt], context: NSManagedObjectContext)
     throws -> RecipeOrganizationHistoryReceipt {
     try validateHistoryScope(delivery.scope, context: context)
     guard let intent = delivery.change.tagChange, delivery.token.scope == delivery.scope.identity,
           delivery.command.id == delivery.token.command, delivery.command.kitchenID == delivery.scope.kitchenID,
           delivery.command.folders.isEmpty else { throw RecipeOrganizationHistoryError.invalidScope }
-    let tags = try SwiftDataTagRepository(modelContainer: container)
+    let tags = try CoreDataTagRepository(modelContainer: container)
       .library(in: delivery.scope.kitchenID, context: context)
     guard try tagHistoryIsEligible(intent, scope: delivery.scope, token: delivery.token, receipts: receipts,
       context: context) else { throw RecipeOrganizationHistoryError.ineligible }
@@ -73,7 +73,7 @@ extension SwiftDataRecipeOrganizationRepository {
       throw RecipeOrganizationHistoryError.ineligible
     }
     try accept(delivery.command, firstSave: nil, context: context)
-    let after = try SwiftDataTagRepository(modelContainer: container)
+    let after = try CoreDataTagRepository(modelContainer: container)
       .library(in: delivery.scope.kitchenID, context: context)
     let receipt = RecipeOrganizationHistoryReceipt(delivery: delivery,
       afterWitness: try tagBatchWitness(intent, tags: after, context: context))
@@ -89,8 +89,8 @@ extension SwiftDataRecipeOrganizationRepository {
 
   func tagHistoryIsEligible(_ intent: RecipeOrganizationTagHistoryChange, scope: RecipeOrganizationHistoryScope,
                             token: OrganizationHistoryToken, receipts: [RecipeOrganizationHistoryReceipt],
-                            context: ModelContext, allowHidden: Bool = false) throws -> Bool {
-    let tags = try SwiftDataTagRepository(modelContainer: container).library(in: scope.kitchenID, context: context)
+                            context: NSManagedObjectContext, allowHidden: Bool = false) throws -> Bool {
+    let tags = try CoreDataTagRepository(modelContainer: container).library(in: scope.kitchenID, context: context)
     guard tags.canonicalTagID(for: intent.tagID) == intent.tagID,
           !intent.members.isEmpty,
           Set(intent.members.map(\.recipeID)).count == intent.members.count,
@@ -161,7 +161,7 @@ extension SwiftDataRecipeOrganizationRepository {
   }
 
   private func tagBatchWitness(_ intent: RecipeOrganizationTagHistoryChange, tags: TagLibrary,
-                               context: ModelContext) throws -> Data {
+                               context: NSManagedObjectContext) throws -> Data {
     try OrganizationCoding.encode(TagHistoryBatchWitness(entries: intent.members.map { member in
       TagHistoryWitnessEntry(recipeID: member.recipeID,
         witness: try tagHistoryWitness(member.recipeID, tagID: intent.tagID, tags: tags, context: context))
@@ -169,7 +169,7 @@ extension SwiftDataRecipeOrganizationRepository {
   }
 
   private func tagHistoryWitness(_ recipeID: Recipe.ID, tagID: Tag.ID, tags: TagLibrary,
-                                 context: ModelContext) throws -> Data {
+                                 context: NSManagedObjectContext) throws -> Data {
     let evidence = try OrganizationEvidence(tags.actions, checkpoints: tags.checkpointEvidence)
     let projection = TagProjection(evidence: evidence)
     let pairAssignments = Set(evidence.actions.compactMap { action -> UUID? in
@@ -186,10 +186,10 @@ extension SwiftDataRecipeOrganizationRepository {
       }
     }.map(\.id))
     let recipe = recipeID.rawValue
-    let deletions = try context.fetch(FetchDescriptor<RecipeDeletionRecord>(
-      predicate: #Predicate { $0.recipeID == recipe }))
-    let restorations = try context.fetch(FetchDescriptor<RecipeDeletionResolutionRecord>(
-      predicate: #Predicate { $0.recipeID == recipe }))
+    let deletions = try context.fetch(RecipeDeletionRecord.request(
+      predicate: NSPredicate(format: "recipeID == %@", recipe as NSUUID)))
+    let restorations = try context.fetch(RecipeDeletionResolutionRecord.request(
+      predicate: NSPredicate(format: "recipeID == %@", recipe as NSUUID)))
     return try OrganizationCoding.encode(TagHistoryWitness(organization: evidence.receipts.filter {
       relevant.contains($0.id) || $0.register == "name:\(tagID.rawValue.uuidString)"
     }, deletions: RecipeHistoryAuthoritySnapshot.sorted(Set(deletions.map(\.id))),

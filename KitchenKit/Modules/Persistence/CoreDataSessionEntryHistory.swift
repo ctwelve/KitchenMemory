@@ -2,14 +2,14 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 
-extension SwiftDataRecipeOrganizationRepository {
+extension CoreDataRecipeOrganizationRepository {
   public func prepareHistoryEntry(
     _ sessionID: CookingSession.ID, operation: SessionEntryHistoryOperation, in scope: RecipeOrganizationHistoryScope
   ) throws -> RecipeOrganizationHistoryChange? {
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     try validateHistoryScope(scope, context: context)
     let (evidence, session) = try entryEditableHistorySession(sessionID, scope: scope, context: context)
     let intention = try entryHistoryValues(operation, session: session)
@@ -44,7 +44,7 @@ extension SwiftDataRecipeOrganizationRepository {
   }
 
   func entryEditableHistorySession(
-    _ id: CookingSession.ID, scope: RecipeOrganizationHistoryScope, context: ModelContext
+    _ id: CookingSession.ID, scope: RecipeOrganizationHistoryScope, context: NSManagedObjectContext
   ) throws -> (SessionEvidence, CookingSessionProjection) {
     let (evidence, session) = try readableHistorySession(id, scope: scope, context: context)
     guard session.lifecycle == .active, session.disposition == .ordinary else {

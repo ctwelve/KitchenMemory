@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: MIT
 
 import CryptoKit
+import CoreData
 import Foundation
-import SwiftData
 
 /// A compact commitment to the immutable command evidence. Required payload
 /// availability is established separately by the usual Recipe projector.
@@ -34,8 +34,8 @@ struct RecipeHistoryAuthoritySnapshot {
   let authority: AvailableRecipeAuthority
   let witness: RecipeHistoryAuthorityWitness
 
-  init?(recipeID: Recipe.ID, kitchenID: Kitchen.ID, context: ModelContext) throws {
-    let repository = SwiftDataRecipeRepository(context: context)
+  init?(recipeID: Recipe.ID, kitchenID: Kitchen.ID, context: NSManagedObjectContext) throws {
+    let repository = CoreDataRecipeRepository(context: context)
     guard let authority = try repository.recipeAuthority(id: recipeID) else { return nil }
     let available: AvailableRecipeAuthority
     switch authority {
@@ -44,14 +44,14 @@ struct RecipeHistoryAuthoritySnapshot {
     }
     guard available.recipe.kitchenID == kitchenID else { return nil }
     let rawID = recipeID.rawValue
-    let saves = try context.fetch(FetchDescriptor<RecipeSaveRecord>(
-      predicate: #Predicate { $0.recipeID == rawID }))
-    let selections = try context.fetch(FetchDescriptor<RecipeSelectionRecord>(
-      predicate: #Predicate { $0.recipeID == rawID }))
-    let deletions = try context.fetch(FetchDescriptor<RecipeDeletionRecord>(
-      predicate: #Predicate { $0.recipeID == rawID }))
-    let restorations = try context.fetch(FetchDescriptor<RecipeDeletionResolutionRecord>(
-      predicate: #Predicate { $0.recipeID == rawID }))
+    let saves = try context.fetch(RecipeSaveRecord.request(
+      predicate: NSPredicate(format: "recipeID == %@", rawID as NSUUID)))
+    let selections = try context.fetch(RecipeSelectionRecord.request(
+      predicate: NSPredicate(format: "recipeID == %@", rawID as NSUUID)))
+    let deletions = try context.fetch(RecipeDeletionRecord.request(
+      predicate: NSPredicate(format: "recipeID == %@", rawID as NSUUID)))
+    let restorations = try context.fetch(RecipeDeletionResolutionRecord.request(
+      predicate: NSPredicate(format: "recipeID == %@", rawID as NSUUID)))
     let deletionIDs = Set(deletions.map(\.id))
     let active = deletionIDs.subtracting(restorations.map(\.deletionID))
     let heads = Set(try repository.selectionHeads(for: recipeID))
@@ -124,9 +124,9 @@ protocol RecipeEditingAuthorityWitnessing: RecipeRepository {
   func editingAuthorityWitness(for recipeID: Recipe.ID, in kitchenID: Kitchen.ID) throws -> Data?
 }
 
-extension SwiftDataRecipeRepository: RecipeEditingAuthorityWitnessing {
+extension CoreDataRecipeRepository: RecipeEditingAuthorityWitnessing {
   func editingAuthorityWitness(for recipeID: Recipe.ID, in kitchenID: Kitchen.ID) throws -> Data? {
     try RecipeHistoryAuthoritySnapshot(recipeID: recipeID, kitchenID: kitchenID,
-                                       context: ModelContext(context.container))?.data
+                                       context: context.newSiblingContext())?.data
   }
 }

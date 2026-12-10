@@ -2,12 +2,12 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 
-extension SwiftDataRecipeOrganizationRepository {
+extension CoreDataRecipeOrganizationRepository {
   func appendHistoryReceipt(_ receipt: RecipeOrganizationHistoryReceipt, recovery: Bool,
-                            context: ModelContext) throws {
+                            context: NSManagedObjectContext) throws {
     let delivery = receipt.delivery
     let receiptID = recovery ? delivery.token.recoveryReceiptID : delivery.token.receiptID
     let action = OrganizationAction(id: receiptID, authoredAt: delivery.command.authoredAt,
@@ -24,7 +24,7 @@ extension SwiftDataRecipeOrganizationRepository {
       recipeID: { _ in nil })
   }
 
-  func historyReceipts(in kitchenID: Kitchen.ID, context: ModelContext, recovery: Bool = false)
+  func historyReceipts(in kitchenID: Kitchen.ID, context: NSManagedObjectContext, recovery: Bool = false)
     throws -> [RecipeOrganizationHistoryReceipt] {
     let snapshot = try historyReceiptStore(recovery: recovery).load(in: kitchenID, context: context)
     guard snapshot.checkpoints.isEmpty else { throw RecipeOrganizationHistoryError.invalidEvidence }
@@ -41,7 +41,7 @@ extension SwiftDataRecipeOrganizationRepository {
 
   func validAuthorityAnchor(_ anchor: RecipeAuthorityHistoryChange, seen: inout Set<UUID>,
                             receipt: RecipeOrganizationHistoryReceipt, receipts: [RecipeOrganizationHistoryReceipt],
-                            context: ModelContext) throws -> Bool {
+                            context: NSManagedObjectContext) throws -> Bool {
     guard seen.insert(anchor.anchorID).inserted else { return true }
     return try authorityHistoryIsEligible(anchor, scope: receipt.delivery.scope, token: receipt.delivery.token,
       receipts: receipts, context: context)

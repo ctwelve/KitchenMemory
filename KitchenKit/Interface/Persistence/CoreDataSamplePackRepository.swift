@@ -2,38 +2,38 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 
 /// One local transaction uses ordinary Recipe Save, Delete, Restore, Folder and Tag acceptance.
 @MainActor
-public final class SwiftDataSamplePackRepository: SamplePackRepository {
-  private let container: ModelContainer
+public final class CoreDataSamplePackRepository: SamplePackRepository {
+  private let container: NSPersistentContainer
   private var receipts: OrganizationStore<SamplePackReceipt> {
     OrganizationStore(modelContainer: container, namespace: "sample-pack", recipeID: { _ in nil })
   }
 
   /// Binds the shared container used for Recipe authority, organization, and sample-pack receipts.
-  public init(modelContainer: ModelContainer) { container = modelContainer }
+  public init(modelContainer: NSPersistentContainer) { container = modelContainer }
 
   /// Reads accepted pack intent and counts installed, edited, deleted, and unavailable sample identities.
   /// Only complete unchanged Recipes qualify for the returned removal set.
   public func status(in kitchenID: Kitchen.ID, samples: [StoredRecipe]) throws -> SamplePackStatus {
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     return try status(in: kitchenID, samples: samples, context: context)
   }
 
-  private func evidence(in kitchenID: Kitchen.ID, context: ModelContext) throws
+  private func evidence(in kitchenID: Kitchen.ID, context: NSManagedObjectContext) throws
     -> OrganizationEvidence<SamplePackReceipt> {
     let snapshot = try receipts.load(in: kitchenID, context: context)
     guard snapshot.checkpoints.isEmpty else { throw FolderError.invalidEvidence }
     return try OrganizationEvidence(snapshot.actions)
   }
 
-  private func status(in kitchenID: Kitchen.ID, samples: [StoredRecipe], context: ModelContext) throws
+  private func status(in kitchenID: Kitchen.ID, samples: [StoredRecipe], context: NSManagedObjectContext) throws
     -> SamplePackStatus {
     try validate(samples, in: kitchenID)
-    let writer = SwiftDataRecipeRepository(context: context)
+    let writer = CoreDataRecipeRepository(context: context)
     let evidence = try evidence(in: kitchenID, context: context)
     let last = evidence.winner(in: evidence.actions)?.payload
     var installed = 0
@@ -83,7 +83,7 @@ public final class SwiftDataSamplePackRepository: SamplePackRepository {
       throw RecipeDispositionError.invalidCommand
     }
     let digest = try OrganizationCoding.digest(command)
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     try context.transaction {
       let evidence = try evidence(in: command.kitchenID, context: context)
       if let accepted = evidence.actions.first(where: { $0.id == command.id }) {
@@ -97,7 +97,7 @@ public final class SwiftDataSamplePackRepository: SamplePackRepository {
         (folderID, tagID) = try install(command, prior: prior, context: context)
       } else {
         let current = try status(in: command.kitchenID, samples: command.samples, context: context)
-        let writer = SwiftDataRecipeRepository(context: context)
+        let writer = CoreDataRecipeRepository(context: context)
         for id in command.removalIDs.intersection(current.removableIDs).sorted(by: order) {
           try writer.acceptDeletion(
             RecipeDeleteCommand(
@@ -114,10 +114,10 @@ public final class SwiftDataSamplePackRepository: SamplePackRepository {
     }
   }
 
-  private func install(_ command: SamplePackCommand, prior: SamplePackReceipt?, context: ModelContext) throws
+  private func install(_ command: SamplePackCommand, prior: SamplePackReceipt?, context: NSManagedObjectContext) throws
     -> (Folder.ID?, Tag.ID?) {
-    let folders = SwiftDataFolderRepository(modelContainer: container)
-    let tags = SwiftDataTagRepository(modelContainer: container)
+    let folders = CoreDataFolderRepository(modelContainer: container)
+    let tags = CoreDataTagRepository(modelContainer: container)
     let folderID = try folderTarget(command, prior: prior, context: context)
     let tagID = try tagTarget(command, prior: prior, context: context)
     let folderState = try folders.library(in: command.kitchenID, context: context)
@@ -142,9 +142,9 @@ public final class SwiftDataSamplePackRepository: SamplePackRepository {
     return (folderID, tagID)
   }
 
-  private func folderTarget(_ command: SamplePackCommand, prior: SamplePackReceipt?, context: ModelContext) throws
+  private func folderTarget(_ command: SamplePackCommand, prior: SamplePackReceipt?, context: NSManagedObjectContext) throws
     -> Folder.ID? {
-    let repository = SwiftDataFolderRepository(modelContainer: container)
+    let repository = CoreDataFolderRepository(modelContainer: container)
     let state = try repository.library(in: command.kitchenID, context: context)
     if prior?.enabled == true { return prior?.folderID.flatMap { state.canonicalFolderID(for: $0) } }
     let key = try OrganizationName(command.folderName).key
@@ -156,9 +156,9 @@ public final class SwiftDataSamplePackRepository: SamplePackRepository {
     return command.proposedFolderID
   }
 
-  private func tagTarget(_ command: SamplePackCommand, prior: SamplePackReceipt?, context: ModelContext) throws
+  private func tagTarget(_ command: SamplePackCommand, prior: SamplePackReceipt?, context: NSManagedObjectContext) throws
     -> Tag.ID? {
-    let repository = SwiftDataTagRepository(modelContainer: container)
+    let repository = CoreDataTagRepository(modelContainer: container)
     let state = try repository.library(in: command.kitchenID, context: context)
     if prior?.enabled == true { return prior?.tagID.flatMap { state.canonicalTagID(for: $0) } }
     let key = OrganizationName.comparisonKey(try TagName(command.tagName).value)
@@ -170,9 +170,9 @@ public final class SwiftDataSamplePackRepository: SamplePackRepository {
     return command.proposedTagID
   }
 
-  private func installRecipes(_ command: SamplePackCommand, explicitTransition: Bool, context: ModelContext) throws
+  private func installRecipes(_ command: SamplePackCommand, explicitTransition: Bool, context: NSManagedObjectContext) throws
     -> Set<Recipe.ID> {
-    let writer = SwiftDataRecipeRepository(context: context)
+    let writer = CoreDataRecipeRepository(context: context)
     var assigned: Set<Recipe.ID> = []
     let deleted = try writer.deletedRecipes(in: command.kitchenID)
     for sample in command.samples {

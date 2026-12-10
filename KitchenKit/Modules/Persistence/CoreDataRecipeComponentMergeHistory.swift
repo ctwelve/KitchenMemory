@@ -2,18 +2,18 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 import UndoKit
 
-extension SwiftDataRecipeOrganizationRepository: RecipeComponentMergeHistoryRepository {
+extension CoreDataRecipeOrganizationRepository: RecipeComponentMergeHistoryRepository {
   public func previewComponentMerge(
     _ component: Recipe.ID, in scope: RecipeOrganizationHistoryScope
   ) throws -> RecipeComponentMergePreview {
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     let source = try authorityHistorySnapshot(component, scope: scope, context: context)
     guard source.isVisible else { throw RecipeComponentMergeError.unavailable }
-    let repository = SwiftDataRecipeRepository(context: context)
+    let repository = CoreDataRecipeRepository(context: context)
     let dependentIDs = try repository.currentComponentDependents(of: component, in: scope.kitchenID)
     guard !dependentIDs.isEmpty else { throw RecipeComponentMergeError.noDependents }
     let id = UUID()
@@ -42,7 +42,7 @@ extension SwiftDataRecipeOrganizationRepository: RecipeComponentMergeHistoryRepo
       throw RecipeOrganizationHistoryError.invalidScope
     }
     let historyToken = OrganizationHistoryToken(token)
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     let receipts = try historyReceipts(in: scope.kitchenID, context: context)
     let expected = try expectedEvidence(for: merge, token: historyToken, receipts: receipts)
     let command = RecipeOrganizationCommand(id: token.command, kitchenID: scope.kitchenID,
@@ -53,7 +53,7 @@ extension SwiftDataRecipeOrganizationRepository: RecipeComponentMergeHistoryRepo
 
   func validRecipeHistoryAnchor(
     _ change: RecipeOrganizationHistoryChange, seen: inout Set<UUID>, receipt: RecipeOrganizationHistoryReceipt,
-    receipts: [RecipeOrganizationHistoryReceipt], context: ModelContext
+    receipts: [RecipeOrganizationHistoryReceipt], context: NSManagedObjectContext
   ) throws -> Bool? {
     if let merge = change.componentMerge {
       guard seen.insert(merge.plan.id).inserted else { return true }
@@ -66,7 +66,7 @@ extension SwiftDataRecipeOrganizationRepository: RecipeComponentMergeHistoryRepo
 
   func componentMergeIsEligible(
     _ plan: RecipeComponentMergePlan, scope: RecipeOrganizationHistoryScope, token: OrganizationHistoryToken,
-    receipts: [RecipeOrganizationHistoryReceipt], context: ModelContext
+    receipts: [RecipeOrganizationHistoryReceipt], context: NSManagedObjectContext
   ) throws -> Bool {
     let expected = try mergeWitnesses(plan, token: token, receipts: receipts)
     let actual = try plan.affected.compactMap {
@@ -76,7 +76,7 @@ extension SwiftDataRecipeOrganizationRepository: RecipeComponentMergeHistoryRepo
   }
 
   func commitComponentMerge(
-    _ delivery: RecipeOrganizationHistoryDelivery, receipts: [RecipeOrganizationHistoryReceipt], context: ModelContext
+    _ delivery: RecipeOrganizationHistoryDelivery, receipts: [RecipeOrganizationHistoryReceipt], context: NSManagedObjectContext
   ) throws -> RecipeOrganizationHistoryReceipt {
     let scope = delivery.scope
     let token = delivery.token
@@ -93,7 +93,7 @@ extension SwiftDataRecipeOrganizationRepository: RecipeComponentMergeHistoryRepo
           try OrganizationCoding.encode(data) == delivery.beforeWitness else {
       throw RecipeOrganizationHistoryError.ineligible
     }
-    let repository = SwiftDataRecipeRepository(context: context)
+    let repository = CoreDataRecipeRepository(context: context)
     let source = before[0]
     let dependents = try repository.currentComponentDependents(of: plan.component, in: scope.kitchenID)
     if change.step == .restore {
@@ -130,7 +130,7 @@ extension SwiftDataRecipeOrganizationRepository: RecipeComponentMergeHistoryRepo
   private func acceptMergeParent(
     _ member: RecipeComponentMergePlan.Parent, change: RecipeComponentMergeChange,
     snapshot: RecipeHistoryAuthoritySnapshot,
-    delivery: RecipeOrganizationHistoryDelivery, repository: SwiftDataRecipeRepository
+    delivery: RecipeOrganizationHistoryDelivery, repository: CoreDataRecipeRepository
   ) throws {
     let restoring = change.step == .restore
     guard snapshot.isVisible, snapshot.witness.revisionID == (restoring ? member.merged : member.original) else {

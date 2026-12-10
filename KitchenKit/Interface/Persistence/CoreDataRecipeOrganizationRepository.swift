@@ -2,21 +2,21 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 
 /// Owns the one local commit boundary for bulk organization and first-Save assignment.
 @MainActor
-public final class SwiftDataRecipeOrganizationRepository: RecipeOrganizationRepository {
-  let container: ModelContainer
+public final class CoreDataRecipeOrganizationRepository: RecipeOrganizationRepository {
+  let container: NSPersistentContainer
 
   /// Binds the shared container used for Folder, Tag, receipt, and optional first-Save acceptance.
-  public init(modelContainer: ModelContainer) { container = modelContainer }
+  public init(modelContainer: NSPersistentContainer) { container = modelContainer }
 
   /// Reconstructs the Kitchen's Folder and Tag organization from local evidence.
   public func load(in kitchenID: Kitchen.ID) throws -> RecipeOrganization {
-    try RecipeOrganization(folders: SwiftDataFolderRepository(modelContainer: container).library(in: kitchenID),
-                           tags: SwiftDataTagRepository(modelContainer: container).library(in: kitchenID))
+    try RecipeOrganization(folders: CoreDataFolderRepository(modelContainer: container).library(in: kitchenID),
+                           tags: CoreDataTagRepository(modelContainer: container).library(in: kitchenID))
   }
 
   /// Atomically accepts assignments, their batch receipt, and an optional zero-parent Recipe Save.
@@ -30,12 +30,12 @@ public final class SwiftDataRecipeOrganizationRepository: RecipeOrganizationRepo
         throw KitchenMemoryPersistenceError.invalidRecipeSaveCommand
       }
     }
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     try context.transaction { try accept(command, firstSave: firstSave, context: context) }
   }
 
-  func accept(_ command: RecipeOrganizationCommand, firstSave: RecipeSaveCommand?, context: ModelContext) throws {
-    if let firstSave { try SwiftDataRecipeRepository(context: context).accept(firstSave) }
+  func accept(_ command: RecipeOrganizationCommand, firstSave: RecipeSaveCommand?, context: NSManagedObjectContext) throws {
+    if let firstSave { try CoreDataRecipeRepository(context: context).accept(firstSave) }
     // A retained batch receipt rejects reuse with a changed selection or operation,
     // including an empty batch. Child receipts separately preserve causal retry behavior.
     let receipt = OrganizationAction(id: command.id, authoredAt: command.authoredAt, observed: [],
@@ -47,9 +47,9 @@ public final class SwiftDataRecipeOrganizationRepository: RecipeOrganizationRepo
       guard snapshot.checkpoints.isEmpty else { throw FolderError.invalidEvidence }
       _ = try OrganizationEvidence(snapshot.actions)
     }
-    let folders = SwiftDataFolderRepository(modelContainer: container)
+    let folders = CoreDataFolderRepository(modelContainer: container)
     try folders.append(command.folders, in: command.kitchenID, context: context)
-    let tags = SwiftDataTagRepository(modelContainer: container)
+    let tags = CoreDataTagRepository(modelContainer: container)
     try tags.append(command.tags, in: command.kitchenID, context: context)
   }
 }

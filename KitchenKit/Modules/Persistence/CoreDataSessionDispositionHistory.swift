@@ -2,15 +2,15 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 
-extension SwiftDataRecipeOrganizationRepository: SessionHistoryRepository {
+extension CoreDataRecipeOrganizationRepository: SessionHistoryRepository {
   public func prepareHistoryDisposition(
     _ sessionID: CookingSession.ID, deleting: Bool, intentionID: UUID,
     observedDeletionIDs: [SessionDeletion.ID], in scope: RecipeOrganizationHistoryScope
   ) throws -> RecipeOrganizationHistoryChange? {
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     try validateHistoryScope(scope, context: context)
     let (evidence, session) = try readableHistorySession(sessionID, scope: scope, context: context)
     guard (session.disposition == .ordinary) == deleting else { return nil }
@@ -27,7 +27,7 @@ extension SwiftDataRecipeOrganizationRepository: SessionHistoryRepository {
     _ receipt: RecipeOrganizationHistoryReceipt, generation: UUID, in scope: RecipeOrganizationHistoryScope
   ) throws -> Bool {
     guard receipt.delivery.scope == scope else { throw RecipeOrganizationHistoryError.invalidScope }
-    return try historyReceipts(in: scope.kitchenID, context: ModelContext(container)).contains {
+    return try historyReceipts(in: scope.kitchenID, context: container.newSiblingContext()).contains {
       $0.delivery.scope == scope && $0.delivery.token.generation == generation
         && $0.delivery.change.sessionDisposition?.stage == .adoption(receipt.delivery.token)
     }
@@ -76,7 +76,7 @@ extension SwiftDataRecipeOrganizationRepository: SessionHistoryRepository {
 
   func applyDispositionHistory(
     _ delivery: RecipeOrganizationHistoryDelivery, evidence: inout SessionEvidence, session: CookingSessionProjection,
-    receipts: [RecipeOrganizationHistoryReceipt], context: ModelContext
+    receipts: [RecipeOrganizationHistoryReceipt], context: NSManagedObjectContext
   ) throws {
     guard let change = delivery.change.sessionDisposition, let frozen = delivery.sessionDispositionEvidence,
           delivery.sessionFact == nil else {
@@ -100,7 +100,7 @@ extension SwiftDataRecipeOrganizationRepository: SessionHistoryRepository {
     }
     let records = try transaction.records()
     try records.validateForPersistence()
-    SwiftDataCookingSessionRepository(context: context).insert(records)
+    CoreDataCookingSessionRepository(context: context).insert(records)
   }
 
   private func validateDispositionAdoption(

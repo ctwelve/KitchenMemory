@@ -2,27 +2,27 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 
 // swiftlint:disable file_length type_body_length
 
-/// A SwiftData implementation of ``RecipeRepository``.
+/// A Core Data implementation of ``RecipeRepository``.
 ///
-/// All access is main-actor isolated because `ModelContext` is an actor-bound
+/// All access is main-actor isolated because `NSManagedObjectContext` is an actor-bound
 /// unit of work. Later background import can create its own repository and
 /// context rather than passing managed records between actors.
 @MainActor
-public final class SwiftDataRecipeRepository: RecipeRepository {
-  let context: ModelContext
+public final class CoreDataRecipeRepository: RecipeRepository {
+  let context: NSManagedObjectContext
   private let payloads: RecipePayloadStore
   private let authorityReader: RecipeAuthorityReader
   private let authorityWriter: RecipeAuthorityWriter
   private let kitchenRecords: KitchenRecordStore
 
   /// Creates a main-actor read context over the supplied container; writes use isolated contexts.
-  public init(modelContainer: ModelContainer) {
-    let context = ModelContext(modelContainer)
+  public init(modelContainer: NSPersistentContainer) {
+    let context = modelContainer.newSiblingContext()
     self.context = context
     let payloads = RecipePayloadStore(context: context)
     let kitchens = KitchenRecordStore(context: context)
@@ -32,7 +32,7 @@ public final class SwiftDataRecipeRepository: RecipeRepository {
     self.authorityWriter = RecipeAuthorityWriter(context: context, payloads: payloads, kitchens: kitchens)
   }
 
-  init(context: ModelContext) {
+  init(context: NSManagedObjectContext) {
     self.context = context
     let payloads = RecipePayloadStore(context: context)
     let kitchens = KitchenRecordStore(context: context)
@@ -140,8 +140,8 @@ public final class SwiftDataRecipeRepository: RecipeRepository {
       case let .recovery(.competingSelections(ids)): selected = ids
       default: return nil
       }
-      let saves = try context.fetch(FetchDescriptor<RecipeSaveRecord>(
-        predicate: #Predicate { $0.recipeID == identifier }
+      let saves = try context.fetch(RecipeSaveRecord.request(
+        predicate: NSPredicate(format: "recipeID == %@", identifier as NSUUID)
       ))
       let parents = try Set(saves.flatMap {
         try RecipeIdentifierSetCodec.decode(formatVersion: $0.ancestryFormatVersion, data: $0.parentRevisionIDsData)
@@ -219,32 +219,32 @@ public final class SwiftDataRecipeRepository: RecipeRepository {
     try authorityWriter.validate(recipes, in: kitchenID)
     let kitchenIdentifier = kitchenID.rawValue
     let recipeRecords = try context.fetch(
-      FetchDescriptor<RecipeRecord>(predicate: #Predicate { $0.kitchenID == kitchenIdentifier })
+      RecipeRecord.request(predicate: NSPredicate(format: "kitchenID == %@", kitchenIdentifier as NSUUID))
     )
     var recipeIDs = Set(recipeRecords.map(\.id))
     recipeIDs.formUnion(try context.fetch(
-      FetchDescriptor<RecipeSaveRecord>(predicate: #Predicate { $0.kitchenID == kitchenIdentifier })
+      RecipeSaveRecord.request(predicate: NSPredicate(format: "kitchenID == %@", kitchenIdentifier as NSUUID))
     ).map(\.recipeID))
     recipeIDs.formUnion(try context.fetch(
-      FetchDescriptor<RecipeDeletionRecord>(
-        predicate: #Predicate { $0.kitchenID == kitchenIdentifier }
+      RecipeDeletionRecord.request(
+        predicate: NSPredicate(format: "kitchenID == %@", kitchenIdentifier as NSUUID)
       )
     ).map(\.recipeID))
     recipeIDs.formUnion(try context.fetch(
-      FetchDescriptor<RecipeSelectionRecord>(
-        predicate: #Predicate { $0.kitchenID == kitchenIdentifier }
+      RecipeSelectionRecord.request(
+        predicate: NSPredicate(format: "kitchenID == %@", kitchenIdentifier as NSUUID)
       )
     ).map(\.recipeID))
     recipeIDs.formUnion(try context.fetch(
-      FetchDescriptor<RecipePruneRecord>(predicate: #Predicate { $0.kitchenID == kitchenIdentifier })
+      RecipePruneRecord.request(predicate: NSPredicate(format: "kitchenID == %@", kitchenIdentifier as NSUUID))
     ).map(\.recipeID))
     recipeIDs.formUnion(try context.fetch(
-      FetchDescriptor<RecipeDeletionResolutionRecord>(
-        predicate: #Predicate { $0.kitchenID == kitchenIdentifier }
+      RecipeDeletionResolutionRecord.request(
+        predicate: NSPredicate(format: "kitchenID == %@", kitchenIdentifier as NSUUID)
       )
     ).map(\.recipeID))
 
-    for revision in try context.fetch(FetchDescriptor<RecipeRevisionRecord>())
+    for revision in try context.fetch(RecipeRevisionRecord.request())
     where recipeIDs.contains(revision.recipeID) {
       try deleteRevisionRows(revisionID: revision.id)
       context.delete(revision)
@@ -260,23 +260,23 @@ public final class SwiftDataRecipeRepository: RecipeRepository {
     kitchenID: UUID,
     recipeIDs: Set<UUID>
   ) throws {
-    for record in try context.fetch(FetchDescriptor<RecipeDeletionRecord>())
+    for record in try context.fetch(RecipeDeletionRecord.request())
     where record.kitchenID == kitchenID || recipeIDs.contains(record.recipeID) {
       context.delete(record)
     }
-    for record in try context.fetch(FetchDescriptor<RecipeDeletionResolutionRecord>())
+    for record in try context.fetch(RecipeDeletionResolutionRecord.request())
     where record.kitchenID == kitchenID || recipeIDs.contains(record.recipeID) {
       context.delete(record)
     }
-    for record in try context.fetch(FetchDescriptor<RecipeSaveRecord>())
+    for record in try context.fetch(RecipeSaveRecord.request())
     where record.kitchenID == kitchenID || recipeIDs.contains(record.recipeID) {
       context.delete(record)
     }
-    for record in try context.fetch(FetchDescriptor<RecipeSelectionRecord>())
+    for record in try context.fetch(RecipeSelectionRecord.request())
     where record.kitchenID == kitchenID || recipeIDs.contains(record.recipeID) {
       context.delete(record)
     }
-    for record in try context.fetch(FetchDescriptor<RecipePruneRecord>())
+    for record in try context.fetch(RecipePruneRecord.request())
     where record.kitchenID == kitchenID || recipeIDs.contains(record.recipeID) {
       context.delete(record)
     }
@@ -304,12 +304,12 @@ public final class SwiftDataRecipeRepository: RecipeRepository {
   }
 
   func performIsolatedWrite(
-    _ operation: (SwiftDataRecipeRepository) throws -> Void
+    _ operation: (CoreDataRecipeRepository) throws -> Void
   ) throws {
-    // A failed SwiftData save leaves its ModelContext's pending graph changed.
+    // A failed Core Data save leaves its NSManagedObjectContext's pending graph changed.
     // Isolating every repository write keeps the long-lived read context
     // immediately usable while `transaction` owns the durable commit/rollback.
-    let writer = SwiftDataRecipeRepository(context: ModelContext(context.container))
+    let writer = CoreDataRecipeRepository(context: context.newSiblingContext())
     try writer.context.transaction {
       try operation(writer)
     }
@@ -333,12 +333,12 @@ public final class SwiftDataRecipeRepository: RecipeRepository {
   ) throws {
     let kitchenIdentifier = kitchenID.rawValue
     let recipeRecords = try context.fetch(
-      FetchDescriptor<RecipeRecord>(
-        predicate: #Predicate { $0.kitchenID == kitchenIdentifier }
+      RecipeRecord.request(
+        predicate: NSPredicate(format: "kitchenID == %@", kitchenIdentifier as NSUUID)
       )
     )
     let recipeIdentifiers = Set(recipeRecords.map(\.id))
-    let revisionRecords = try context.fetch(FetchDescriptor<RecipeRevisionRecord>())
+    let revisionRecords = try context.fetch(RecipeRevisionRecord.request())
       .filter { recipeIdentifiers.contains($0.recipeID) }
 
     markDeleted(recipeRecords)
@@ -352,22 +352,22 @@ public final class SwiftDataRecipeRepository: RecipeRepository {
     }
 
     for record in try context.fetch(
-      FetchDescriptor<RecipeSaveRecord>(
-        predicate: #Predicate { $0.kitchenID == kitchenIdentifier }
+      RecipeSaveRecord.request(
+        predicate: NSPredicate(format: "kitchenID == %@", kitchenIdentifier as NSUUID)
       )
     ) {
       context.delete(record)
     }
     for record in try context.fetch(
-      FetchDescriptor<RecipeSelectionRecord>(
-        predicate: #Predicate { $0.kitchenID == kitchenIdentifier }
+      RecipeSelectionRecord.request(
+        predicate: NSPredicate(format: "kitchenID == %@", kitchenIdentifier as NSUUID)
       )
     ) {
       context.delete(record)
     }
     for record in try context.fetch(
-      FetchDescriptor<RecipePruneRecord>(
-        predicate: #Predicate { $0.kitchenID == kitchenIdentifier }
+      RecipePruneRecord.request(
+        predicate: NSPredicate(format: "kitchenID == %@", kitchenIdentifier as NSUUID)
       )
     ) {
       context.delete(record)
@@ -429,11 +429,11 @@ public final class SwiftDataRecipeRepository: RecipeRepository {
   ) throws -> RecipeSaveCommand? {
     let identifier = revision.id.rawValue
     guard let save = try context.fetch(
-      FetchDescriptor<RecipeSaveRecord>(predicate: #Predicate { $0.revisionID == identifier })
+      RecipeSaveRecord.request(predicate: NSPredicate(format: "revisionID == %@", identifier as NSUUID))
     ).first,
       let selection = try context.fetch(
-        FetchDescriptor<RecipeSelectionRecord>(
-          predicate: #Predicate { $0.selectedRevisionID == identifier }
+        RecipeSelectionRecord.request(
+          predicate: NSPredicate(format: "selectedRevisionID == %@", identifier as NSUUID)
         )
       ).first,
       save.kitchenID == recipe.kitchenID.rawValue,

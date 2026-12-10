@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: MIT
 
 import CryptoKit
+import CoreData
 import Foundation
-import SwiftData
 
-extension SwiftDataRecipeRepository {
+extension CoreDataRecipeRepository {
   /// Revalidates eligibility and commits payload removal with its tombstone atomically.
   public func maintainDeletedRecipes(in kitchenID: Kitchen.ID, at now: Date) throws -> RecipeRetentionResult {
     var result = RecipeRetentionResult()
@@ -34,11 +34,11 @@ extension SwiftDataRecipeRepository {
       guard case let .deleted(authority) = try writer.recipeAuthority(id: id),
             authority.recipe.kitchenID == kitchenID else { return }
       let identifier = id.rawValue
-      let deletions = try writer.context.fetch(FetchDescriptor<RecipeDeletionRecord>(
-        predicate: #Predicate { $0.recipeID == identifier }
+      let deletions = try writer.context.fetch(RecipeDeletionRecord.request(
+        predicate: NSPredicate(format: "recipeID == %@", identifier as NSUUID)
       ))
-      let restored = try Set(writer.context.fetch(FetchDescriptor<RecipeDeletionResolutionRecord>(
-        predicate: #Predicate { $0.recipeID == identifier }
+      let restored = try Set(writer.context.fetch(RecipeDeletionResolutionRecord.request(
+        predicate: NSPredicate(format: "recipeID == %@", identifier as NSUUID)
       )).map(\.deletionID))
       let item = DeletedRecipe(id: id, authority: .deleted(authority),
         observedDeletionIDs: deletions.map(\.id).filter { !restored.contains($0) })
@@ -52,11 +52,13 @@ extension SwiftDataRecipeRepository {
     in kitchenID: Kitchen.ID, at now: Date, recipeID: UUID? = nil
   ) throws -> [Recipe.ID] {
     let identifier = kitchenID.rawValue
-    let request: FetchDescriptor<RecipePruneRecord>
+    let request: NSFetchRequest<RecipePruneRecord>
     if let recipeID {
-      request = FetchDescriptor(predicate: #Predicate { $0.kitchenID == identifier && $0.recipeID == recipeID })
+      request = RecipePruneRecord.request(
+        predicate: NSPredicate(format: "kitchenID == %@ AND recipeID == %@", identifier as NSUUID, recipeID as NSUUID)
+      )
     } else {
-      request = FetchDescriptor(predicate: #Predicate { $0.kitchenID == identifier })
+      request = RecipePruneRecord.request(predicate: NSPredicate(format: "kitchenID == %@", identifier as NSUUID))
     }
     let rows = try context.fetch(request)
     var expired: [Recipe.ID] = []
@@ -77,8 +79,8 @@ extension SwiftDataRecipeRepository {
   private func retentionWindowHasElapsed(_ item: DeletedRecipe, at now: Date) throws -> Bool {
     let recipeID = item.id.rawValue
     let active = Set(item.observedDeletionIDs)
-    let deletions = try context.fetch(FetchDescriptor<RecipeDeletionRecord>(
-      predicate: #Predicate { $0.recipeID == recipeID }
+    let deletions = try context.fetch(RecipeDeletionRecord.request(
+      predicate: NSPredicate(format: "recipeID == %@", recipeID as NSUUID)
     )).filter { active.contains($0.id) }
     return !deletions.isEmpty && deletions.allSatisfy {
       guard let deletedAt = $0.deletedAt else { return false }
@@ -94,8 +96,8 @@ extension SwiftDataRecipeRepository {
     }
     // Retained plans, including deletions eligible for restoration, can still open
     // their pinned Recipe Revision. Keep the whole source until plan retention exists.
-    let retainedPlans = try context.fetchCount(FetchDescriptor<PlannedCookEvidenceRecord>(
-      predicate: #Predicate { $0.recipeID == recipeID && $0.kitchenID == kitchenID }
+    let retainedPlans = try context.count(for: PlannedCookEvidenceRecord.request(
+      predicate: NSPredicate(format: "recipeID == %@ AND kitchenID == %@", recipeID as NSUUID, kitchenID as NSUUID)
     ))
     if retainedPlans > 0 { return true }
     return try hasSharedPayloads(authority)
@@ -109,7 +111,7 @@ extension SwiftDataRecipeRepository {
       payloadReferences(RecipePayloadManifest(revision: $0.revision))
     })
     // A malformed cross-aggregate edge must not turn cleanup into further evidence loss.
-    for save in try context.fetch(FetchDescriptor<RecipeSaveRecord>()) where save.recipeID != recipeID {
+    for save in try context.fetch(RecipeSaveRecord.request()) where save.recipeID != recipeID {
       guard let parents = try? RecipeIdentifierSetCodec.decode(
         formatVersion: save.ancestryFormatVersion, data: save.parentRevisionIDsData
       ) else { return true }
@@ -119,16 +121,16 @@ extension SwiftDataRecipeRepository {
       ) else { return true }
       if !requiredPayload.isDisjoint(with: payloadReferences(manifest)) { return true }
     }
-    for row in try context.fetch(FetchDescriptor<RecipeMediaRecord>()) where !revisions.contains(row.revisionID) {
+    for row in try context.fetch(RecipeMediaRecord.request()) where !revisions.contains(row.revisionID) {
       if media.contains(row.id) { return true }
     }
     let ingredientSections = Set(authority.revisions.flatMap { $0.revision.ingredientSections.map { $0.id.rawValue } })
-    for row in try context.fetch(FetchDescriptor<IngredientSectionRecord>())
+    for row in try context.fetch(IngredientSectionRecord.request())
       where !revisions.contains(row.revisionID) && ingredientSections.contains(row.id) { return true }
     let instructionSections = Set(authority.revisions.flatMap { revision in
       revision.revision.instructionSections.map { $0.id.rawValue }
     })
-    for row in try context.fetch(FetchDescriptor<InstructionSectionRecord>())
+    for row in try context.fetch(InstructionSectionRecord.request())
       where !revisions.contains(row.revisionID) && instructionSections.contains(row.id) { return true }
     return try sessionsRetain(media: media, in: authority.recipe.kitchenID)
   }
@@ -140,7 +142,7 @@ extension SwiftDataRecipeRepository {
   }
 
   private func sessionsRetain(media: Set<UUID>, in kitchenID: Kitchen.ID) throws -> Bool {
-    for root in try context.fetch(FetchDescriptor<CookingSessionRecord>()) {
+    for root in try context.fetch(CookingSessionRecord.request()) {
       guard root.kitchenID == kitchenID.rawValue else { continue }
       guard Data(SHA256.hash(data: root.snapshotData)) == root.snapshotDigest,
             let snapshot = try? ExecutionSnapshotCodec.decode(
@@ -155,15 +157,17 @@ extension SwiftDataRecipeRepository {
 
   private func prune(_ authority: AvailableRecipeAuthority, at now: Date) throws {
     let recipeID = authority.recipe.id.rawValue
-    let saves = try context.fetch(FetchDescriptor<RecipeSaveRecord>(predicate: #Predicate { $0.recipeID == recipeID }))
-    let selections = try context.fetch(FetchDescriptor<RecipeSelectionRecord>(
-      predicate: #Predicate { $0.recipeID == recipeID }
+    let saves = try context.fetch(RecipeSaveRecord.request(
+      predicate: NSPredicate(format: "recipeID == %@", recipeID as NSUUID)
     ))
-    let deletions = try context.fetch(FetchDescriptor<RecipeDeletionRecord>(
-      predicate: #Predicate { $0.recipeID == recipeID }
+    let selections = try context.fetch(RecipeSelectionRecord.request(
+      predicate: NSPredicate(format: "recipeID == %@", recipeID as NSUUID)
     ))
-    let restorations = try context.fetch(FetchDescriptor<RecipeDeletionResolutionRecord>(
-      predicate: #Predicate { $0.recipeID == recipeID }
+    let deletions = try context.fetch(RecipeDeletionRecord.request(
+      predicate: NSPredicate(format: "recipeID == %@", recipeID as NSUUID)
+    ))
+    let restorations = try context.fetch(RecipeDeletionResolutionRecord.request(
+      predicate: NSPredicate(format: "recipeID == %@", recipeID as NSUUID)
     ))
     let parents = try Set(saves.flatMap {
       try RecipeIdentifierSetCodec.decode(formatVersion: $0.ancestryFormatVersion, data: $0.parentRevisionIDsData)
@@ -179,13 +183,15 @@ extension SwiftDataRecipeRepository {
       prunedAt: now, antiResurrectionUntil: horizon, frontierFormatVersion: frontier.formatVersion,
       frontierData: frontier.data, frontierDigest: frontier.digest
     ))
-    for revision in try context.fetch(FetchDescriptor<RecipeRevisionRecord>(
-      predicate: #Predicate { $0.recipeID == recipeID }
+    for revision in try context.fetch(RecipeRevisionRecord.request(
+      predicate: NSPredicate(format: "recipeID == %@", recipeID as NSUUID)
     )) {
       try deleteRevisionRows(revisionID: revision.id)
       context.delete(revision)
     }
-    for recipe in try context.fetch(FetchDescriptor<RecipeRecord>(predicate: #Predicate { $0.id == recipeID })) {
+    for recipe in try context.fetch(RecipeRecord.request(
+      predicate: NSPredicate(format: "id == %@", recipeID as NSUUID)
+    )) {
       context.delete(recipe)
     }
     for row in saves { context.delete(row) }

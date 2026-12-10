@@ -2,23 +2,20 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 
-/// SwiftData-backed immutable V3 Cooking Session evidence repository.
+/// Core Data-backed immutable V3 Cooking Session evidence repository.
 @MainActor
-public final class SwiftDataCookingSessionRepository: SessionPhotoPayloadRepository {
-  private let modelContainer: ModelContainer
-  private var context: ModelContext
+public final class CoreDataCookingSessionRepository: SessionPhotoPayloadRepository {
+  private var context: NSManagedObjectContext
 
   /// Creates an actor-bound read context; each append uses a separate local write context.
-  public init(modelContainer: ModelContainer) {
-    self.modelContainer = modelContainer
-    context = ModelContext(modelContainer)
+  public init(modelContainer: NSPersistentContainer) {
+    context = modelContainer.newSiblingContext()
   }
 
-  init(context: ModelContext) {
-    modelContainer = context.container
+  init(context: NSManagedObjectContext) {
     self.context = context
   }
 
@@ -29,7 +26,7 @@ public final class SwiftDataCookingSessionRepository: SessionPhotoPayloadReposit
   /// as one fresh snapshot while keeping CloudKit and Core Data outside the
   /// repository interface.
   public func refreshFromPersistentStore() {
-    context = ModelContext(modelContainer)
+    context = context.newSiblingContext()
   }
 
   /// Appends the complete local transaction or throws before local acceptance completes.
@@ -62,9 +59,12 @@ public final class SwiftDataCookingSessionRepository: SessionPhotoPayloadReposit
     let kitchen = kitchenID.rawValue
     let session = sessionID.rawValue
     let identifier = photo.id.rawValue
-    return try context.fetch(FetchDescriptor<SessionPhotoPayloadRecord>(predicate: #Predicate {
-      $0.kitchenID == kitchen && $0.sessionID == session && $0.photoID == identifier
-    })).lazy.filter { $0.digest == photo.digest }.compactMap(\.jpeg).first {
+    return try context.fetch(SessionPhotoPayloadRecord.request(
+      predicate: NSPredicate(
+        format: "kitchenID == %@ AND sessionID == %@ AND photoID == %@",
+        kitchen as NSUUID, session as NSUUID, identifier as NSUUID
+      )
+    )).lazy.filter { $0.digest == photo.digest }.compactMap(\.jpeg).first {
       SessionDigest.sha256($0) == photo.digest && PrivatePhotoProcessing.isUsableJPEG($0)
     }
   }
@@ -89,20 +89,20 @@ public final class SwiftDataCookingSessionRepository: SessionPhotoPayloadReposit
   private func storedEvidence(in kitchenID: Kitchen.ID) throws -> [StoredSessionEvidence] {
     let identifier = kitchenID.rawValue
     var ids = Set(try context.fetch(
-      FetchDescriptor<CookingSessionRecord>(predicate: #Predicate { $0.kitchenID == identifier })
+      CookingSessionRecord.request(predicate: NSPredicate(format: "kitchenID == %@", identifier as NSUUID))
     ).map(\.id))
     ids.formUnion(try context.fetch(
-      FetchDescriptor<SessionFactRecord>(predicate: #Predicate { $0.kitchenID == identifier })
+      SessionFactRecord.request(predicate: NSPredicate(format: "kitchenID == %@", identifier as NSUUID))
     ).map(\.sessionID))
     ids.formUnion(try context.fetch(
-      FetchDescriptor<SessionClosureRecord>(predicate: #Predicate { $0.kitchenID == identifier })
+      SessionClosureRecord.request(predicate: NSPredicate(format: "kitchenID == %@", identifier as NSUUID))
     ).map(\.sessionID))
     ids.formUnion(try context.fetch(
-      FetchDescriptor<SessionDeletionRecord>(predicate: #Predicate { $0.kitchenID == identifier })
+      SessionDeletionRecord.request(predicate: NSPredicate(format: "kitchenID == %@", identifier as NSUUID))
     ).map(\.sessionID))
     ids.formUnion(try context.fetch(
-      FetchDescriptor<SessionDeletionResolutionRecord>(
-        predicate: #Predicate { $0.kitchenID == identifier }
+      SessionDeletionResolutionRecord.request(
+        predicate: NSPredicate(format: "kitchenID == %@", identifier as NSUUID)
       )
     ).map(\.sessionID))
     return try ids.map {
@@ -114,7 +114,7 @@ public final class SwiftDataCookingSessionRepository: SessionPhotoPayloadReposit
   public func sessions(for recipeID: Recipe.ID) throws -> [SessionProjectionResult] {
     let identifier = recipeID.rawValue
     let ids = Set(try context.fetch(
-      FetchDescriptor<CookingSessionRecord>(predicate: #Predicate { $0.recipeID == identifier })
+      CookingSessionRecord.request(predicate: NSPredicate(format: "recipeID == %@", identifier as NSUUID))
     ).map(\.id))
     return try classify(sessionIDs: ids)
   }
@@ -127,9 +127,12 @@ public final class SwiftDataCookingSessionRepository: SessionPhotoPayloadReposit
     let recipeIdentifier = recipeID.rawValue
     let kitchenIdentifier = kitchenID.rawValue
     let ids = Set(try context.fetch(
-      FetchDescriptor<CookingSessionRecord>(predicate: #Predicate {
-        $0.recipeID == recipeIdentifier && $0.kitchenID == kitchenIdentifier
-      })
+      CookingSessionRecord.request(
+        predicate: NSPredicate(
+          format: "recipeID == %@ AND kitchenID == %@",
+          recipeIdentifier as NSUUID, kitchenIdentifier as NSUUID
+        )
+      )
     ).map(\.id))
     return try classify(sessionIDs: ids)
   }
@@ -160,7 +163,7 @@ public final class SwiftDataCookingSessionRepository: SessionPhotoPayloadReposit
   public func deletions(in kitchenID: Kitchen.ID) throws -> [SessionDeletionEvidence] {
     let identifier = kitchenID.rawValue
     let records = try context.fetch(
-      FetchDescriptor<SessionDeletionRecord>(predicate: #Predicate { $0.kitchenID == identifier })
+      SessionDeletionRecord.request(predicate: NSPredicate(format: "kitchenID == %@", identifier as NSUUID))
     )
     return try completeDeletionEvidence(records)
   }
@@ -169,7 +172,7 @@ public final class SwiftDataCookingSessionRepository: SessionPhotoPayloadReposit
   public func deletions(for sessionID: CookingSession.ID) throws -> [SessionDeletionEvidence] {
     let identifier = sessionID.rawValue
     let records = try context.fetch(
-      FetchDescriptor<SessionDeletionRecord>(predicate: #Predicate { $0.sessionID == identifier })
+      SessionDeletionRecord.request(predicate: NSPredicate(format: "sessionID == %@", identifier as NSUUID))
     )
     return try completeDeletionEvidence(records)
   }
@@ -179,7 +182,7 @@ public final class SwiftDataCookingSessionRepository: SessionPhotoPayloadReposit
   public func deletions(id: SessionDeletion.ID) throws -> [SessionDeletionEvidence] {
     let identifier = id.rawValue
     let records = try context.fetch(
-      FetchDescriptor<SessionDeletionRecord>(predicate: #Predicate { $0.id == identifier })
+      SessionDeletionRecord.request(predicate: NSPredicate(format: "id == %@", identifier as NSUUID))
     )
     return try completeDeletionEvidence(records)
   }
@@ -190,8 +193,8 @@ public final class SwiftDataCookingSessionRepository: SessionPhotoPayloadReposit
   ) throws -> [SessionDeletionResolutionEvidence] {
     let identifier = deletionID.rawValue
     let records = try context.fetch(
-      FetchDescriptor<SessionDeletionResolutionRecord>(
-        predicate: #Predicate { $0.deletionID == identifier }
+      SessionDeletionResolutionRecord.request(
+        predicate: NSPredicate(format: "deletionID == %@", identifier as NSUUID)
       )
     )
     let evidence = records.map(\.evidence)
@@ -214,13 +217,13 @@ public final class SwiftDataCookingSessionRepository: SessionPhotoPayloadReposit
   }
 
   private func performIsolatedWrite(
-    _ operation: (SwiftDataCookingSessionRepository) throws -> Void
+    _ operation: (CoreDataCookingSessionRepository) throws -> Void
   ) throws {
     // A thrown save may leave pending inserts in its context. Keep those records out of
     // the long-lived read context, and roll back this isolated unit before permitting retry.
     // Atomic local append still permits CloudKit to deliver individual envelopes remotely.
-    let writerContext = ModelContext(modelContainer)
-    let writer = SwiftDataCookingSessionRepository(context: writerContext)
+    let writerContext = context.newSiblingContext()
+    let writer = CoreDataCookingSessionRepository(context: writerContext)
     do {
       try operation(writer)
       try writerContext.save()
@@ -250,20 +253,20 @@ public final class SwiftDataCookingSessionRepository: SessionPhotoPayloadReposit
   private func storedEvidence(sessionID: CookingSession.ID) throws -> StoredSessionEvidence {
     let identifier = sessionID.rawValue
     let roots = try context.fetch(
-      FetchDescriptor<CookingSessionRecord>(predicate: #Predicate { $0.id == identifier })
+      CookingSessionRecord.request(predicate: NSPredicate(format: "id == %@", identifier as NSUUID))
     ).map(\.evidence)
     let facts = try context.fetch(
-      FetchDescriptor<SessionFactRecord>(predicate: #Predicate { $0.sessionID == identifier })
+      SessionFactRecord.request(predicate: NSPredicate(format: "sessionID == %@", identifier as NSUUID))
     ).map(\.evidence)
     let closures = try context.fetch(
-      FetchDescriptor<SessionClosureRecord>(predicate: #Predicate { $0.sessionID == identifier })
+      SessionClosureRecord.request(predicate: NSPredicate(format: "sessionID == %@", identifier as NSUUID))
     ).map(\.evidence)
     let deletions = try context.fetch(
-      FetchDescriptor<SessionDeletionRecord>(predicate: #Predicate { $0.sessionID == identifier })
+      SessionDeletionRecord.request(predicate: NSPredicate(format: "sessionID == %@", identifier as NSUUID))
     ).map(\.evidence)
     let restorations = try context.fetch(
-      FetchDescriptor<SessionDeletionResolutionRecord>(
-        predicate: #Predicate { $0.sessionID == identifier }
+      SessionDeletionResolutionRecord.request(
+        predicate: NSPredicate(format: "sessionID == %@", identifier as NSUUID)
       )
     ).map(\.evidence)
     let evidence = SessionEvidence(

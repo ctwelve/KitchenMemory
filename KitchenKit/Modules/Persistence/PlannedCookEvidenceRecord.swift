@@ -3,20 +3,22 @@
 // SPDX-License-Identifier: MIT
 
 import CryptoKit
+import CoreData
 import Foundation
-import SwiftData
 
 /// Scalar routing and a versioned immutable document. Ownership can be rehomed by the existing Kitchen convergence.
-@Model final class PlannedCookEvidenceRecord {
-  var id: UUID = UUID()
-  var planID: UUID = UUID()
-  var recipeID: UUID = UUID()
-  var kitchenID: UUID = UUID()
-  var formatVersion: Int = 1
-  var payloadData: Data = Data()
-  var payloadDigest: Data = Data()
+@objc(PlannedCookEvidenceRecord)
+final class PlannedCookEvidenceRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var planID: UUID
+  @NSManaged var recipeID: UUID
+  @NSManaged var kitchenID: UUID
+  @NSManaged var formatVersion: Int
+  @NSManaged var payloadData: Data
+  @NSManaged var payloadDigest: Data
 
-  init(_ operation: PlannedCookOperation, in kitchenID: Kitchen.ID) throws {
+  convenience init(_ operation: PlannedCookOperation, in kitchenID: Kitchen.ID) throws {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     id = operation.id.rawValue
     planID = operation.planID.rawValue
     recipeID = operation.recipeID.rawValue

@@ -2,20 +2,22 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 
 /// Scalar-only immutable envelope shared by organization policies.
-@Model final class OrganizationActionRecord {
-  var id: UUID = UUID()
-  var kitchenID: UUID = UUID()
-  var namespace: String = ""
-  var authoredAt: Date = Date(timeIntervalSince1970: 0)
-  var formatVersion: Int = 1
-  var payloadData: Data = Data()
-  var payloadDigest: Data = Data()
+@objc(OrganizationActionRecord)
+final class OrganizationActionRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var kitchenID: UUID
+  @NSManaged var namespace: String
+  @NSManaged var authoredAt: Date
+  @NSManaged var formatVersion: Int
+  @NSManaged var payloadData: Data
+  @NSManaged var payloadDigest: Data
 
-  init<Payload>(action: OrganizationAction<Payload>, kitchenID: Kitchen.ID, namespace: String) throws {
+  convenience init<Payload>(action: OrganizationAction<Payload>, kitchenID: Kitchen.ID, namespace: String) throws {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     id = action.id
     self.kitchenID = kitchenID.rawValue
     self.namespace = namespace
@@ -27,18 +29,20 @@ import SwiftData
 }
 
 /// Reconstructive evidence and its minimum anti-resurrection retention promise.
-@Model final class OrganizationCheckpointRecord {
-  var id: UUID = UUID()
-  var kitchenID: UUID = UUID()
-  var namespace: String = ""
-  var createdAt: Date = Date(timeIntervalSince1970: 0)
-  var antiResurrectionUntil: Date = Date(timeIntervalSince1970: 0)
-  var formatVersion: Int = 1
-  var checkpointData: Data = Data()
-  var checkpointDigest: Data = Data()
+@objc(OrganizationCheckpointRecord)
+final class OrganizationCheckpointRecord: NSManagedObject, KitchenManagedRecord {
+  @NSManaged var id: UUID
+  @NSManaged var kitchenID: UUID
+  @NSManaged var namespace: String
+  @NSManaged var createdAt: Date
+  @NSManaged var antiResurrectionUntil: Date
+  @NSManaged var formatVersion: Int
+  @NSManaged var checkpointData: Data
+  @NSManaged var checkpointDigest: Data
 
-  init<Payload>(id: UUID, kitchenID: Kitchen.ID, namespace: String, createdAt: Date,
+  convenience init<Payload>(id: UUID, kitchenID: Kitchen.ID, namespace: String, createdAt: Date,
                 antiResurrectionUntil: Date, evidence: OrganizationCheckpoint<Payload>) throws {
+    self.init(entity: Self.recordEntity, insertInto: nil)
     self.id = id
     self.kitchenID = kitchenID.rawValue
     self.namespace = namespace

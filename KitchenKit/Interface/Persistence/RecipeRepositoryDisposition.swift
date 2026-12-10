@@ -2,10 +2,10 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 
-extension SwiftDataRecipeRepository {
+extension CoreDataRecipeRepository {
   /// Accepts deletion evidence while retaining Recipe payload and authority.
   /// Exact retry is idempotent; unavailable authority, invalid scope, or identity reuse throws.
   public func delete(_ command: RecipeDeleteCommand) throws {
@@ -14,8 +14,8 @@ extension SwiftDataRecipeRepository {
 
   func acceptDeletion(_ command: RecipeDeleteCommand) throws {
     let identifier = command.id
-    let existing = try self.context.fetch(FetchDescriptor<RecipeDeletionRecord>(
-      predicate: #Predicate { $0.id == identifier }
+    let existing = try self.context.fetch(RecipeDeletionRecord.request(
+      predicate: NSPredicate(format: "id == %@", identifier as NSUUID)
     ))
     guard existing.allSatisfy({
       $0.recipeID == command.recipeID.rawValue && $0.kitchenID == command.kitchenID.rawValue
@@ -50,7 +50,7 @@ extension SwiftDataRecipeRepository {
       )
     }
     let identifiers = Set(rows.map(\.id))
-    let existing = try self.context.fetch(FetchDescriptor<RecipeDeletionResolutionRecord>())
+    let existing = try self.context.fetch(RecipeDeletionResolutionRecord.request())
       .filter { identifiers.contains($0.id) }
     for row in existing {
       guard rows.contains(where: {
@@ -63,7 +63,7 @@ extension SwiftDataRecipeRepository {
     try self.backfillLegacyAuthority(in: command.kitchenID)
     try self.requireDispositionAuthority(recipeID: command.recipeID, kitchenID: command.kitchenID)
     let observed = Set(command.observedDeletionIDs)
-    let deletions = try self.context.fetch(FetchDescriptor<RecipeDeletionRecord>())
+    let deletions = try self.context.fetch(RecipeDeletionRecord.request())
       .filter { observed.contains($0.id) }
     guard Set(deletions.map(\.id)) == observed,
           deletions.allSatisfy({
@@ -76,11 +76,11 @@ extension SwiftDataRecipeRepository {
   /// Pruned Recipes and late-evidence-after-prune Recovery are not restorable Deleted Items.
   public func deletedRecipes(in kitchenID: Kitchen.ID) throws -> [DeletedRecipe] {
     let kitchenIdentifier = kitchenID.rawValue
-    let deletions = try context.fetch(FetchDescriptor<RecipeDeletionRecord>(
-      predicate: #Predicate { $0.kitchenID == kitchenIdentifier }
+    let deletions = try context.fetch(RecipeDeletionRecord.request(
+      predicate: NSPredicate(format: "kitchenID == %@", kitchenIdentifier as NSUUID)
     ))
-    let restorations = try context.fetch(FetchDescriptor<RecipeDeletionResolutionRecord>(
-      predicate: #Predicate { $0.kitchenID == kitchenIdentifier || $0.kitchenID == nil }
+    let restorations = try context.fetch(RecipeDeletionResolutionRecord.request(
+      predicate: NSPredicate(format: "kitchenID == %@ OR kitchenID == nil", kitchenIdentifier as NSUUID)
     ))
     var identifiers = Set(deletions.map(\.recipeID))
     identifiers.formUnion(restorations.filter { $0.kitchenID == kitchenIdentifier }.map(\.recipeID))

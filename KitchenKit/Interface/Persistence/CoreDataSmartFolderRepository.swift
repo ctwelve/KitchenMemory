@@ -2,19 +2,21 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 
 @MainActor
-public final class SwiftDataSmartFolderRepository: SmartFolderRepository {
-  private let container: ModelContainer
+public final class CoreDataSmartFolderRepository: SmartFolderRepository {
+  private let container: NSPersistentContainer
 
-  public init(modelContainer: ModelContainer) { container = modelContainer }
+  public init(modelContainer: NSPersistentContainer) { container = modelContainer }
 
   public func append(_ operation: SmartFolderOperation, in kitchenID: Kitchen.ID) throws {
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     let id = operation.id.rawValue
-    let matches = try context.fetch(FetchDescriptor<SmartFolderEvidenceRecord>(predicate: #Predicate { $0.id == id }))
+    let matches = try context.fetch(SmartFolderEvidenceRecord.request(
+      predicate: NSPredicate(format: "id == %@", id as NSUUID)
+    ))
     if !matches.isEmpty {
       guard try matches.allSatisfy({ try $0.kitchenID == kitchenID.rawValue && $0.operation() == operation })
       else { throw SmartFolderError.operationCollision }
@@ -27,8 +29,8 @@ public final class SwiftDataSmartFolderRepository: SmartFolderRepository {
   public func operation(id: SmartFolderOperation.ID, in kitchenID: Kitchen.ID) throws -> SmartFolderOperation? {
     let key = id.rawValue
     let kitchen = kitchenID.rawValue
-    let rows = try ModelContext(container).fetch(FetchDescriptor<SmartFolderEvidenceRecord>(
-      predicate: #Predicate { $0.id == key && $0.kitchenID == kitchen }
+    let rows = try container.newSiblingContext().fetch(SmartFolderEvidenceRecord.request(
+      predicate: NSPredicate(format: "id == %@ AND kitchenID == %@", key as NSUUID, kitchen as NSUUID)
     ))
     guard let first = try rows.first?.operation() else { return nil }
     guard try rows.dropFirst().allSatisfy({ try $0.operation() == first }) else {
@@ -39,8 +41,8 @@ public final class SwiftDataSmartFolderRepository: SmartFolderRepository {
 
   public func operations(in kitchenID: Kitchen.ID) throws -> [SmartFolder.ID: [SmartFolderOperation]] {
     let key = kitchenID.rawValue
-    let records = try ModelContext(container).fetch(FetchDescriptor<SmartFolderEvidenceRecord>(
-      predicate: #Predicate { $0.kitchenID == key }
+    let records = try container.newSiblingContext().fetch(SmartFolderEvidenceRecord.request(
+      predicate: NSPredicate(format: "kitchenID == %@", key as NSUUID)
     ))
     return try Dictionary(grouping: records) { SmartFolder.ID(rawValue: $0.folderID) }
       .mapValues { try $0.map { try $0.operation() } }
@@ -49,8 +51,8 @@ public final class SwiftDataSmartFolderRepository: SmartFolderRepository {
   public func operations(for id: SmartFolder.ID, in kitchenID: Kitchen.ID) throws -> [SmartFolderOperation] {
     let kitchen = kitchenID.rawValue
     let folder = id.rawValue
-    return try ModelContext(container).fetch(FetchDescriptor<SmartFolderEvidenceRecord>(
-      predicate: #Predicate { $0.kitchenID == kitchen && $0.folderID == folder }
+    return try container.newSiblingContext().fetch(SmartFolderEvidenceRecord.request(
+      predicate: NSPredicate(format: "kitchenID == %@ AND folderID == %@", kitchen as NSUUID, folder as NSUUID)
     )).map { try $0.operation() }
   }
 }

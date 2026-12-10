@@ -2,13 +2,13 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreData
 import Foundation
-import SwiftData
 
-extension SwiftDataRecipeOrganizationRepository: SessionPhotoHistoryRepository {
+extension CoreDataRecipeOrganizationRepository: SessionPhotoHistoryRepository {
   public func prepareHistoryPhoto(_ sessionID: CookingSession.ID, operation: SessionPhotoHistoryOperation,
                                   in scope: RecipeOrganizationHistoryScope) throws -> RecipeOrganizationHistoryChange? {
-    let context = ModelContext(container)
+    let context = container.newSiblingContext()
     try validateHistoryScope(scope, context: context)
     let (evidence, session) = try entryEditableHistorySession(sessionID, scope: scope, context: context)
     let baseline = try sessionHistoryWitness(evidence)
@@ -75,7 +75,7 @@ extension SwiftDataRecipeOrganizationRepository: SessionPhotoHistoryRepository {
 
   func validatePhotoHistory(_ delivery: RecipeOrganizationHistoryDelivery, photos: [SessionPhotoInput],
                             session: CookingSessionProjection, receipts: [RecipeOrganizationHistoryReceipt],
-                            context: ModelContext) throws {
+                            context: NSManagedObjectContext) throws {
     guard let change = delivery.change.sessionPhoto, !change.before.isEmpty,
           change.before.map(\.id) == change.after.map(\.id),
           Set(change.after.map(\.id)).count == change.after.count else {
@@ -102,7 +102,7 @@ extension SwiftDataRecipeOrganizationRepository: SessionPhotoHistoryRepository {
   }
 
   private func requirePhotoWithdrawal(_ photo: SessionPhoto, delivery: RecipeOrganizationHistoryDelivery,
-                                      receipts: [RecipeOrganizationHistoryReceipt], context: ModelContext) throws {
+                                      receipts: [RecipeOrganizationHistoryReceipt], context: NSManagedObjectContext) throws {
     let previous = receipts.filter {
       $0.delivery.scope == delivery.scope && $0.delivery.token.generation == delivery.token.generation
         && $0.delivery.change.sessionPhoto?.sessionID == delivery.change.sessionID
@@ -110,7 +110,7 @@ extension SwiftDataRecipeOrganizationRepository: SessionPhotoHistoryRepository {
     }.max { $0.delivery.token.sequence < $1.delivery.token.sequence }
     guard let withdrawn = previous?.delivery.change.sessionPhoto?.after.first(where: { $0.id == photo.id }),
           withdrawn.photo == nil, let sessionID = delivery.change.sessionID,
-          try SwiftDataCookingSessionRepository(context: context).photoBytes(
+          try CoreDataCookingSessionRepository(context: context).photoBytes(
             kitchenID: delivery.scope.kitchenID, sessionID: sessionID, photo: photo) != nil else {
       throw RecipeOrganizationHistoryError.ineligible
     }
