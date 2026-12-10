@@ -271,9 +271,9 @@ share one compromised interface.
 Core Data stores the local library. Managed private
 CloudKit synchronization carries one person's library across their devices for
 1.0. The domain remains independent of both, and versioned import and export
-provide content portability. Multi-person Kitchen sharing is a separate
-post-1.0 collaboration slice whose direct or managed CloudKit integration
-follows a focused prototype; see ADRs 0003 and 0004.
+provide content portability. [KitchenKit sharing](adr/0026-kitchen-sharing-before-1-0.md)
+must work across two accounts before 1.0. Choose the transport through a
+focused prototype. Full collaboration screens can follow separately.
 
 ## Future direction
 

@@ -162,9 +162,10 @@ for the exported scope, independently of Core Data and CloudKit.
 
 ## Module organization
 
-Use one `KitchenKit` Swift module, organized into Domain, Import, Logic, and
-Persistence responsibility folders. Separate compiler modules for recipes,
-kitchens, pantry, planning, sessions, importing, and storage would expose
-dependencies among capabilities that every store client consumes together.
-Architectural seams remain explicit in interfaces and source organization
-without becoming separately linked products.
+The current framework organizes Domain, Import, Logic and Persistence in
+one Swift module. [ADR 0024](adr/0024-package-kitchenkit.md) retains one
+public KitchenKit product while allowing internal package targets to enforce
+dependency direction. [ADR 0025](adr/0025-kitchenkit-and-optional-capabilities.md)
+keeps optional acquisition, analysis and export outside the rules that give
+Kitchen data meaning. [ADR 0026](adr/0026-kitchen-sharing-before-1-0.md)
+requires working multi-person access in KitchenKit before 1.0.

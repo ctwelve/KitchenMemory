@@ -12,6 +12,12 @@ the same core; source folders are responsibility boundaries, not Swift modules.
 For symbol entry points, use the [KitchenKit](../KitchenKit/KitchenKit.docc/KitchenKit.md)
 and [application](../KitchenMemory/Documentation.docc/Documentation.md) DocC guides.
 
+This page describes the current build. The accepted direction is a
+[Swift package with one product](adr/0024-package-kitchenkit.md),
+[optional capabilities](adr/0025-kitchenkit-and-optional-capabilities.md)
+and [KitchenKit sharing before 1.0](adr/0026-kitchen-sharing-before-1-0.md).
+The target table below records what exists today.
+
 ## Source organization
 
 [ADR 0023](adr/0023-interface-first-source-organization.md) organizes source into

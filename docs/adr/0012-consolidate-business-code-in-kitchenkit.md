@@ -2,6 +2,11 @@
 
 - Status: Accepted; peer-framework application clarified by ADR 0022; source organization amended by ADR 0023
 
+[ADR 0024](0024-package-kitchenkit.md) amends the single Swift module
+constraint for the package transition. One public product remains required.
+[ADR 0025](0025-kitchenkit-and-optional-capabilities.md) sets the criterion
+for separating optional functionality.
+
 [ADR 0023](0023-interface-first-source-organization.md) adopts interface-first
 source organization without changing the single-framework decision below. The
 responsibilities described below now organize `Interface/` and `Modules/`

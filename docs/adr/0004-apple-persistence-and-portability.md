@@ -13,7 +13,12 @@ SPDX-License-Identifier: MIT
 Amended 2026-12-09 in [#325](https://github.com/ctwelve/KitchenMemory/issues/325).
 Core Data replaces SwiftData for local storage and private mirroring. This
 amendment also updates the adapter references in ADRs 0003, 0010 and 0011.
-The domain boundary, Session envelopes and post-1.0 sharing schedule stand.
+The domain boundary and Session envelopes stand.
+
+Amended 2026-12-10 by [ADR 0024](0024-package-kitchenkit.md) for resource
+ownership, [ADR 0025](0025-kitchenkit-and-optional-capabilities.md) for
+Recipe export and [ADR 0026](0026-kitchen-sharing-before-1-0.md) for the
+pre-1.0 sharing requirement.
 
 ## Context
 
@@ -30,14 +35,15 @@ at the cost of explicit mapping and managed object context lifetimes.
 ## Decision
 
 KitchenKit owns one versioned Core Data model in Xcode. Load it from the
-framework bundle for the app, tests and schema tools. Keep managed objects
+KitchenKit-owned bundle for the app, tests and schema tools. Keep managed objects
 and contexts inside persistence. Use `NSPersistentCloudKitContainer` for
 one person's private database and retain the same local store when sync is off.
 
 Kitchen remains the collaboration boundary. Scalar identities do not establish
 CloudKit relationships or share membership. Select the sharing mechanism after
-a post-1.0 two-account prototype tests participation, permissions, new evidence,
-offline edits and revocation. One share per Kitchen remains a hypothesis.
+a two-account Development prototype tests participation, permissions, new evidence,
+offline edits and revocation. Deliver and verify KitchenKit sharing before
+1.0. One share per Kitchen remains a hypothesis.
 
 Compare the candidate with deployed definitions before freezing it. Evolve
 published CloudKit types and fields additively. Never repurpose them.
