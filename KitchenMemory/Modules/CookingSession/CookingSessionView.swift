@@ -117,6 +117,8 @@ struct CookingSessionView: View {
       )) {
         Button(.actionCancel, role: .cancel) { photoCaptions?.finishWarning = nil }
         Button(.sessionPhotosCaptionDiscardAndFinish, role: .destructive) {
+          guard model.currentSessionID == session.id, canFinish,
+                model.delivery.canDiscardCaptionsBeforeFinish(in: session.id) else { return }
           photoCaptions?.discardAll(in: session.id)
           history?.refreshAvailability()
           requestFinish()
@@ -287,6 +289,7 @@ struct CookingSessionView: View {
     pendingTimerFinish = nil
     guard canFinish, model.currentSession?.id == session.id else { return }
     guard photoCaptions?.permitsFinish(session.id) != false else { return }
+    guard model.delivery.canBeginExclusiveWork(), currentPhotoBatches.isEmpty else { return }
     if cancelRunning, timers?.cancelRunning(sessionID: session.id.rawValue) == false { return }
     performFinish(action)
   }

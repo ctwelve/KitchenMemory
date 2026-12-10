@@ -26,6 +26,14 @@ extension CookingSessionDelivery {
 
   var hasApprovedPhotoWork: Bool { photoBatches.contains { $0.phase == .approved } || photoDeliveryFailed }
 
+  /// Caption consent may lead to retrying this Session's photos before Finish.
+  func canDiscardCaptionsBeforeFinish(in sessionID: CookingSession.ID) -> Bool {
+    reloadPhotoStaging()
+    guard !historyBusy, pendingCommands.isEmpty, pendingHistoryPublication == nil,
+          !photoDeliveryFailed, checkHistory().isClear else { return false }
+    return !photoBatches.contains { $0.phase == .approved && $0.sessionID != sessionID }
+  }
+
   func beginPhotoImport(_ sessionID: CookingSession.ID) -> UUID? {
     guard photoImportTokens[sessionID] == nil, !photoBatches.contains(where: { $0.sessionID == sessionID }) else {
       return nil
@@ -92,13 +100,13 @@ extension CookingSessionDelivery {
 
   func discardPhotoWork(_ ids: [UUID]) throws {
     guard let photoStore else { throw CocoaError(.fileWriteUnknown) }
+    guard canBeginExclusiveWork() else { throw CookingSessionLogicError.invalidIntention }
     for id in ids { try photoStore.remove(id) }
     reloadPhotoStaging()
   }
 
   func approvePhotoWork(_ id: UUID) throws -> Bool {
-    guard let photoStore, !historyRecoveryUnavailable(), !historyInFlight, !otherHistoryDeliveryInFlight(),
-          pendingCommands.isEmpty, pendingHistorySessions().isEmpty, !hasApprovedPhotoWork else { return false }
+    guard let photoStore, canBeginExclusiveWork() else { return false }
     try photoStore.approve(id)
     reloadPhotoStaging()
     _ = retry()
@@ -109,8 +117,10 @@ extension CookingSessionDelivery {
   /// It never replaces a retained batch's immutable intention when retrying.
   func retryApprovedPhotoWork() {
     reloadPhotoStaging()
-    guard let photoStore, !photoDeliveryFailed, pendingHistorySessions().isEmpty else { return }
+    guard let photoStore, !photoDeliveryFailed else { return }
     for batch in photoBatches where batch.phase == .approved {
+      guard !historyBusy, pendingCommands.isEmpty, pendingHistoryPublication == nil,
+            checkHistory().isClear else { return }
       do {
         let result = try service.attachPhotos(photoStore.inputs(for: batch), intention: batch.intention)
         switch result {
@@ -138,7 +148,7 @@ extension CookingSessionPresentationModel {
   }
 
   func continueWithPendingPhotos(_ id: UUID, from sourceID: CookingSession.ID) -> Bool {
-    guard !hasPendingDeliveryWork,
+    guard delivery.canBeginExclusiveWork(),
           finishedSessions.contains(where: { $0.id == sourceID }) else { return false }
     return submitCommand { try delivery.preparePhotoContinuation(id, from: sourceID, at: now()) }
   }

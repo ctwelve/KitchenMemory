@@ -239,7 +239,8 @@ public final class RecipeOrganizationHistory {
       guard case .rejected = outcome else { throw RecipeOrganizationHistoryError.ineligible }
       let recovered = try await ownerAdmission.perform {
         guard host.pending?.delivery == pending.delivery,
-              host.admitsRecipeCompensation(pending.delivery.change) else {
+              host.admitsRecipeCompensation(pending.delivery.change),
+              try host.admitsSessionDelivery(pending.delivery.change, token: pending.delivery.token.value) else {
           throw RecipeOrganizationHistoryError.ineligible
         }
         _ = try repository.recoverHistory(pending.delivery)
@@ -262,10 +263,20 @@ public final class RecipeOrganizationHistory {
           case .rejected = await host.outcome(for: pending.delivery.token.value) else {
       throw RecipeOrganizationHistoryError.ineligible
     }
+    try validateDiscard(of: pending)
     _ = await session.reconcile()
+    try validateDiscard(of: pending)
     _ = try session.advanced.clearHistory(adopting: HistoryPayload(
       family: "kitchenmemory.recipe-organization.baseline", data: Data("discarded-compensation".utf8)))
     try host.clearPending()
+  }
+
+  private func validateDiscard(of pending: OrganizationHistoryHost.Pending) throws {
+    guard ownerAdmission.isAdmitted, canDiscardRejectedCompensation,
+          host?.pending?.delivery.token == pending.delivery.token,
+          pending.delivery.change.sessionID.map(sessionAdmission) != false else {
+      throw RecipeOrganizationHistoryError.ineligible
+    }
   }
 
   public func close() async {

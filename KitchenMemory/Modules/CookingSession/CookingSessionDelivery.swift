@@ -20,10 +20,9 @@ import Observation
 final class CookingSessionDelivery {
   @ObservationIgnored private var historyTask: Task<Void, Never>?
   var historyInFlight = false
-  @ObservationIgnored var pendingHistorySessions: () -> Set<CookingSession.ID> = { [] }
+  @ObservationIgnored var readPendingHistory: () throws -> [UUID: CookingSession.ID] = { [:] }
   @ObservationIgnored var otherHistoryDeliveryInFlight: () -> Bool = { false }
   @ObservationIgnored var didChange: () -> Void = {}
-  @ObservationIgnored var historyRecoveryUnavailable: () -> Bool = { false }
   @ObservationIgnored var retryRetainedHistory: () -> Void = {}
   @ObservationIgnored var discardRetainedHistory: () -> Void = {}
   @ObservationIgnored var photoDeliveryDidChange: () -> Void = {}
@@ -50,17 +49,14 @@ final class CookingSessionDelivery {
   func submitHistory(_ operation: @escaping @MainActor () async -> Bool,
                      publication: CookingSessionHistoryPublication? = nil,
                      completion: @escaping (Bool) -> Void) -> Bool {
-    guard !historyRecoveryUnavailable(), !historyInFlight, !otherHistoryDeliveryInFlight(),
-          outbox.isEmpty, pendingHistorySessions().isEmpty, !hasApprovedPhotoWork,
-          pendingHistoryPublication == nil else {
-      return false
-    }
+    guard canBeginExclusiveWork() else { return false }
     pendingHistoryPublication = publication
     store.pendingHistoryPublication = publication
     historyInFlight = true
     didChange()
     historyTask = Task {
-      let accepted = await operation()
+      let admitted = !otherHistoryDeliveryInFlight() && checkHistory().isClear
+      let accepted = admitted ? await operation() : false
       historyInFlight = false
       completion(accepted)
       didChange()
@@ -132,8 +128,9 @@ final class CookingSessionDelivery {
   /// Prepare ordinary commands only after earlier work is retired. In
   /// particular, restore consent must observe the post-retry deletion frontier.
   func submit(_ makeCommand: () throws -> PendingCookingSessionCommand?) -> Report {
-    guard !historyRecoveryUnavailable(), !historyInFlight, !otherHistoryDeliveryInFlight(),
-          pendingHistoryPublication == nil, pendingHistorySessions().isEmpty else {
+    let evidence = checkHistory()
+    guard evidence != .unavailable else { return Report(requested: nil, events: [.failed(nil, .unavailable)]) }
+    guard !historyBusy, pendingHistoryPublication == nil, evidence.isClear else {
       return Report(requested: nil, events: [])
     }
     defer { didChange() }
@@ -156,9 +153,8 @@ final class CookingSessionDelivery {
   /// Progress and scale may queue behind activity for the same Session, but
   /// cannot overtake ordinary commands or activity for another Session.
   func submitIndependent(_ command: PendingCookingSessionCommand) -> Report {
-    guard !historyRecoveryUnavailable(), !historyInFlight, !otherHistoryDeliveryInFlight(),
-          pendingHistoryPublication == nil, !hasApprovedPhotoWork,
-          !pendingHistorySessions().contains(command.sessionID) else {
+    guard !historyBusy, pendingHistoryPublication == nil, !hasApprovedPhotoWork,
+          !checkHistory().blocks(command.sessionID) else {
       return Report(requested: command, events: [])
     }
     defer { didChange() }
@@ -185,11 +181,11 @@ final class CookingSessionDelivery {
   /// waits for an explicit retry. Uncertain results stay in order at the head.
   /// Returned events let presentation choose dialogs and navigation.
   func retry() -> [Event] {
-    guard !historyRecoveryUnavailable(), !historyInFlight, !otherHistoryDeliveryInFlight() else { return [] }
+    guard !historyBusy, pendingHistoryPublication == nil else { return [] }
     defer { didChange() }
     var events: [Event] = []
     while let pending = outbox.head {
-      guard !pendingHistorySessions().contains(pending.sessionID) else { return events }
+      guard !checkHistory().blocks(pending.sessionID) else { return events }
       do {
         let result = try pending.perform(using: service)
         let resolution = PendingCookingSessionResolution(result: result, pending: pending)
@@ -244,8 +240,9 @@ final class CookingSessionDelivery {
   /// Uses accepted Fact/disposition identity and not visibility or matching text
   /// alone. A newer draft survives recovery of an earlier deliberate submission.
   func retireHistoryPublication() throws -> CookingSessionHistoryPublication? {
-    guard !historyInFlight, !historyRecoveryUnavailable(), let publication = pendingHistoryPublication
-    else { return nil }
+    guard !historyInFlight, let publication = pendingHistoryPublication else { return nil }
+    let evidence = checkHistory()
+    guard evidence != .unavailable else { return nil }
     let accepted: Bool
     switch publication {
     case let .submission(id, draft):
@@ -259,7 +256,7 @@ final class CookingSessionDelivery {
       accepted = try service.acceptedHistoryDisposition(id, sessionID: sessionID, deleting: deleting,
         observedDeletionIDs: observed)
     }
-    if accepted || !pendingHistorySessions().contains(publication.sessionID) {
+    if accepted || !evidence.blocks(publication.sessionID) {
       pendingHistoryPublication = nil
       store.pendingHistoryPublication = nil
     }

@@ -291,3 +291,48 @@ private final class PhotoContinuationInterruption: CookingSessionServing {
     return result
   }
 }
+
+extension StoppedSessionPhotoFinishTests {
+  func testApprovedPhotoCannotOvertakeUnreadableHistoryAndRetriesExactlyOnce() throws {
+    let app = try AppRuntime.testing(.init(library: .empty))
+    let recipe = try app.libraryModel.library.create(from: .init(title: "Soup",
+      ingredientLines: [], instructionLines: ["Simmer"]))
+    let model = app.sessionModel
+    model.loadIfNeeded()
+    XCTAssertTrue(model.start(from: recipe))
+    let id = try XCTUnwrap(model.currentSessionID)
+    let store = try XCTUnwrap(model.delivery.photoStore)
+    defer { try? store.reset() }
+    let input = try SessionPhotoInput(jpeg: jpeg())
+    try model.delivery.stagePhotos([input], sessionID: id, failed: 0, at: Date())
+    let batch = try XCTUnwrap(model.delivery.photoBatches.first)
+    try store.approve(batch.id)
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let directory = root.appendingPathComponent(String(repeating: "b", count: 64))
+    let registry = try OrganizationHistoryRegistry(
+      repository: CoreDataRecipeOrganizationRepository(modelContainer: app.modelContainer),
+      organization: XCTUnwrap(app.libraryModel.organization), ownerID: app.ownerID,
+      storeID: "photo-retry", kitchenID: recipe.recipe.kitchenID, directory: directory)
+    registry.installSessions(model, repository: app.cookingSessionRepository)
+    let sidecar = directory.appendingPathComponent(registry.generation.uuidString)
+      .appendingPathComponent(UUID().uuidString).appendingPathComponent("History.sqlite.organization-pending.json")
+    try FileManager.default.createDirectory(at: sidecar.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data([0xff]).write(to: sidecar)
+
+    model.reloadAfterExternalStoreChange()
+    model.retryPendingCommands()
+    XCTAssertEqual(try store.load().first?.phase, .approved)
+    XCTAssertEqual(model.currentSession?.photos, [])
+    XCTAssertFalse(model.delivery.canDiscardCaptionsBeforeFinish(in: id))
+    try FileManager.default.removeItem(at: sidecar)
+    XCTAssertFalse(model.delivery.canBeginExclusiveWork())
+    XCTAssertFalse(model.delivery.canDiscardCaptionsBeforeFinish(in: .init()))
+    XCTAssertTrue(model.delivery.canDiscardCaptionsBeforeFinish(in: id))
+    model.retryPendingCommands()
+    model.retryPendingCommands()
+    XCTAssertTrue(try store.load().isEmpty)
+    XCTAssertEqual(try app.cookingSessionRepository.evidence(id: id)?.facts.count, 1)
+    XCTAssertEqual(model.currentSession?.photos, [input.photo])
+  }
+}

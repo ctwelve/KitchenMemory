@@ -90,30 +90,29 @@ extension CookingSessionPresentationModel {
     return accepted
   }
   @discardableResult
-  func finishCurrentSession() -> Bool {
+  func finishCurrentSession(discardingDraft: Bool = false) -> Bool {
     guard let session = currentSession,
           session.lifecycle == .active || session.lifecycle == .stopped else { return false }
-    guard !hasPendingDeliveryWork, delivery.photoImportTokens[session.id] == nil,
+    guard delivery.canBeginExclusiveWork(), delivery.photoImportTokens[session.id] == nil,
           !delivery.photoBatches.contains(where: { $0.sessionID == session.id }) else {
       return false
     }
-    if currentEntryDraft?.isMeaningful == true {
+    if !discardingDraft, currentEntryDraft?.isMeaningful == true {
       present(.attention(.meaningfulDraft))
       return false
     }
-    discardCurrentEntryDraft()
-    return submitCommand { .finish(
-      closureID: SessionClosure.ID(),
-      sessionID: session.id,
-      finishedAt: now()
-    ) }
+    return submitCommand {
+      discardCurrentEntryDraft()
+      return .finish(closureID: SessionClosure.ID(), sessionID: session.id, finishedAt: now())
+    }
   }
 
   /// Consumes delivery results without minting replacement intention identities.
   func retryPendingCommands() {
-    guard !delivery.historyRecoveryUnavailable() else { present(.read); return }
-    guard !delivery.otherHistoryDeliveryInFlight() else { return }
-    if !delivery.pendingHistorySessions().isEmpty { delivery.retryRetainedHistory(); return }
+    guard !delivery.historyBusy else { return }
+    let evidence = delivery.checkHistory()
+    guard evidence != .unavailable else { present(.read); return }
+    if !evidence.isClear { delivery.retryRetainedHistory(); return }
     if delivery.pendingHistoryPublication != nil { reload(preservingNavigation: true) }
     consume(delivery.retry())
   }
@@ -121,7 +120,6 @@ extension CookingSessionPresentationModel {
 
 extension CookingSessionPresentationModel {
   func submitCommand(_ makeCommand: () throws -> PendingCookingSessionCommand?) -> Bool {
-    guard !delivery.historyRecoveryUnavailable() else { present(.read); return false }
     let report = delivery.submit {
       let command = try makeCommand()
       if let identity = command?.navigationIdentity {

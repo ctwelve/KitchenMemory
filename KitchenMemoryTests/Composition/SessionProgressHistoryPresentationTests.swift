@@ -22,7 +22,12 @@ final class SessionProgressHistoryPresentationTests: XCTestCase {
     try await verifyDisposedRecovery(rejectedInverse: false, disposed: false)
   }
 
-  private func verifyDisposedRecovery(rejectedInverse: Bool, disposed: Bool = true) async throws {
+  func testFrozenHistorySettlesBeforeAQueuedCommandForTheSameSession() async throws {
+    try await verifyDisposedRecovery(rejectedInverse: false, queuedOutcome: true)
+  }
+
+  private func verifyDisposedRecovery(rejectedInverse: Bool, disposed: Bool = true,
+                                      queuedOutcome: Bool = false) async throws {
     let app = try AppRuntime.testing()
     app.libraryModel.loadIfNeeded()
     let recipe = try XCTUnwrap(app.libraryModel.recipes.first)
@@ -57,20 +62,27 @@ final class SessionProgressHistoryPresentationTests: XCTestCase {
 
     let restored = try OrganizationHistoryRegistry(repository: boundary, organization: organization,
       ownerID: app.ownerID, storeID: "test", kitchenID: recipe.recipe.kitchenID, directory: directory)
-    let relaunched = CookingSessionPresentationModel(sessions: app.cookingSessions,
-      store: VolatileCookingSessionPresentationStore())
+    let store = VolatileCookingSessionPresentationStore()
+    if queuedOutcome {
+      store.deliveryState = .init(pendingCommands: [
+        .setOutcome(factID: .init(), sessionID: session.id, authoredAt: Date(), outcome: .coarse(.okay)),
+      ])
+    }
+    let relaunched = CookingSessionPresentationModel(sessions: app.cookingSessions, store: store)
     restored.installSessions(relaunched, repository: app.cookingSessionRepository)
-    XCTAssertEqual(relaunched.delivery.pendingHistorySessions(), [session.id])
+    XCTAssertEqual(relaunched.delivery.checkHistory(), .available([sceneID: session.id]))
     XCTAssertFalse(relaunched.start(from: recipe), "No scene has opened, but its durable pending barrier still applies")
     let resumed = restored.presentation(for: sceneID)
     await restored.recoverRetainedSessionHistory()
     if rejectedInverse {
       XCTAssertTrue(relaunched.delivery.canDiscardRetainedHistory)
-      XCTAssertEqual(relaunched.delivery.pendingHistorySessions(), [session.id])
+      XCTAssertEqual(relaunched.delivery.checkHistory(), .available([sceneID: session.id]))
       await restored.recoverRetainedSessionHistory(discardRejected: true)
     }
     await assertRecoveredAvailability(resumed, model: relaunched, disposed: disposed)
-    XCTAssertEqual(try app.cookingSessionRepository.evidence(id: session.id)?.facts.count, rejectedInverse ? 2 : 1)
+    XCTAssertTrue(relaunched.pendingCommands.isEmpty)
+    XCTAssertEqual(try app.cookingSessionRepository.evidence(id: session.id)?.facts.count,
+                   rejectedInverse || queuedOutcome ? 2 : 1)
     let sidecar = directory.appendingPathComponent(restored.generation.uuidString)
       .appendingPathComponent(sceneID.uuidString).appendingPathComponent("History.sqlite.organization-pending.json")
     try assertUnreadableRecoveryIsPreserved(at: sidecar, model: relaunched, recipe: recipe)
@@ -78,7 +90,7 @@ final class SessionProgressHistoryPresentationTests: XCTestCase {
 
   private func assertRecoveredAvailability(_ resumed: OrganizationHistoryPresentation,
                                            model: CookingSessionPresentationModel, disposed: Bool) async {
-    XCTAssertTrue(model.delivery.pendingHistorySessions().isEmpty)
+    XCTAssertTrue(model.delivery.checkHistory().isClear)
     if disposed { await resumed.open() }
     XCTAssertEqual(resumed.canUndo, !disposed)
     if !disposed {
@@ -146,6 +158,8 @@ final class SessionProgressHistoryPresentationTests: XCTestCase {
     observedOwner = secondOwner
     await app.storeRefresh.revalidateOwner()
     XCTAssertFalse(app.storeRefresh.nativeOwnerIsAdmitted)
+    XCTAssertFalse(model.setInstruction(instruction.id, to: .skipped))
+    XCTAssertEqual(model.pendingCommands, [pending], "A rejected owner cannot even append independent work")
     history.enqueueDraftEdit(editor.id, command: .addInstructionSection)
     observedOwner = firstOwner
     await app.storeRefresh.revalidateOwner()
@@ -261,7 +275,7 @@ final class SessionProgressHistoryPresentationTests: XCTestCase {
                                                    recipe: StoredRecipe) throws {
     let unreadable = Data("unsupported recovery envelope".utf8)
     try unreadable.write(to: sidecar)
-    XCTAssertTrue(model.delivery.historyRecoveryUnavailable())
+    XCTAssertEqual(model.delivery.checkHistory(), .unavailable)
     XCTAssertFalse(model.start(from: recipe))
     XCTAssertEqual(try Data(contentsOf: sidecar), unreadable)
   }

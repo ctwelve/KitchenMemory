@@ -46,6 +46,50 @@ final class SessionProgressHistoryRecoveryTests: XCTestCase {
     await history.close()
   }
 
+  func testRejectedProgressRetryRechecksAdmissionForEverySessionInGeneration() async throws {
+    let fixture = try ProgressHistoryFixture()
+    defer { fixture.base.removeFiles() }
+    let recipe = try XCTUnwrap(fixture.base.recipes.recipe(id: fixture.base.recipeID))
+    let earlier = CookingSession.ID()
+    guard case .accepted = try fixture.sessions.start(.init(sessionID: earlier, recipeID: fixture.base.recipeID,
+      recipeRevisionID: recipe.revision.id, startedAt: Date())) else {
+      XCTFail("Expected a second Active Session")
+      return
+    }
+    let boundary = ControlledHistoryRepository(fixture.base.repository)
+    var blockedSession: CookingSession.ID?
+    let history = RecipeOrganizationHistory(repository: boundary, sessionAdmission: { $0 != blockedSession })
+    try await history.open(scope: fixture.base.scope, historyURL: fixture.base.historyURL)
+    assertOrganizationHistoryAccepted(try await history.outcome(earlier, to: .coarse(.okay)))
+    assertOrganizationHistoryAccepted(try await history.progress(fixture.id, to: fixture.completed))
+    boundary.rejectNextAcceptance = true
+    let rejected = await history.undo()
+    XCTAssertEqual(rejected, .rejected)
+    let frozen = try XCTUnwrap(boundary.deliveries.last)
+    let attemptedDeliveries = boundary.deliveries
+    XCTAssertTrue(history.canDiscardRejectedCompensation)
+
+    blockedSession = earlier
+    do {
+      _ = try await history.retryPending()
+      XCTFail("Retry must wait for admission of the earlier Session in the frozen generation")
+    } catch RecipeOrganizationHistoryError.ineligible {}
+    XCTAssertTrue(history.canDiscardRejectedCompensation)
+    XCTAssertEqual(boundary.deliveries, attemptedDeliveries)
+    XCTAssertEqual(try fixture.progress(), .instruction(.completed))
+    XCTAssertEqual(try fixture.repository.evidence(id: fixture.id)?.facts.count, 1)
+    XCTAssertFalse(try XCTUnwrap(history.session).status.canRedo)
+
+    blockedSession = nil
+    _ = try await history.retryPending()
+    XCTAssertEqual(boundary.deliveries, attemptedDeliveries + [frozen])
+    XCTAssertEqual(try fixture.progress(), .instruction(.open))
+    XCTAssertEqual(try fixture.repository.evidence(id: fixture.id)?.facts.count, 2)
+    XCTAssertFalse(history.hasPendingCompensation)
+    XCTAssertFalse(try XCTUnwrap(history.session).status.canRedo)
+    await history.close()
+  }
+
   func testPublicPreparationRefusesStaleScopeTargetsAndUnsupportedPayloads() async throws {
     let fixture = try ProgressHistoryFixture()
     defer { fixture.base.removeFiles() }
