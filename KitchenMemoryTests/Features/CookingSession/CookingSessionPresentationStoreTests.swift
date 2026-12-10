@@ -144,6 +144,25 @@ final class CookingSessionPresentationStoreTests: XCTestCase {
     )
   }
 
+  func testUnreadableDeliveryStateReadsAsEmptyUntilItIsReplaced() throws {
+    let defaults = try makeTestUserDefaults(suiteNamePrefix: #function).defaults
+    let invalid = Data([0, 255])
+    let key = DefaultsCookingSessionPresentationStore.pendingCommandKey
+    defaults.set(invalid, forKey: key)
+    let store = DefaultsCookingSessionPresentationStore(defaults: defaults)
+
+    XCTAssertTrue(store.pendingCommands.isEmpty)
+    XCTAssertTrue(store.deliveryState.waitingComponentStarts.isEmpty)
+    XCTAssertEqual(defaults.data(forKey: key), invalid)
+
+    let start = PendingCookingSessionCommand.start(
+      sessionID: .init(), recipeID: .init(), revisionID: .init(), startedAt: Date(timeIntervalSince1970: 1_000)
+    )
+    store.deliveryState = .init(waitingComponentStarts: [start])
+    let reopened = DefaultsCookingSessionPresentationStore(defaults: defaults)
+    XCTAssertEqual(reopened.deliveryState.waitingComponentStarts, [start])
+  }
+
   func testEntryDraftSurvivesStoreRecreationWithoutEnteringTheCommandOutbox() throws {
     let defaults = try makeTestUserDefaults(
       suiteNamePrefix: "CookingSessionPresentationStoreTests"

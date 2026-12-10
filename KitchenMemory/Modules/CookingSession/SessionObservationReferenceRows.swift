@@ -27,15 +27,16 @@ struct SessionObservationPhotoLabel: View {
   let snapshot: ExecutionSnapshot
   let sessionID: CookingSession.ID
   let sessions: CookingSessions
-  var retainedJPEG: Data?
+  var retainedPhoto: RecipeSessionPhotoReference?
   @Environment(\.storeRefresh) private var storeRefresh
   @Environment(\.locale) private var locale
   @State private var loadedJPEG: Data?
 
   var body: some View {
+    let image = PrivatePhotoPresentation.image(verifiedBytes: loadedJPEG)
     HStack(spacing: 12) {
-      if let bytes = retainedJPEG ?? loadedJPEG {
-        RecipeImage(media: RecipeMedia(role: .gallery, imageData: bytes, accessibilityLabel: photo.caption))
+      if let image {
+        image.resizable().scaledToFill()
           .frame(width: 56, height: 56)
           .clipShape(.rect(cornerRadius: 8))
           .accessibilityHidden(true)
@@ -50,16 +51,25 @@ struct SessionObservationPhotoLabel: View {
           Text(SessionEntryTargetPresentation(snapshot: snapshot, locale: locale).label(for: target))
             .foregroundStyle(.secondary)
         }
-        if retainedJPEG == nil && loadedJPEG == nil {
-          Text(.sessionObservationWaitingPhoto).font(.caption).foregroundStyle(.secondary)
+        if image == nil {
+          Text(loadedJPEG == nil && retainedPhoto?.jpeg == nil
+            ? .sessionObservationWaitingPhoto : .sessionPhotosUnavailable)
+            .font(.caption).foregroundStyle(.secondary)
         }
       }
     }
-    .task(id: storeRefresh?.revision) { load() }
+    .task(id: PhotoLoad(retainedPhoto: retainedPhoto, revision: storeRefresh?.revision)) {
+      if let retainedPhoto {
+        loadedJPEG = try? retainedPhoto.resolvedJPEG(in: sessionID, using: sessions)
+      } else {
+        loadedJPEG = try? sessions.photoBytes(photo, sessionID: sessionID)
+      }
+    }
   }
 
-  private func load() {
-    if retainedJPEG == nil { loadedJPEG = try? sessions.photoBytes(photo, sessionID: sessionID) }
+  private struct PhotoLoad: Equatable {
+    let retainedPhoto: RecipeSessionPhotoReference?
+    let revision: Int?
   }
 }
 

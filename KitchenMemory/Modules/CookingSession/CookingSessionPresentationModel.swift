@@ -146,7 +146,7 @@ final class CookingSessionPresentationModel {
       retryPendingCommands()
     }
     reload()
-    if issue == nil, let waiting = delivery.waitingComponentStarts.last {
+    if issue == nil, pendingCommands.isEmpty, let waiting = delivery.waitingComponentStarts.last {
       present(.waitingComponentStart(waiting.sessionID))
     }
     if let currentSession { prepareReadingPreference(for: currentSession) }
