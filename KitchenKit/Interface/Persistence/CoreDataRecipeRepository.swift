@@ -313,6 +313,9 @@ public final class CoreDataRecipeRepository: RecipeRepository {
     try writer.context.transaction {
       try operation(writer)
     }
+    // A synchronous read may precede the coordinator's change notification. Drop
+    // cached snapshots after the sibling commits, preserving any caller-owned edits.
+    if !context.hasChanges { context.reset() }
   }
 
   func accept(_ command: RecipeSaveCommand) throws {
