@@ -19,9 +19,14 @@ final class LocalCookingWorkScopeTests: XCTestCase {
       inMemory: false, storeURL: nil, synchronization: .localOnly)
     let cloud = try KitchenMemorySchema.makeConfiguration(
       inMemory: false, storeURL: nil, synchronization: .personalCloud(containerIdentifier: "iCloud.scope-regression"))
-    let localURL = try XCTUnwrap(local.url)
+    let defaultURL = try XCTUnwrap(local.url)
+    XCTAssertEqual(defaultURL, cloud.url, "Transport changes do not select a different library file")
+    // Scope reads a durable store UUID. Relocate both descriptions and open only the local store.
+    local.url = root.appending(path: defaultURL.lastPathComponent)
+    cloud.url = root.appending(path: try XCTUnwrap(cloud.url).lastPathComponent)
+    let container = try KitchenMemorySchema.loadContainer(description: local)
+    let localURL = try XCTUnwrap(container.persistentStoreCoordinator.persistentStores.first?.url)
     let cloudURL = try XCTUnwrap(cloud.url)
-    XCTAssertEqual(localURL, cloudURL, "Transport changes do not select a different library file")
     let owner = KitchenOwner.ID(rawValue: "test-owner")
     let kitchen = Kitchen.ID()
     let first = try LocalCookingWorkScope(ownerID: owner,
