@@ -2,6 +2,7 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CloudKit
 import CoreData
 import Foundation
 
@@ -29,7 +30,7 @@ public enum KitchenMemorySchema {
   }
 
   // Detached records and their destination coordinators need the same entity descriptions.
-  private static let currentModel = Result {
+  nonisolated(unsafe) private static let currentModel = Result {
     guard let url = Bundle(for: KitchenRecord.self).url(forResource: "KitchenMemory", withExtension: "momd"),
           let model = NSManagedObjectModel(contentsOf: url) else {
       throw KitchenMemorySchemaError.modelUnavailable
