@@ -94,6 +94,19 @@ public protocol RecipeRepository: AnyObject {
   func replaceRecipes(in kitchenID: Kitchen.ID, with recipes: [StoredRecipe]) throws
 }
 
+/// Durable library sections supplied by repositories that can share a read scope.
+struct RecipeLibraryRead {
+  let recipes: [StoredRecipe]
+  let reconciliations: [RecipeReconciliation]
+  let deletedRecipes: [DeletedRecipe]
+  let recoveryRecipes: [RecipeRecovery]
+}
+
+@MainActor
+protocol RecipeLibraryReading {
+  func readLibrary(in kitchenID: Kitchen.ID) throws -> RecipeLibraryRead
+}
+
 /// Failures detected while translating between domain values and stored rows.
 public enum KitchenMemoryPersistenceError: Error, Equatable {
   /// The recipe and revision do not refer to each other as current content.

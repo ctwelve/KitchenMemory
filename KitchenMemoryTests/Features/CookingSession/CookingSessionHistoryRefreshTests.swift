@@ -31,7 +31,7 @@ final class CookingSessionHistoryRefreshTests: XCTestCase {
     XCTAssertEqual(service.historyReads, 3)
   }
 
-  func testOneRefreshSuppliesRecipeHistoryAndAnyNumberOfSidebarAssociations() throws {
+  func testOneRefreshSuppliesRecipeHistoryAndAnyNumberOfSidebarAssociations() {
     let service = HistoryReadProbe()
     let model = CookingSessionPresentationModel(
       sessions: service, store: VolatileCookingSessionPresentationStore()
@@ -44,10 +44,10 @@ final class CookingSessionHistoryRefreshTests: XCTestCase {
 
     XCTAssertEqual(model.displayedHistorySessions.map(\.id), [service.session.id])
     XCTAssertEqual(model.sidebarSessions(for: service.recipeID).map(\.id), [service.session.id])
+    for recipeID in recipes.dropFirst() {
+      XCTAssertTrue(model.sidebarSessions(for: recipeID).isEmpty)
+    }
     XCTAssertEqual(service.historyReads, 1)
-    XCTAssertEqual(service.allReads, 0)
-    XCTAssertEqual(service.finishedReads, 0)
-    XCTAssertEqual(service.recipeReads, 0)
   }
 }
 
@@ -56,9 +56,6 @@ private final class HistoryReadProbe: CookingSessionServing {
   let recipeID = Recipe.ID()
   let session = CookingSessionProjection(id: CookingSession.ID(), snapshot: ExecutionSnapshot(title: "Soup"))
   var historyReads = 0
-  var allReads = 0
-  var finishedReads = 0
-  var recipeReads = 0
   var includesSession = true
   var failsHistoryRead = false
 
@@ -69,21 +66,6 @@ private final class HistoryReadProbe: CookingSessionServing {
       sessions: includesSession ? [.session(session)] : [], finishedSessions: [],
       sessionIDsByRecipe: includesSession ? [recipeID: [session.id]] : [:]
     )
-  }
-
-  func sessions() throws -> [SessionProjectionResult] {
-    allReads += 1
-    return [.session(session)]
-  }
-
-  func sessions(for recipeID: Recipe.ID) throws -> [SessionProjectionResult] {
-    recipeReads += 1
-    return recipeID == self.recipeID ? [.session(session)] : []
-  }
-
-  func finishedSessions(limit: Int) throws -> [SessionProjectionResult] {
-    finishedReads += 1
-    return []
   }
 
   func unresolvedDeletionIDs(for sessionID: CookingSession.ID) throws -> [SessionDeletion.ID] {

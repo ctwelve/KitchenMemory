@@ -243,14 +243,10 @@ private final class HistorySessionService: CookingSessionServing {
     self.results = results
   }
 
-  func sessions() throws -> [SessionProjectionResult] { results }
   func history() throws -> CookingSessionHistoryRead {
     fixtureHistoryRead(sessions: results, sessionIDsByRecipe: [:])
   }
-  func sessions(for recipeID: Recipe.ID) throws -> [SessionProjectionResult] {
-    _ = recipeID
-    return []
-  }
+
   func unresolvedDeletionIDs(for sessionID: CookingSession.ID) throws -> [SessionDeletion.ID] {
     _ = sessionID
     throw CookingSessionTestSupportError.unsupportedRead("unresolvedDeletionIDs(for:)")

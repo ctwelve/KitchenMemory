@@ -276,8 +276,6 @@ private final class PhotoContinuationInterruption: CookingSessionServing {
   init(_ base: CookingSessions) { self.base = base }
 
   func history() throws -> CookingSessionHistoryRead { try base.history() }
-  func sessions() throws -> [SessionProjectionResult] { try base.sessions() }
-  func sessions(for recipeID: Recipe.ID) throws -> [SessionProjectionResult] { try base.sessions(for: recipeID) }
   func unresolvedDeletionIDs(for sessionID: CookingSession.ID) throws -> [SessionDeletion.ID] {
     try base.unresolvedDeletionIDs(for: sessionID)
   }
@@ -326,7 +324,11 @@ extension StoppedSessionPhotoFinishTests {
     model.retryPendingCommands()
     XCTAssertEqual(try store.load().first?.phase, .approved)
     XCTAssertEqual(model.currentSession?.photos, [])
+    XCTAssertFalse(model.delivery.canDiscardCaptionsBeforeFinish(in: id))
     try FileManager.default.removeItem(at: sidecar)
+    XCTAssertFalse(model.delivery.canBeginExclusiveWork())
+    XCTAssertFalse(model.delivery.canDiscardCaptionsBeforeFinish(in: .init()))
+    XCTAssertTrue(model.delivery.canDiscardCaptionsBeforeFinish(in: id))
     model.retryPendingCommands()
     model.retryPendingCommands()
     XCTAssertTrue(try store.load().isEmpty)
