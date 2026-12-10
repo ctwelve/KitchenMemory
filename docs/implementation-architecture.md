@@ -78,6 +78,7 @@ KitchenMemory/
 ├── Interface/              callable contracts, grouped by module
 │   ├── Composition/        shared store refresh access
 │   ├── CookingSession/     Session operations and local-store contracts
+│   ├── CookingTimers/      timer storage and alert contracts
 │   ├── Integrations/       action and search indexing contracts
 │   ├── Planning/           Plan links, destinations and Start storage
 │   ├── Settings/           preference capabilities
@@ -86,6 +87,7 @@ KitchenMemory/
 │   ├── Composition/        launch policy, runtime, shell and navigation
 │   ├── RecipeLibrary/      browsing, editing, importing and scaling
 │   ├── CookingSession/     active work, history, recovery and delivery
+│   ├── CookingTimers/      countdowns, file acceptance and alert reconciliation
 │   ├── Planning/           readiness, shopping and Session handoff
 │   ├── SmartFolders/       saved searches and repair
 │   ├── Integrations/       App Intents and Spotlight

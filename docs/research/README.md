@@ -21,6 +21,7 @@ live at fixed Git commits below; recheck their evidence before renewed adoption.
 - Managed storage: [CloudKit schema evolution](cloudkit-production-schema-evolution.md), [Cooking Session reconciliation facts](managed-cloudkit-session-reconciliation.md). These retain platform constraints and uncompleted service experiments.
 - Acquisition ([planning #196](https://github.com/ctwelve/KitchenMemory/issues/196)): [photographs and scans](recipe-photo-and-scan-acquisition.md), [privacy-preserving AI assistance](privacy-preserving-ai-assistance.md).
 - Portability ([planning #194](https://github.com/ctwelve/KitchenMemory/issues/194)): [Recipe documents and Kitchen archives](recipe-and-kitchen-interchange.md).
+- Cooking — [timer source module and private framework trial](timer-module.md).
 - Future assistance: [allergen awareness and substitution](allergen-awareness-and-substitution.md). This remains a research recommendation; no safety or medical capability is authorized.
 
 ## Adopted or superseded investigations

@@ -40,6 +40,67 @@ final class CookingReaderEnvironmentTests: XCTestCase {
     XCTAssertTrue(captured?.plans?.service === app.plannedCooks)
     XCTAssertTrue(captured?.refresh === app.storeRefresh)
   }
+
+  func testNativeWindowsShareOnlyTheTimerCollectionOfTheirPreparedScope() async throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let owner = KitchenOwner.ID(rawValue: "window-owner")
+    let kitchen = Kitchen.ID()
+    let primary = LocalCookingWorkScope(ownerID: owner, storeID: "primary", kitchenID: kitchen, baseURL: root)
+    let app = try AppRuntime.testing(.init(library: .empty,
+      cookingTimerStore: CookingTimerFileStore(file: primary.timerFile)))
+    let (first, firstCollection) = try await openTimerWindow(for: app)
+    defer { first.close() }
+    let (second, secondCollection) = try await openTimerWindow(for: app)
+    defer { second.close() }
+    let session = UUID()
+    let origin = Date(timeIntervalSince1970: 1_900_000_000)
+    let timer = try XCTUnwrap(firstCollection.start(name: "Soup", duration: 60,
+      sessionID: session, instructionID: nil, now: origin))
+
+    XCTAssertEqual(secondCollection.runningIDs(sessionID: session, now: origin), [timer])
+    XCTAssertTrue(firstCollection.pause(timer, now: origin.addingTimeInterval(10)))
+    XCTAssertEqual(secondCollection.timers.first?.status(at: origin.addingTimeInterval(12)), .paused(50))
+
+    let isolatedScopes = [
+      LocalCookingWorkScope(ownerID: .init(rawValue: "other-owner"), storeID: "primary",
+                            kitchenID: kitchen, baseURL: root),
+      LocalCookingWorkScope(ownerID: owner, storeID: "other", kitchenID: kitchen, baseURL: root),
+      LocalCookingWorkScope(ownerID: owner, storeID: "primary", kitchenID: .init(), baseURL: root),
+    ]
+    for scope in isolatedScopes {
+      let isolated = try AppRuntime.testing(.init(library: .empty,
+        cookingTimerStore: CookingTimerFileStore(file: scope.timerFile)))
+      let (window, collection) = try await openTimerWindow(for: isolated)
+      defer { window.close() }
+      XCTAssertTrue(collection.timers.isEmpty)
+    }
+    XCTAssertEqual(firstCollection.timers.map(\.id), [timer])
+  }
+
+  private func openTimerWindow(for app: PreparedApp) async throws -> (ReaderEnvironmentHost, CookingTimers) {
+    let appeared = expectation(description: "Window received its prepared timer collection")
+    var captured: CookingTimers?
+    let window = try ReaderEnvironmentHost(AnyView(TimerEnvironmentProbe { value in
+      guard captured == nil, let value else { return }
+      captured = value
+      appeared.fulfill()
+    }.modifier(CookingTimerHost(timers: app.cookingTimers))))
+    await fulfillment(of: [appeared], timeout: 3)
+    do {
+      return (window, try XCTUnwrap(captured))
+    } catch {
+      window.close()
+      throw error
+    }
+  }
+}
+
+private struct TimerEnvironmentProbe: View {
+  let capture: (CookingTimers?) -> Void
+  @Environment(\.cookingTimers) private var timers
+
+  var body: some View { Color.clear.frame(height: 80).onAppear { capture(timers) } }
 }
 
 private struct ReaderEnvironmentSnapshot {
