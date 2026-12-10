@@ -23,10 +23,10 @@ KitchenKit — Logic and domain-facing repository seams
         ↓
 KitchenKit — Persistence adapters
         ↓
-SwiftData and CloudKit
+Core Data and CloudKit
 ```
 
-Domain values never expose SwiftData object identity, `CKRecord.ID`, database
+Domain values never expose Core Data object identity, `CKRecord.ID`, database
 scope, or merge bookkeeping. Every durable domain entity has an application-
 owned stable identifier that survives export, import, storage migration, and
 synchronization changes.
@@ -103,7 +103,7 @@ imports can preserve source language when available, and localized bundled
 recipes do not lose their language after persistence. Display-language selection
 and localized interface strings remain outside the domain.
 
-Creating a revision is an intentional domain action. SwiftData save history and
+Creating a revision is an intentional domain action. Core Data save history and
 CloudKit conflict metadata are implementation details and do not substitute for
 recipe revisions.
 
@@ -114,7 +114,7 @@ mutable pointer, determines which existing Revision is presented as current.
 Concurrent branches survive until a person chooses one existing Revision or
 saves a multi-parent reconciliation. Deletion and restoration form a separate
 disposition history, and pruning leaves compact anti-resurrection evidence.
-The additive physical representation and legacy migration are frozen in the
+The evidence format and authority backfill are described in the
 [Recipe authority V5 persistence contract](recipe-authority-v5-schema.md).
 
 ## Cooking Session evidence
@@ -147,18 +147,18 @@ not synthesize a plausible partial Session.
 
 ## Persistence boundary
 
-SwiftData adapters map record families to domain values, preserving product
+Core Data adapters map record families to domain values, preserving product
 invariants even when managed storage cannot enforce uniqueness or requires
 optional fields. The [implementation guide](implementation-architecture.md#persistence)
 owns schema versions and source layout.
 
 ## Synchronization and portability
 
-[Personal iCloud](personal-icloud-synchronization.md) uses managed SwiftData
-transport. [ADR 0004](adr/0004-apple-persistence-and-portability.md) leaves
+[Personal iCloud](personal-icloud-synchronization.md) uses Core Data
+CloudKit mirroring. [ADR 0004](adr/0004-apple-persistence-and-portability.md) leaves
 shared Kitchen transport open. Its planned interchange format must preserve
 stable identities, authored content, source evidence, provenance and media
-for the exported scope, independently of SwiftData and CloudKit.
+for the exported scope, independently of Core Data and CloudKit.
 
 ## Module organization
 

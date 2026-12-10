@@ -15,6 +15,8 @@ domain/persistence boundary remains, but it is now enforced by responsibility
 folders and interfaces inside `KitchenKit` rather than separate framework
 targets.
 
+[ADR 0004](0004-apple-persistence-and-portability.md) amended the persistence adapter choice on 2026-12-09.
+
 ## Context
 
 Kitchen Memory needs a precise cooking model, local-first behavior, Apple-native
@@ -27,12 +29,11 @@ introduces lifecycle and permission behavior beyond ordinary local storage.
 
 Maintain one persistence-independent `KitchenMemoryDomain` module as a native
 framework target inside the Xcode project.
-Represent Kitchen Memory concepts and stable identities there without SwiftData
-annotations, CloudKit record identifiers, or synchronization state.
+Represent Kitchen Memory concepts and stable identities there without managed
+objects, CloudKit record identifiers, or synchronization state.
 
 Use repository interfaces and explicit mapping between domain values and the
-first persistence implementation, SwiftData. Keep CloudKit integration behind
-the same application boundary.
+Core Data adapter. Keep CloudKit integration behind the same application boundary.
 
 Treat `Kitchen` as the ownership and collaboration boundary while storing major
 aggregates independently with a stable `kitchenID`.
@@ -40,7 +41,7 @@ aggregates independently with a stable `kitchenID`.
 ## Consequences
 
 - Domain rules can be tested without a database or iCloud account.
-- SwiftData and CloudKit schemas may satisfy framework constraints without
+- Core Data and CloudKit schemas may satisfy framework constraints without
   redefining cooking concepts.
 - Shared-Kitchen synchronization can evolve independently of the editor and
   other application behavior.

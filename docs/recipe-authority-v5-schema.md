@@ -6,13 +6,17 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
-- Status: Decision-frozen; logic and Development-schema smokes passed
+- Status: Original V5 decision and smoke evidence
 - Decided: 2026-09-03
-- Scope: Additive SwiftData and managed-CloudKit authority for Recipe creation,
+- Scope: Additive Recipe authority for Recipe creation,
   revision ancestry, current selection, deletion, restoration, and pruning
 
+V5 names the original SwiftData contract. Its evidence rules still apply.
+The [current Core Data model](implementation-architecture.md#persistence)
+has its own version and requires separate CloudKit qualification.
+
 [Issue #104](https://github.com/ctwelve/KitchenMemory/issues/104) selected this
-model. The [repository](../KitchenKit/Interface/Persistence/SwiftDataRecipeRepository.swift)
+model. The [repository](../KitchenKit/Interface/Persistence/CoreDataRecipeRepository.swift)
 implements authority commands, projection and backfill. See [reconciliation](recipe-reconciliation.md),
 [disposition](recipe-disposition.md) and [retention](recipe-retention.md) for current behavior.
 
@@ -209,13 +213,13 @@ Rows sharing a logical `id` are grouped before projection:
 - a retry succeeds only when its complete command envelope, manifest, digest,
   and reconstructed payload match the accepted operation.
 
-No CloudKit record name or SwiftData object identity enters these comparisons.
+No CloudKit record name or managed object identity enters these comparisons.
 Every referenced row must carry the same `kitchenID` and correct Recipe or
 Revision ownership. Cross-owner evidence is rejected, never claimed or merged.
 
 ## Local transaction boundaries
 
-Each user intention is one local SwiftData transaction:
+Each user intention is one local Core Data transaction:
 
 | Intention | Atomically committed records |
 | --- | --- |
@@ -318,6 +322,6 @@ coalescing, migration, and the five-way authority result.
 
 That narrow interface keeps synchronization mechanics local while leaving the
 immutable Recipe Revision and Cooking Session snapshot models independent of
-SwiftData and CloudKit. Its five-way result keeps ordinary presentation simple
+Core Data and CloudKit. Its five-way result keeps ordinary presentation simple
 without collapsing deleted, pruned, incomplete, and contradictory evidence into
 one ambiguous failure.

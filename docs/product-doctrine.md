@@ -268,7 +268,7 @@ Information moves between contexts intentionally:
 The platforms share the domain and relevant application capabilities. They do not
 share one compromised interface.
 
-SwiftData is the first local persistence implementation. Managed private
+Core Data stores the local library. Managed private
 CloudKit synchronization carries one person's library across their devices for
 1.0. The domain remains independent of both, and versioned import and export
 provide content portability. Multi-person Kitchen sharing is a separate

@@ -41,7 +41,7 @@ scope copies existing dotted-key values to supported keys only when the new
 value is absent. Owner/store scope is UTF-8 hex encoded in expansion keys;
 Kitchen identity remains part of the key. Boolean and Folder string-array
 representations are unchanged. This is a local preference-key adoption, not a
-SwiftData/CloudKit schema migration. Pending organization commands retain their
+Core Data/CloudKit schema migration. Pending organization commands retain their
 separate existing JSON storage and recovery behavior.
 
 `KitchenMemory` and `KitchenKit` link and import the `Collections` umbrella

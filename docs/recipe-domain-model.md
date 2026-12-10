@@ -57,7 +57,7 @@ model.
 
 An immutable authored version of one recipe. Editing appends a new revision; an
 explicit Recipe Selection chooses the Revision presented as current without
-overwriting history. The accepted authority and migration contract is
+overwriting history. The accepted authority and backfill contract is
 [Recipe authority V5](recipe-authority-v5-schema.md). Repository commands and projections implement this authority; the mutable
 pointer remains compatibility data and does not decide the current Revision.
 
@@ -110,7 +110,7 @@ statement and applicability context. An affirmation does not verify the
 statement medically or infer anyone's dietary suitability. Kitchen Memory
 does not calculate nutrient totals or propagate claims into scaled results.
 
-The authority codec commits optional claims, and SwiftData stores them in a
+The authority codec commits optional claims, and Core Data stores them in a
 dedicated optional Revision field. A no-claims Revision keeps its canonical
 encoded shape. The physical development-store schema changed, and older clients
 are not guaranteed to open that store or understand a claim-bearing Revision.
@@ -336,5 +336,4 @@ advanced editing; switching presentation is not a publication. Rebuilding from
 structured changes retains proposals for untouched rows and respects explicit
 adjustments. Publication completes pending interpretation and retains existing
 precision when proposals remain unresolved. This text bookkeeping is device-local
-and excluded from `RecipeDraft` and `RecipeRevision` content; historical SwiftData
-schemas are unchanged.
+and excluded from `RecipeDraft` and `RecipeRevision` content.

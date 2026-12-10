@@ -105,7 +105,7 @@ enter planning history.
 
 ## Persistence and concurrent edits
 
-V8 adds only `PlannedCookEvidenceRecord`. The managed SwiftData store moves
+Core Data mirrors `PlannedCookEvidenceRecord` rows containing
 immutable, versioned envelopes through the existing private CloudKit transport.
 Scalar Kitchen, Plan, Recipe, and operation identities are independent of
 physical record identities. The payload carries observed causal heads. Exact
