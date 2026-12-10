@@ -75,6 +75,12 @@ extension CoreDataRecipeRepository {
   /// Reads retained Deleted Items, including incomplete or invalid authority requiring attention.
   /// Pruned Recipes and late-evidence-after-prune Recovery are not restorable Deleted Items.
   public func deletedRecipes(in kitchenID: Kitchen.ID) throws -> [DeletedRecipe] {
+    try deletedRecipes(in: kitchenID, authorityFor: recipeAuthority(id:))
+  }
+
+  func deletedRecipes(
+    in kitchenID: Kitchen.ID, authorityFor: (Recipe.ID) throws -> RecipeAuthorityProjection?
+  ) throws -> [DeletedRecipe] {
     let kitchenIdentifier = kitchenID.rawValue
     let deletions = try context.fetch(RecipeDeletionRecord.request(
       predicate: NSPredicate(format: "kitchenID == %@", kitchenIdentifier as NSUUID)
@@ -86,7 +92,7 @@ extension CoreDataRecipeRepository {
     identifiers.formUnion(restorations.filter { $0.kitchenID == kitchenIdentifier }.map(\.recipeID))
     return try identifiers.sorted { $0.uuidString < $1.uuidString }.compactMap { identifier in
       let id = Recipe.ID(rawValue: identifier)
-      guard let authority = try recipeAuthority(id: id) else { return nil }
+      guard let authority = try authorityFor(id) else { return nil }
       switch authority {
       case .available, .pruned, .recovery(.lateEvidenceAfterPrune): return nil
       case .deleted, .unavailable, .recovery:

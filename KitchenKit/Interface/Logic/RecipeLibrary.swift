@@ -80,25 +80,31 @@ public struct RecipeLibrary {
     )
   }
 
-  /// Loads recipe content and derives current sample presence in one pass.
+  /// Loads durable Recipe content and derives current sample presence.
   ///
   /// Sample assets can be unavailable independently of durable recipe content,
   /// so that condition is represented in the returned contents rather than
   /// making the whole library unreadable.
   public func load() throws -> RecipeLibraryContents {
-    let recipes = try repository.recipes(in: kitchenID)
-    let samplePresence: SampleRecipePresence
-    do {
-      samplePresence = try sampleInstaller.presence(in: kitchenID, installedRecipeIDs: Set(recipes.map(\.id)))
-    } catch {
-      samplePresence = .unavailable
+    if let reader = repository as? any RecipeLibraryReading {
+      let contents = try reader.readLibrary(in: kitchenID)
+      return RecipeLibraryContents(
+        recipes: contents.recipes, samplePresence: samplePresence(for: contents.recipes),
+        reconciliations: contents.reconciliations, deletedRecipes: contents.deletedRecipes,
+        recoveryRecipes: contents.recoveryRecipes
+      )
     }
+    let recipes = try repository.recipes(in: kitchenID)
     return RecipeLibraryContents(
-      recipes: recipes, samplePresence: samplePresence,
+      recipes: recipes, samplePresence: samplePresence(for: recipes),
       reconciliations: try repository.reconciliations(in: kitchenID),
       deletedRecipes: try repository.deletedRecipes(in: kitchenID),
       recoveryRecipes: try repository.recoveryRecipes(in: kitchenID)
     )
+  }
+
+  private func samplePresence(for recipes: [StoredRecipe]) -> SampleRecipePresence {
+    (try? sampleInstaller.presence(in: kitchenID, installedRecipeIDs: Set(recipes.map(\.id)))) ?? .unavailable
   }
 
   /// Prepares and locally accepts a new Recipe and its initial selected Revision.
