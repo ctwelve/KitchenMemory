@@ -9,6 +9,20 @@ import XCTest
 
 @MainActor
 final class CookingTimersTests: XCTestCase {
+  func testRejectedOwnerDefersPrivateElapsedAnnouncementWithoutConsumingIt() throws {
+    let origin = Date(timeIntervalSince1970: 1_900_000_000)
+    let timers = CookingTimers(store: VolatileCookingTimerStore(), alerts: InertCookingTimerAlerts())
+    let timer = try XCTUnwrap(timers.start(name: "Private Recipe", duration: 30,
+      sessionID: UUID(), instructionID: nil, now: origin))
+    var admitted = false
+    timers.announcementIsAllowed = { admitted }
+
+    XCTAssertTrue(timers.takeNewlyElapsed(now: origin.addingTimeInterval(60)).isEmpty)
+    admitted = true
+    XCTAssertEqual(timers.takeNewlyElapsed(now: origin.addingTimeInterval(61)).map(\.id), [timer])
+    XCTAssertTrue(timers.takeNewlyElapsed(now: origin.addingTimeInterval(62)).isEmpty)
+  }
+
   func testDurableRunningAndPausedTimersSurviveReopenAndExpiryRetainsElapsedTime() throws {
     let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: directory) }

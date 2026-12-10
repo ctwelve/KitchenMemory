@@ -63,6 +63,7 @@ final class ControlledHistoryRepository: SessionHistoryRepository {
   var loseReplyAfterAcceptances: Int?
   var withholdReceipts = false
   var beforeNextAcceptance: (() throws -> Void)?
+  var afterNextMovePreparation: (() -> Void)?
   var deliveries: [RecipeOrganizationHistoryDelivery] = []
   init(_ base: SwiftDataRecipeOrganizationRepository) { self.base = base }
   func historySessionIDs(in scope: RecipeOrganizationHistoryScope, generation: UUID) throws -> Set<CookingSession.ID> {
@@ -105,7 +106,13 @@ final class ControlledHistoryRepository: SessionHistoryRepository {
     throws -> RecipeOrganizationHistoryChange? { try base.prepareHistoryMove(recipeID, to: folderID, in: scope) }
   func prepareHistoryMove(_ recipeIDs: Set<Recipe.ID>, to folderID: Folder.ID?,
                           in scope: RecipeOrganizationHistoryScope)
-    throws -> RecipeOrganizationHistoryChange? { try base.prepareHistoryMove(recipeIDs, to: folderID, in: scope) }
+    throws -> RecipeOrganizationHistoryChange? {
+    let change = try base.prepareHistoryMove(recipeIDs, to: folderID, in: scope)
+    let prepared = afterNextMovePreparation
+    afterNextMovePreparation = nil
+    prepared?()
+    return change
+  }
   func prepareHistoryTags(_ recipeIDs: Set<Recipe.ID>, tagID: Tag.ID, adding: Bool,
                           in scope: RecipeOrganizationHistoryScope) throws -> RecipeOrganizationHistoryChange? {
     try base.prepareHistoryTags(recipeIDs, tagID: tagID, adding: adding, in: scope)

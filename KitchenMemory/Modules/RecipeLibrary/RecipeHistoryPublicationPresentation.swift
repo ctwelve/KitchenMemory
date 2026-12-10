@@ -8,31 +8,33 @@ import UndoKit
 
 extension OrganizationHistoryPresentation {
   func publishDraft(_ id: UUID, drafts: RecipeDrafts) async -> RecipeDrafts.Publication? {
-    await waitForDraftCommands()
-    await open()
-    guard nativeOwnerIsAdmitted else { return nil }
+    guard await openForOwnerWork(), await waitForAdmittedDraftCommands() else { return nil }
     guard available, history.scope != nil, !busy else { failed = true; return nil }
     busy = true
     defer { busy = false; refresh() }
     if let origin = drafts.pendingPublicationScope(for: id), origin != history.scope {
       do {
         if try await proveRecipeSceneRetired(origin) {
-          guard nativeOwnerIsAdmitted else { return nil }
-          return drafts.finishSaveFromRetiredScene(id, history: history, retiredScope: origin)
+          while await waitForOwnerAdmission() {
+            if nativeOwnerIsAdmitted, !Task.isCancelled {
+              return drafts.finishSaveFromRetiredScene(id, history: history, retiredScope: origin)
+            }
+          }
+          return nil
         }
       } catch {
         failed = true
         return nil
       }
     }
-    guard nativeOwnerIsAdmitted else { return nil }
-    return await drafts.save(id, history: history)
+    while await waitForOwnerAdmission() {
+      if nativeOwnerIsAdmitted, !Task.isCancelled { return await drafts.save(id, history: history) }
+    }
+    return nil
   }
 
   func submitDisposition(_ request: RecipeDispositionRequest, library: RecipeLibrary) async -> Bool {
-    await waitForDraftCommands()
-    await open()
-    guard nativeOwnerIsAdmitted else { return false }
+    guard await openForOwnerWork(), await waitForAdmittedDraftCommands() else { return false }
     guard available, !busy else { failed = true; return false }
     busy = true
     defer { busy = false; refresh() }

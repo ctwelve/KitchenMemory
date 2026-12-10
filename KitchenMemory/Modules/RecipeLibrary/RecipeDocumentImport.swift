@@ -7,6 +7,7 @@ import KitchenKit
 
 extension RecipeLibraryModel {
   func importDocument(from url: URL) throws -> [RecipeImportOption] {
+    guard authoringOwnerEpoch() != nil else { throw RecipeIntegrationFailure.libraryUnavailable }
     let hasAccess = url.startAccessingSecurityScopedResource()
     defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
     let handle = try FileHandle(forReadingFrom: url)

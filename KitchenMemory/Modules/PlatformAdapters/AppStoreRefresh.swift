@@ -16,6 +16,11 @@ import UIKit
 @MainActor
 @Observable
 final class AppStoreRefresh {
+  struct HistoryAdmissionScope: Sendable {
+    let generation: UUID
+    let sceneID: UUID?
+  }
+
   private(set) var revision = 0
   private let core: PreparedCore
   private let sessionModel: CookingSessionPresentationModel
@@ -26,6 +31,8 @@ final class AppStoreRefresh {
   private var cloudVerification: KitchenOwnerIdentity.CloudVerification
   @ObservationIgnored private var cloudOwnerCheck: Task<Void, Never>?
   @ObservationIgnored private var ownerObservers: [NSObjectProtocol] = []
+  @ObservationIgnored private var historyWaiters:
+    [UUID: (scope: HistoryAdmissionScope, continuation: CheckedContinuation<Bool, Never>)] = [:]
 
   init(
     core: PreparedCore, sessionModel: CookingSessionPresentationModel,
@@ -92,6 +99,44 @@ final class AppStoreRefresh {
   /// Known rejection keeps the retained native graph closed to authoring and automatic delivery.
   var nativeOwnerIsAdmitted: Bool { cloudVerification != .rejected }
 
+  func waitForNativeOwnerAdmission(in scope: HistoryAdmissionScope,
+                                   whileScopeIsLive: @MainActor () -> Bool) async -> Bool {
+    let id = UUID()
+    return await withTaskCancellationHandler {
+      await withCheckedContinuation { continuation in
+        if Task.isCancelled || !whileScopeIsLive() {
+          continuation.resume(returning: false)
+        } else if nativeOwnerIsAdmitted {
+          continuation.resume(returning: true)
+        } else {
+          historyWaiters[id] = (scope, continuation)
+        }
+      }
+    } onCancel: {
+      Task { @MainActor [weak self] in
+        self?.historyWaiters.removeValue(forKey: id)?.continuation.resume(returning: false)
+      }
+    }
+  }
+
+  func cancelHistoryAdmission(generation: UUID, sceneID: UUID? = nil) {
+    let retired = historyWaiters.filter { _, waiter in
+      waiter.scope.generation == generation && (sceneID == nil || waiter.scope.sceneID == sceneID)
+    }
+    for id in retired.keys {
+      historyWaiters.removeValue(forKey: id)?.continuation.resume(returning: false)
+    }
+  }
+
+  private func reopenNativeOwnerAdmission() {
+    cloudVerification = .verified
+    let waiting = historyWaiters.values
+    historyWaiters.removeAll()
+    for waiter in waiting { waiter.continuation.resume(returning: true) }
+    core.organizationHistory.resumeRetainedDraftWork()
+    refreshPreparedGraph()
+  }
+
   /// Rechecks the owner on activation or when the unavailable surface requests a retry.
   func revalidateOwner() async {
     if cloudOwnerCheck == nil {
@@ -102,8 +147,7 @@ final class AppStoreRefresh {
         if nativeOwnerIsAdmitted {
           refreshSpotlight()
         } else {
-          cloudVerification = .verified
-          refreshPreparedGraph()
+          reopenNativeOwnerAdmission()
         }
       }
     }
@@ -172,8 +216,12 @@ final class AppStoreRefresh {
         guard reconcileOwner() else { return }
         do {
           try authority.confirm()
-          cloudVerification = .verified
-          if wasRejected { refreshPreparedGraph() } else { refreshSpotlight() }
+          if wasRejected {
+            reopenNativeOwnerAdmission()
+          } else {
+            cloudVerification = .verified
+            refreshSpotlight()
+          }
         } catch {
           rejectOwner(using: authority)
         }

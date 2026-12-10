@@ -57,16 +57,19 @@ final class RecipeDraftHistoryHost: MainActorHistoryOperationHandler {
   let drafts: RecipeDrafts
   private let scope: RecipeOrganizationHistoryScope
   private let pendingURL: URL
+  private let ownerAdmission: HistoryOwnerAdmission
   private var pending: Delivery?
   let photoStore: RecipeDraftPhotoStore
   var stagedPhotos: [UUID: RecipeDraftPhotoPreparation] = [:]
   var photoFailures: Set<UUID> = []
   var mediaMaintenanceIsRunning = false
 
-  init(drafts: RecipeDrafts, scope: RecipeOrganizationHistoryScope, pendingURL: URL) {
+  init(drafts: RecipeDrafts, scope: RecipeOrganizationHistoryScope, pendingURL: URL,
+       ownerAdmission: HistoryOwnerAdmission = .unrestricted) {
     self.drafts = drafts
     self.scope = scope
     self.pendingURL = pendingURL
+    self.ownerAdmission = ownerAdmission
     photoStore = RecipeDraftPhotoStore(
       directory: RecipeDraftPhotoStore.objects(in: pendingURL.deletingLastPathComponent()),
       id: derivedID(namespace: scope.identity, kind: "draft-media", source: scope.identity))
@@ -93,6 +96,10 @@ final class RecipeDraftHistoryHost: MainActorHistoryOperationHandler {
   }
 
   func apply(_ commands: [(UUID, Command)], context: HistoryOperationContext) async -> HistoryTypedOutcome<Effect> {
+    await dispatch(token: context.token) { prepareAndApply(commands, token: context.token) }
+  }
+
+  private func prepareAndApply(_ commands: [(UUID, Command)], token: HistoryToken) -> HistoryTypedOutcome<Effect> {
     guard commands.count == 1, let (member, request) = commands.first,
           let draft = drafts.editableDraft(request.draftID) else { return .rejected }
     let change: Effect
@@ -109,15 +116,15 @@ final class RecipeDraftHistoryHost: MainActorHistoryOperationHandler {
         return .rejected
       }
     }
-    return deliver(change, member: member, token: context.token, inverse: false)
+    return deliver(change, member: member, token: token, inverse: false)
   }
 
   func undo(_ effects: [(UUID, Effect)], context: HistoryOperationContext) async -> HistoryTypedOutcome<Effect> {
-    compensate(effects, token: context.token)
+    await dispatch(token: context.token) { compensate(effects, token: context.token) }
   }
 
   func redo(_ effects: [(UUID, Effect)], context: HistoryOperationContext) async -> HistoryTypedOutcome<Effect> {
-    compensate(effects, token: context.token)
+    await dispatch(token: context.token) { compensate(effects, token: context.token) }
   }
 
   func ownsPendingOutcome(for token: HistoryToken) -> Bool {
@@ -125,8 +132,19 @@ final class RecipeDraftHistoryHost: MainActorHistoryOperationHandler {
   }
 
   func outcome(for token: HistoryToken) async -> HistoryTypedOutcome<Effect> {
-    guard let pending, pending.token == OrganizationHistoryToken(token),
-          drafts.storageIsAvailable else { return .unresolved }
+    retainedOutcome(for: token) ?? .unresolved
+  }
+
+  private func dispatch(token: HistoryToken, _ operation: () -> HistoryTypedOutcome<Effect>) async
+    -> HistoryTypedOutcome<Effect> {
+    if !ownerAdmission.isAdmitted || Task.isCancelled,
+       let retained = retainedOutcome(for: token), case .accepted = retained { return retained }
+    return await ownerAdmission.perform(operation) ?? retainedOutcome(for: token) ?? .rejected
+  }
+
+  private func retainedOutcome(for token: HistoryToken) -> HistoryTypedOutcome<Effect>? {
+    guard let pending, pending.token == OrganizationHistoryToken(token) else { return nil }
+    guard drafts.storageIsAvailable else { return .unresolved }
     let witness = drafts.drafts.first { $0.id == pending.change.draftID }?
       .draftHistoryWitness(id: pending.change.id, scope: pending.token.scope, generation: pending.token.generation)
     return witness?.token == pending.token ? pending.outcome(media: photoStore) : .rejected

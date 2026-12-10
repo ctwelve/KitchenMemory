@@ -78,7 +78,7 @@ extension OrganizationHistoryPresentation {
 
   private func submitDraftPhoto(_ submit: @MainActor () async throws -> RecipeDraftPhotoResult)
     async throws -> RecipeDraftPhotoResult {
-    await open()
+    guard await openForOwnerWork() else { return .retentionFailed }
     guard available, ready, !busy else { return .retentionFailed }
     busy = true
     defer { busy = false; refresh() }
@@ -86,7 +86,7 @@ extension OrganizationHistoryPresentation {
   }
 
   func confirmDraftPhoto(_ fallback: RecipeDraftPhotoFallback) -> Bool {
-    guard available, ready, !busy else { return false }
+    guard nativeOwnerIsAdmitted, available, ready, !busy else { return false }
     let accepted = history.confirmDraftPhoto(fallback)
     if accepted { refresh() }
     return accepted

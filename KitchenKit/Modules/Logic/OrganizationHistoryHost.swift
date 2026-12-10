@@ -21,6 +21,7 @@ final class OrganizationHistoryHost: MainActorHistoryOperationHandler, HistoryHo
   private let repository: any RecipeOrganizationHistoryRepository
   let pendingURL: URL
   private let sessionAdmission: (CookingSession.ID) -> Bool
+  private let ownerAdmission: HistoryOwnerAdmission
   private let drafts: RecipeDrafts?
   private let photoStaging: SessionPhotoStagingStore?
   private(set) var pending: Pending?
@@ -31,11 +32,12 @@ final class OrganizationHistoryHost: MainActorHistoryOperationHandler, HistoryHo
 
   init(repository: any RecipeOrganizationHistoryRepository, scope: RecipeOrganizationHistoryScope, pendingURL: URL,
        sessionAdmission: @escaping (CookingSession.ID) -> Bool, drafts: RecipeDrafts? = nil,
-       photoStaging: SessionPhotoStagingStore? = nil) {
+       photoStaging: SessionPhotoStagingStore? = nil, ownerAdmission: HistoryOwnerAdmission = .unrestricted) {
     self.repository = repository
     self.scope = scope
     self.pendingURL = pendingURL
     self.sessionAdmission = sessionAdmission
+    self.ownerAdmission = ownerAdmission
     self.drafts = drafts
     self.photoStaging = photoStaging
   }
@@ -57,15 +59,15 @@ final class OrganizationHistoryHost: MainActorHistoryOperationHandler, HistoryHo
   func close() async throws {}
 
   func apply(_ commands: [(UUID, Command)], context: HistoryOperationContext) async -> HistoryTypedOutcome<Effect> {
-    execute(commands, context: context, inverse: false)
+    await dispatch(commands, context: context, inverse: false)
   }
 
   func undo(_ effects: [(UUID, Effect)], context: HistoryOperationContext) async -> HistoryTypedOutcome<Effect> {
-    execute(effects, context: context, inverse: true)
+    await dispatch(effects, context: context, inverse: true)
   }
 
   func redo(_ effects: [(UUID, Effect)], context: HistoryOperationContext) async -> HistoryTypedOutcome<Effect> {
-    execute(effects, context: context, inverse: true)
+    await dispatch(effects, context: context, inverse: true)
   }
 
   func outcome(for token: HistoryToken) async -> HistoryTypedOutcome<Effect> {
@@ -91,9 +93,9 @@ final class OrganizationHistoryHost: MainActorHistoryOperationHandler, HistoryHo
     pending = nil
   }
 
-  func retryPending() -> HistoryTypedOutcome<Effect> {
+  func retryPending() async -> HistoryTypedOutcome<Effect> {
     guard let pending else { return .unresolved }
-    return execute([(pending.delivery.memberID, pending.delivery.change)],
+    return await dispatch([(pending.delivery.memberID, pending.delivery.change)],
       context: HistoryOperationContext(token: pending.delivery.token.value),
       inverse: pending.inverse, retainRejection: true)
   }
@@ -188,6 +190,21 @@ final class OrganizationHistoryHost: MainActorHistoryOperationHandler, HistoryHo
       return try finishAcceptance(repository.acceptHistory(delivery, save: command))
     }
     return try finishAcceptance(repository.acceptHistory(delivery))
+  }
+
+  private func dispatch(_ changes: [(UUID, Effect)], context: HistoryOperationContext,
+                        inverse: Bool, retainRejection: Bool = false) async -> HistoryTypedOutcome<Effect> {
+    // Previously accepted work can settle independently of admission to dispatch.
+    if !ownerAdmission.isAdmitted || Task.isCancelled {
+      do {
+        if let receipt = try repository.historyReceipt(for: context.token, in: scope) {
+          return try finishAcceptance(receipt)
+        }
+      } catch { return .unresolved }
+    }
+    return await ownerAdmission.perform {
+      execute(changes, context: context, inverse: inverse, retainRejection: retainRejection)
+    } ?? (pending == nil ? .rejected : .unresolved)
   }
 
   private func execute(_ changes: [(UUID, Effect)], context: HistoryOperationContext,

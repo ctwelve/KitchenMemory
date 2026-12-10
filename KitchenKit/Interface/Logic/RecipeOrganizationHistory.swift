@@ -20,6 +20,7 @@ public final class RecipeOrganizationHistory {
   let repository: any RecipeOrganizationHistoryRepository
   private let sessions: HistorySessions
   let sessionAdmission: (CookingSession.ID) -> Bool
+  private let ownerAdmission: HistoryOwnerAdmission
   var host: OrganizationHistoryHost?
   var operation: HistoryOperation<RecipeOrganizationHistoryChange>?
 
@@ -37,7 +38,8 @@ public final class RecipeOrganizationHistory {
   public init(repository: any RecipeOrganizationHistoryRepository, sessions: HistorySessions = HistorySessions(),
               drafts: RecipeDrafts? = nil, plannedCooks: PlannedCooks? = nil, smartFolders: SmartFolders? = nil,
               photoStaging: SessionPhotoStagingStore? = nil,
-              sessionAdmission: @escaping (CookingSession.ID) -> Bool = { _ in true }) {
+              sessionAdmission: @escaping (CookingSession.ID) -> Bool = { _ in true },
+              ownerAdmission: HistoryOwnerAdmission? = nil) {
     self.repository = repository
     self.drafts = drafts
     self.plannedCooks = plannedCooks
@@ -45,6 +47,7 @@ public final class RecipeOrganizationHistory {
     self.photoStaging = photoStaging
     self.sessions = sessions
     self.sessionAdmission = sessionAdmission
+    self.ownerAdmission = ownerAdmission ?? .unrestricted
   }
 
   /// Session whose frozen change is still awaiting a conclusive result.
@@ -76,7 +79,7 @@ public final class RecipeOrganizationHistory {
     guard session == nil else { throw RecipeOrganizationHistoryError.invalidScope }
     let host = OrganizationHistoryHost(repository: repository, scope: scope,
       pendingURL: historyURL.appendingPathExtension("organization-pending.json"), sessionAdmission: sessionAdmission,
-      drafts: drafts, photoStaging: photoStaging)
+      drafts: drafts, photoStaging: photoStaging, ownerAdmission: ownerAdmission)
     let operation = try HistoryOperation(operation: "kitchenmemory.recipe-organization", commandCodec: .json(),
       effectCodec: .json(), handler: host, fingerprint: { try OrganizationCoding.digest($0) }, metadata: { changes in
         let name = RecipeOrganizationHistoryChange.actionName(for: changes)
@@ -84,13 +87,16 @@ public final class RecipeOrganizationHistory {
           family: "kitchenmemory.recipe-organization.action", data: Data(name.utf8)))
       })
     let draftURL = historyURL.appendingPathExtension("draft-pending.json")
-    let draftHost = drafts.map { RecipeDraftHistoryHost(drafts: $0, scope: scope, pendingURL: draftURL) }
+    let draftHost = drafts.map { RecipeDraftHistoryHost(drafts: $0, scope: scope, pendingURL: draftURL,
+      ownerAdmission: ownerAdmission) }
     let draftOperation = try draftHost?.operation()
     let planningURL = historyURL.appendingPathExtension("planning-pending.json")
-    let planningHost = plannedCooks.map { PlannedCookHistoryHost(service: $0, scope: scope, pendingURL: planningURL) }
+    let planningHost = plannedCooks.map { PlannedCookHistoryHost(service: $0, scope: scope, pendingURL: planningURL,
+      ownerAdmission: ownerAdmission) }
     let planningOperation = try planningHost?.operation()
     let smartURL = historyURL.appendingPathExtension("smart-folder-pending.json")
-    let smartHost = smartFolders.map { SmartFolderHistoryHost(service: $0, scope: scope, url: smartURL) }
+    let smartHost = smartFolders.map { SmartFolderHistoryHost(service: $0, scope: scope, url: smartURL,
+      ownerAdmission: ownerAdmission) }
     let smartOperation = try smartHost?.operation()
     host.otherFamilyOwnsOutcome = { [weak draftHost, weak planningHost, weak smartHost] token in
       draftHost?.ownsPendingOutcome(for: token) == true || planningHost?.ownsPendingOutcome(for: token) == true
@@ -228,17 +234,21 @@ public final class RecipeOrganizationHistory {
   public func retryPending() async throws -> HistorySubmissionResult? {
     guard let host, let session else { throw RecipeOrganizationHistoryError.notOpen }
     guard let pending = host.pending else { return try await finishSessionDispositionBoundary() }
-    let outcome = host.retryPending()
+    let outcome = await host.retryPending()
     if pending.terminalRejected {
       guard case .rejected = outcome else { throw RecipeOrganizationHistoryError.ineligible }
-      if !host.admitsRecipeCompensation(pending.delivery.change) {
-        throw RecipeOrganizationHistoryError.ineligible
+      let recovered = try await ownerAdmission.perform {
+        guard host.pending?.delivery == pending.delivery,
+              host.admitsRecipeCompensation(pending.delivery.change) else {
+          throw RecipeOrganizationHistoryError.ineligible
+        }
+        _ = try repository.recoverHistory(pending.delivery)
+        _ = try session.advanced.clearHistory(adopting: HistoryPayload(
+          family: "kitchenmemory.recipe-organization.baseline", data: Data("recovered-compensation".utf8)))
+        try host.clearPending()
+        return true
       }
-      _ = try repository.recoverHistory(pending.delivery)
-      _ = try session.advanced.clearHistory(adopting: HistoryPayload(
-        family: "kitchenmemory.recipe-organization.baseline", data: Data("recovered-compensation".utf8)))
-      try host.clearPending()
-      return nil
+      return recovered == true ? nil : .rejected
     }
     let result = await session.reconcile()
     if case .rejected = result, host.pending?.inverse == false { try host.clearPending() }

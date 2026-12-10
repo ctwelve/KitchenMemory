@@ -7,6 +7,7 @@ import Foundation
 import SwiftData
 import Testing
 import UndoKit
+import XCTest
 
 @MainActor
 struct SmartFolderHistoryDeliveryTests {
@@ -241,6 +242,41 @@ struct SmartFolderHistoryDeliveryTests {
       Issue.record("An unreadable receipt was passed to another history family")
       return
     }
+  }
+}
+
+@MainActor
+final class SmartFolderOwnerAdmissionTests: XCTestCase {
+  func testRetiringTheSceneCancelsAnUnpreparedSmartFolderCreation() async throws {
+    let fixture = try HistoryFixture()
+    defer { fixture.removeFiles() }
+    let service = SmartFolders(kitchenID: fixture.kitchenID,
+      repository: SwiftDataSmartFolderRepository(modelContainer: fixture.container))
+    let definition = try SmartFolderDefinition(name: "Dinner", query: SmartFolderQuery(locale: .current))
+    let waiting = expectation(description: "The Smart Folder creation waits for the owner")
+    var admitted = true
+    var resume: CheckedContinuation<Bool, Never>?
+    let admission = HistoryOwnerAdmission(isAdmitted: { admitted }, waitForAdmission: {
+      await withCheckedContinuation {
+        resume = $0
+        waiting.fulfill()
+      }
+    })
+    let history = RecipeOrganizationHistory(repository: fixture.repository, smartFolders: service,
+                                            ownerAdmission: admission)
+    try await history.open(scope: fixture.scope, historyURL: fixture.historyURL)
+    admitted = false
+    let creation = Task { try await history.changeSmartFolder(.create(.init(), definition)) }
+
+    await fulfillment(of: [waiting], timeout: 2)
+    XCTAssertTrue(try service.load().isEmpty)
+    resume?.resume(returning: false)
+
+    let result = try await creation.value
+    XCTAssertEqual(result, .rejected)
+    XCTAssertTrue(try service.load().isEmpty)
+    XCTAssertFalse(try XCTUnwrap(history.session).status.canUndo)
+    await history.close()
   }
 }
 

@@ -74,7 +74,6 @@ struct KitchenOwnerIdentity {
   ) async throws -> Self {
     let lookup: Result<KitchenOwner.ID, Error>
     do { lookup = .success(try await ownerID()) } catch { lookup = .failure(error) }
-    try Task.checkCancellation()
     let cached = preferences.string(forKey: defaultsKey).map { KitchenOwner.ID(rawValue: $0) }
 
     let id: KitchenOwner.ID
@@ -85,6 +84,9 @@ struct KitchenOwnerIdentity {
       if let cached, cached != id {
         reject(cached, in: containerIdentifier, preferences: preferences, eligibilityStore: eligibilityStore)
       }
+      // A late rejection still revokes offline eligibility. Only an active
+      // startup attempt may record a new confirmation or use a cached owner.
+      try Task.checkCancellation()
       do {
         try eligibilityStore.confirm(containerIdentifier: containerIdentifier, ownerID: id)
         preferences.set(id.rawValue, forKey: defaultsKey)
@@ -94,11 +96,12 @@ struct KitchenOwnerIdentity {
         verification = .rejected
       }
     case .failure(let error):
+      if let cached, CloudVerification(error: error) == .rejected {
+        reject(cached, in: containerIdentifier, preferences: preferences, eligibilityStore: eligibilityStore)
+      }
+      try Task.checkCancellation()
       guard let cached else { throw error }
       id = cached
-      if CloudVerification(error: error) == .rejected {
-        reject(id, in: containerIdentifier, preferences: preferences, eligibilityStore: eligibilityStore)
-      }
       verification = eligibilityStore.permitsOfflineAccess(containerIdentifier: containerIdentifier, ownerID: id)
         ? .unverified : .rejected
     }

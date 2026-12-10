@@ -22,7 +22,9 @@ final class OrganizationHistoryPresentation {
   private var locale = Locale.current
   private(set) var available: Bool
   private var opening = false
+  @ObservationIgnored private var openingWaiters: [CheckedContinuation<Void, Never>] = []
   @ObservationIgnored weak var storeRefresh: AppStoreRefresh?
+  @ObservationIgnored var ownerAdmission: HistoryOwnerAdmission?
   @ObservationIgnored private var draftTail: Task<Void, Never>?
   @ObservationIgnored private var queuedDraftWork: [@MainActor () async -> Void] = []
   @ObservationIgnored private var pendingMove: Task<Void, Never>?
@@ -41,7 +43,9 @@ final class OrganizationHistoryPresentation {
   private(set) var failureMessage: LocalizedStringResource = .organizationUndoUnavailableMessage
   @ObservationIgnored private let sceneManager = SceneHistoryUndoManager()
   var attachedManager: UndoManager? { attachment?.undoManager }
-  var nativeOwnerIsAdmitted: Bool { storeRefresh?.nativeOwnerIsAdmitted != false }
+  var nativeOwnerIsAdmitted: Bool {
+    ownerAdmission?.isAdmitted ?? (storeRefresh?.nativeOwnerIsAdmitted != false)
+  }
   var nativeUndoManager: UndoManager? {
     available && nativeOwnerIsAdmitted && attachment != nil ? sceneManager : nil
   }
@@ -62,9 +66,18 @@ final class OrganizationHistoryPresentation {
   }
 
   func open() async {
-    guard nativeOwnerIsAdmitted, available, !opening, !ready else { return }
+    guard nativeOwnerIsAdmitted, available, !ready else { return }
+    if opening {
+      await withCheckedContinuation { openingWaiters.append($0) }
+      return
+    }
     opening = true
-    defer { opening = false }
+    defer {
+      opening = false
+      let waiters = openingWaiters
+      openingWaiters.removeAll()
+      for waiter in waiters { waiter.resume() }
+    }
     do {
       if history.session == nil {
         try FileManager.default.createDirectory(
@@ -78,6 +91,22 @@ final class OrganizationHistoryPresentation {
       refresh()
       if !ready { failed = true }
     } catch { failed = true; ready = false }
+  }
+
+  func waitForOwnerAdmission() async -> Bool {
+    while available && !Task.isCancelled {
+      if nativeOwnerIsAdmitted { return true }
+      guard let ownerAdmission, await ownerAdmission.waitUntilAdmitted() else { return false }
+    }
+    return false
+  }
+
+  func openForOwnerWork() async -> Bool {
+    while await waitForOwnerAdmission() {
+      await open()
+      if nativeOwnerIsAdmitted { return available && !Task.isCancelled }
+    }
+    return false
   }
 
   func updateLocale(_ locale: Locale) {
@@ -105,9 +134,7 @@ final class OrganizationHistoryPresentation {
   }
 
   func submitHistoryChange(_ submit: @MainActor () async throws -> HistorySubmissionResult) async -> Bool {
-    guard nativeOwnerIsAdmitted else { return false }
-    await open()
-    guard nativeOwnerIsAdmitted else { return false }
+    guard await openForOwnerWork() else { return false }
     guard available, ready, !busy else { failed = true; return false }
     busy = true
     defer { busy = false; refresh() }
@@ -196,7 +223,7 @@ final class OrganizationHistoryPresentation {
   }
 
   func undo() async {
-    await waitForDraftCommands()
+    guard await waitForAdmittedDraftCommands() else { return }
     refreshAvailability()
     guard available, ready, canUndo, !busy else { return }
     busy = true
@@ -206,7 +233,7 @@ final class OrganizationHistoryPresentation {
   }
 
   func redo() async {
-    await waitForDraftCommands()
+    guard await waitForAdmittedDraftCommands() else { return }
     refreshAvailability()
     guard available, ready, canRedo, !busy else { return }
     busy = true
@@ -225,6 +252,7 @@ final class OrganizationHistoryPresentation {
       if nativeOwnerIsAdmitted, let result = await history.reconcile() { receive(result) }
     } catch { failed = true }
     refresh()
+    if ready, !busy, !failed { resumeDraftWork() }
   }
 
   func discardRejectedCompensation() async {
@@ -349,9 +377,12 @@ extension OrganizationHistoryPresentation {
     guard available, nativeOwnerIsAdmitted, draftTail == nil, !queuedDraftWork.isEmpty else { return }
     draftTail = Task {
       defer { draftTail = nil }
-      while available, nativeOwnerIsAdmitted, !queuedDraftWork.isEmpty {
-        let deliver = queuedDraftWork.removeFirst()
+      while available, nativeOwnerIsAdmitted, let deliver = queuedDraftWork.first {
+        await open()
+        // Opening can discover a lock. Keep the original gesture at the head until handoff.
+        guard available, nativeOwnerIsAdmitted, ready else { return }
         await deliver()
+        if available { queuedDraftWork.removeFirst() }
       }
     }
   }
@@ -359,6 +390,14 @@ extension OrganizationHistoryPresentation {
   func waitForDraftCommands() async {
     resumeDraftWork()
     await draftTail?.value
+  }
+
+  func waitForAdmittedDraftCommands() async -> Bool {
+    while await waitForOwnerAdmission() {
+      await waitForDraftCommands()
+      if nativeOwnerIsAdmitted { return available && !Task.isCancelled && queuedDraftWork.isEmpty }
+    }
+    return false
   }
 
   func editDraft(_ draftID: UUID, command: RecipeDraftHistoryCommand) async -> Bool {

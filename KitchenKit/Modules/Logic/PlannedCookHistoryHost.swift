@@ -25,13 +25,16 @@ final class PlannedCookHistoryHost: MainActorHistoryOperationHandler {
   private let service: PlannedCooks
   private let scope: RecipeOrganizationHistoryScope
   private let pendingURL: URL
+  private let ownerAdmission: HistoryOwnerAdmission
   private var pending: Delivery?
   private(set) var latestReceiptID: UUID?
 
-  init(service: PlannedCooks, scope: RecipeOrganizationHistoryScope, pendingURL: URL) {
+  init(service: PlannedCooks, scope: RecipeOrganizationHistoryScope, pendingURL: URL,
+       ownerAdmission: HistoryOwnerAdmission = .unrestricted) {
     self.service = service
     self.scope = scope
     self.pendingURL = pendingURL
+    self.ownerAdmission = ownerAdmission
   }
 
   func operation() throws -> HistoryOperation<Command> {
@@ -56,24 +59,20 @@ final class PlannedCookHistoryHost: MainActorHistoryOperationHandler {
 
   func apply(_ commands: [(UUID, Command)], context: HistoryOperationContext) async -> HistoryTypedOutcome<Effect> {
     guard commands.count == 1, let (member, command) = commands.first else { return .rejected }
-    let token = OrganizationHistoryToken(context.token)
-    do {
-      if let retained = try retainedOutcome(token) { return retained }
+    return await dispatch(context.token) { token in
       let id = PlannedCookOperation.ID(rawValue: token.receiptID)
       guard let (operation, effect) = try service.prepareHistory(command, first: id, timeline: context.token.generation)
       else { return .rejected }
       return try deliver(operation: operation, effect: effect, member: member, token: token)
-    } catch let error as PlannedCookError {
-      return error == .invalidRetainedEvidence ? .unresolved : .rejected
-    } catch { return .unresolved }
+    }
   }
 
   func undo(_ effects: [(UUID, Effect)], context: HistoryOperationContext) async -> HistoryTypedOutcome<Effect> {
-    compensate(effects, token: context.token)
+    await compensate(effects, token: context.token)
   }
 
   func redo(_ effects: [(UUID, Effect)], context: HistoryOperationContext) async -> HistoryTypedOutcome<Effect> {
-    compensate(effects, token: context.token)
+    await compensate(effects, token: context.token)
   }
 
   func ownsPendingOutcome(for token: HistoryToken) -> Bool {
@@ -86,15 +85,26 @@ final class PlannedCookHistoryHost: MainActorHistoryOperationHandler {
     } catch { return .unresolved }
   }
 
-  private func compensate(_ effects: [(UUID, Effect)], token: HistoryToken) -> HistoryTypedOutcome<Effect> {
+  private func compensate(_ effects: [(UUID, Effect)], token: HistoryToken) async -> HistoryTypedOutcome<Effect> {
     guard effects.count == 1, let (member, effect) = effects.first else { return .rejected }
-    let retainedToken = OrganizationHistoryToken(token)
-    do {
-      if let retained = try retainedOutcome(retainedToken) { return retained }
+    return await dispatch(token) { retainedToken in
       let id = PlannedCookOperation.ID(rawValue: retainedToken.receiptID)
       guard let operation = try service.compensatingHistory(effect, id: id, timeline: token.generation)
       else { return .rejected }
       return try deliver(operation: operation, effect: effect, member: member, token: retainedToken)
+    }
+  }
+
+  private func dispatch(_ token: HistoryToken, _ operation: (OrganizationHistoryToken) throws
+    -> HistoryTypedOutcome<Effect>) async -> HistoryTypedOutcome<Effect> {
+    let delivery = OrganizationHistoryToken(token)
+    do {
+      if !ownerAdmission.isAdmitted || Task.isCancelled,
+         let retained = try retainedOutcome(delivery) { return retained }
+      return try await ownerAdmission.perform {
+        if let retained = try retainedOutcome(delivery) { return retained }
+        return try operation(delivery)
+      } ?? .rejected
     } catch let error as PlannedCookError {
       return error == .invalidRetainedEvidence ? .unresolved : .rejected
     } catch { return .unresolved }

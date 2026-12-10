@@ -223,6 +223,10 @@ pending work, and navigation mounted. Authoring commands and automatic retry
 pause while the lock is visible. **Try Again** checks the owner of the existing
 Kitchen and restores access after that owner is verified. If the app discovers
 the conflict during startup, the startup recovery screen handles the check.
+Dispatched history operations wait before preparing or accepting new effects;
+already accepted receipts remain available for exact recovery. Timer announcements
+also wait without consuming elapsed timers. A native import response whose owner
+validation expired leaves its URL available for a deliberate retry.
 
 This one-time legacy claim is permitted by the alpha data contract in
 [ADR 0016](adr/0016-alpha-data-contract-and-beta-stabilization.md). It is not a

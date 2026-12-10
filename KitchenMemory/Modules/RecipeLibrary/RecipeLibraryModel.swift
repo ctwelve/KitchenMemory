@@ -75,6 +75,7 @@ final class RecipeLibraryModel {
   private(set) var pendingSamplePack: SamplePackCommand?
   private(set) var samplePresence: SampleRecipePresence = .unavailable
   var synchronizationEvidenceIsStale = false
+  @ObservationIgnored var authoringOwnerEpoch: @MainActor () -> UInt64? = { 0 }
   private(set) var personalCloudStatus: PersonalCloudStatus = .notConfigured
 
   init(
@@ -240,14 +241,17 @@ final class RecipeLibraryModel {
   }
 
   func importRecipe(from url: URL) async throws -> [RecipeImportOption] {
+    guard let owner = authoringOwnerEpoch() else { throw RecipeIntegrationFailure.libraryUnavailable }
     let options = try await library.importRecipe(from: url)
     try Task.checkCancellation()
+    guard authoringOwnerEpoch() == owner else { throw RecipeIntegrationFailure.libraryUnavailable }
     try stageImports(options)
     return options
   }
 
   @discardableResult
   func resetKitchen() -> Bool {
+    guard authoringOwnerEpoch() != nil else { return false }
     do {
       try prepareForReset()
       // Only this explicitly confirmed destructive action may replace a document

@@ -363,6 +363,54 @@ final class RecipeDraftPhotoHistoryTests: XCTestCase {
   }
 }
 
+extension RecipeDraftPhotoHistoryTests {
+  func testDispatchedHeroReplacementWaitsForOriginalOwnerBeforeApplyingTheMediaChange() async throws {
+    try await replaceHeroWhileOwnerAdmissionIsClosed(readmitted: true)
+  }
+
+  func testRetiringTheSceneLeavesItsWaitingHeroReplacementUnapplied() async throws {
+    try await replaceHeroWhileOwnerAdmissionIsClosed(readmitted: false)
+  }
+
+  private func replaceHeroWhileOwnerAdmissionIsClosed(readmitted: Bool) async throws {
+    let before = RecipeMedia(role: .hero, imageData: Data([1]))
+    let fixture = try HistoryFixture(draft: RecipeDraft(title: "Soup", media: [before]))
+    defer { fixture.removeFiles() }
+    let drafts = RecipeDrafts(library: fixture.makeDraftLibrary(), store: fixture.draftStore)
+    let draft = try XCTUnwrap(drafts.begin(try fixture.recipes.recipe(id: fixture.recipeID)))
+    let waiting = expectation(description: "The draft photo change waits for the owner")
+    var admitted = true
+    var resume: CheckedContinuation<Bool, Never>?
+    let admission = HistoryOwnerAdmission(isAdmitted: { admitted }, waitForAdmission: {
+      await withCheckedContinuation {
+        resume = $0
+        waiting.fulfill()
+      }
+    })
+    let history = RecipeOrganizationHistory(repository: fixture.repository, drafts: drafts, ownerAdmission: admission)
+    try await history.open(scope: fixture.scope, historyURL: fixture.historyURL)
+    admitted = false
+    let replacement = Task { try await history.editDraftPhoto(draft.id, command: .replaceHero(Data([2]))) }
+
+    await fulfillment(of: [waiting], timeout: 2)
+    XCTAssertEqual(draft.session.media, [before])
+    admitted = readmitted
+    resume?.resume(returning: readmitted)
+
+    let result = try await replacement.value
+    if readmitted {
+      assertDraftPhotoAccepted(result)
+      XCTAssertEqual(draft.session.media?.map(\.imageData), [Data([2])])
+      assertOrganizationHistoryAccepted(await history.undo())
+    } else {
+      if case .unchanged = result {} else { XCTFail("Retired work must leave the original draft alone") }
+      XCTAssertFalse(try XCTUnwrap(history.session).status.canUndo)
+    }
+    XCTAssertEqual(draft.session.media, [before])
+    await history.close()
+  }
+}
+
 private func assertDraftPhotoAccepted(
   _ result: RecipeDraftPhotoResult, file: StaticString = #filePath, line: UInt = #line
 ) {

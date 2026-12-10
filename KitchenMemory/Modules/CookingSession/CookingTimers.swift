@@ -76,6 +76,7 @@ final class CookingTimers {
   @ObservationIgnored private var alertWork: Task<Void, Never>?
   @ObservationIgnored private var needsReconciliation = false
   @ObservationIgnored private var announced: [UUID: Date] = [:]
+  @ObservationIgnored var announcementIsAllowed: @MainActor () -> Bool = { true }
 
   init(store: any CookingTimerStoring, alerts: any CookingTimerAlerting, clock: @escaping () -> Date = Date.init) {
     self.store = store
@@ -185,7 +186,8 @@ final class CookingTimers {
 
   /// The status derives from the persisted deadline; expiry never writes Session evidence.
   func takeNewlyElapsed(now: Date = .now) -> [CookingTimer] {
-    timers.filter { timer in
+    guard announcementIsAllowed() else { return [] }
+    return timers.filter { timer in
       guard case let .running(deadline) = timer.state, case .elapsed = timer.status(at: now),
             announced[timer.id] != deadline else { return false }
       announced[timer.id] = deadline

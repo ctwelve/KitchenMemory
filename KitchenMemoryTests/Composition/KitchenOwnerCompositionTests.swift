@@ -2,13 +2,103 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CloudKit
 import Foundation
 import KitchenKit
 @testable import KitchenMemory
+import UndoKit
 import XCTest
 
 @MainActor
 final class KitchenOwnerCompositionTests: XCTestCase {
+  func testMatchingOwnerWakesOnlyTheLiveScenesDispatchedHistory() async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let preferences = try makeTestUserDefaults(suiteNamePrefix: "HistoryOwnerRecovery").defaults
+    let firstOwner = KitchenOwner.ID(rawValue: "cloudkit:iCloud.owner-tests:first")
+    let otherOwner = KitchenOwner.ID(rawValue: "cloudkit:iCloud.owner-tests:other")
+    var observed: Result<KitchenOwner.ID, Error> = .success(firstOwner)
+    let identity = try await KitchenOwnerIdentity.resolveCloudOwner(
+      containerIdentifier: "iCloud.owner-tests", preferences: preferences,
+      eligibilityStore: CloudOwnerEligibilityStore(directory: directory), ownerID: { try observed.get() }
+    )
+    let app = try AppRuntime.testing(.init(library: .empty, kitchenOwner: identity))
+    let kitchen = try XCTUnwrap(try app.recipeRepository.kitchens().first)
+    let recipe = try app.libraryModel.library.create(from: RecipeDraft(title: "Soup"))
+    let organization = SwiftDataRecipeOrganizationRepository(modelContainer: app.modelContainer)
+    let folder = Folder.ID()
+    try organization.accept(organization.load(in: kitchen.id).prepare(
+      folder: .create(id: folder, name: "Meals", parentID: nil)))
+    let active = app.organizationHistory.presentation(for: UUID())
+    let retired = app.organizationHistory.presentation(for: UUID())
+    await active.open()
+    await retired.open()
+    let activeConfiguration = try XCTUnwrap(active.history.session?.configuration)
+    let retiredConfiguration = try XCTUnwrap(retired.history.session?.configuration)
+
+    observed = .success(otherOwner)
+    await app.storeRefresh.revalidateOwner()
+    await app.organizationHistory.waitForReconciliation()
+    XCTAssertFalse(app.storeRefresh.nativeOwnerIsAdmitted)
+    let activeFinished = expectation(description: "Matching proof wakes the live scene")
+    let retiredFinished = expectation(description: "Actual disposal cancels the other scene's wait")
+    var activeResult: HistorySubmissionResult?
+    var retiredResult: HistorySubmissionResult?
+    let activeMove = Task {
+      defer { activeFinished.fulfill() }
+      do { activeResult = try await active.history.move([recipe.id], to: folder) }
+      catch { XCTFail("The live scene lost its move: \(error)") }
+    }
+    let retiredMove = Task {
+      defer { retiredFinished.fulfill() }
+      do { retiredResult = try await retired.history.move([recipe.id], to: folder) }
+      catch { XCTFail("The retired move did not settle: \(error)") }
+    }
+    defer { activeMove.cancel(); retiredMove.cancel() }
+
+    let activeDispatched = try await waitForPendingDelivery(in: activeConfiguration)
+    let retiredDispatched = try await waitForPendingDelivery(in: retiredConfiguration)
+    XCTAssertTrue(activeDispatched, "The live move must reach durable engine delivery")
+    XCTAssertTrue(retiredDispatched, "The retired move must reach durable engine delivery before disposal")
+    retired.disposeScene()
+    await fulfillment(of: [retiredFinished], timeout: 2)
+    XCTAssertEqual(retiredResult, .rejected)
+    XCTAssertNil(try organization.load(in: kitchen.id).folders.primaryFolder(for: recipe.id))
+
+    observed = .failure(CocoaError(.fileReadUnknown))
+    await app.storeRefresh.revalidateOwner()
+    XCTAssertFalse(app.storeRefresh.nativeOwnerIsAdmitted)
+    XCTAssertNil(activeResult)
+    XCTAssertNil(try organization.load(in: kitchen.id).folders.primaryFolder(for: recipe.id))
+
+    observed = .success(firstOwner)
+    await app.storeRefresh.revalidateOwner()
+    await fulfillment(of: [activeFinished], timeout: 2)
+    if case .accepted? = activeResult {} else { XCTFail("The live move did not resume with matching proof") }
+    XCTAssertEqual(try organization.load(in: kitchen.id).folders.primaryFolder(for: recipe.id), folder)
+    if activeResult != nil { await active.disconnect() }
+    if retiredResult != nil { await app.organizationHistory.waitForRetiredDraftMediaCleanup() }
+  }
+
+  private func waitForPendingDelivery(in configuration: HistorySessionConfiguration) async throws -> Bool {
+    let deadline = ContinuousClock.now + .seconds(5)
+    while ContinuousClock.now < deadline {
+      do {
+        let reader = try await HistoryStore.open(
+          at: configuration.historyURL, workingIdentity: configuration.workingIdentity,
+          mode: .existing, access: .readOnly, limits: configuration.limits
+        )
+        let inspection = Result { try reader.inspectScope(configuration.scope) }
+        try await reader.close()
+        if try inspection.get().pendingRecoveryCount == 1 { return true }
+      } catch let failure as HistoryFailure where failure.cause == .busy {
+        // The writer may have advanced while the inspection copy was being captured.
+      }
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    return false
+  }
+
   func testKnownCloudOwnerRejectionSurvivesOfflineRelaunch() async throws {
     let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     defer { try? FileManager.default.removeItem(at: directory) }
@@ -169,6 +259,72 @@ final class KitchenOwnerCompositionTests: XCTestCase {
     lookup = .failure(CocoaError(.fileReadUnknown))
     let recovered = try await resolve()
     XCTAssertEqual(recovered.cloudAuthority?.verificationAtLaunch, .unverified)
+  }
+
+  func testCancelledStartupPersistsDifferentOwnerAndSignOutAcrossOfflineRelaunch() async throws {
+    let ownerA = KitchenOwner.ID(rawValue: "cloudkit:iCloud.owner-tests:owner-a")
+    let ownerB = KitchenOwner.ID(rawValue: "cloudkit:iCloud.owner-tests:owner-b")
+    let rejections: [Result<KitchenOwner.ID, Error>] = [.success(ownerB), .failure(CKError(.notAuthenticated))]
+    for rejection in rejections {
+      let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+      defer { try? FileManager.default.removeItem(at: directory) }
+      let preferences = try makeTestUserDefaults(suiteNamePrefix: "CancelledOwnerRejection").defaults
+      func resolve(_ ownerID: @escaping @MainActor () async throws -> KitchenOwner.ID) async throws -> KitchenOwnerIdentity {
+        try await KitchenOwnerIdentity.resolveCloudOwner(
+          containerIdentifier: "iCloud.owner-tests", preferences: preferences,
+          eligibilityStore: CloudOwnerEligibilityStore(directory: directory), ownerID: ownerID
+        )
+      }
+
+      _ = try await resolve { ownerA }
+      let attempt = Task {
+        _ = try await resolve {
+          withUnsafeCurrentTask { $0?.cancel() }
+          return try rejection.get()
+        }
+      }
+      do {
+        try await attempt.value
+        XCTFail("A cancelled startup attempt must abandon its result.")
+      } catch is CancellationError {}
+
+      let offline = try await resolve { throw CocoaError(.fileReadUnknown) }
+      let app = try AppRuntime.testing(.init(library: .empty, kitchenOwner: offline))
+      XCTAssertEqual(app.ownerID, ownerA)
+      XCTAssertFalse(app.storeRefresh.nativeOwnerIsAdmitted)
+    }
+  }
+
+  func testCancelledMatchingOwnerDoesNotRestoreOfflineAdmission() async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let preferences = try makeTestUserDefaults(suiteNamePrefix: "CancelledOwnerConfirmation").defaults
+    let ownerA = KitchenOwner.ID(rawValue: "cloudkit:iCloud.owner-tests:owner-a")
+    func resolve(_ ownerID: @escaping @MainActor () async throws -> KitchenOwner.ID) async throws -> KitchenOwnerIdentity {
+      try await KitchenOwnerIdentity.resolveCloudOwner(
+        containerIdentifier: "iCloud.owner-tests", preferences: preferences,
+        eligibilityStore: CloudOwnerEligibilityStore(directory: directory), ownerID: ownerID
+      )
+    }
+
+    _ = try await resolve { ownerA }
+    let signedOut = try await resolve { throw CKError(.notAuthenticated) }
+    XCTAssertEqual(signedOut.cloudAuthority?.verificationAtLaunch, .rejected)
+
+    let attempt = Task {
+      _ = try await resolve {
+        withUnsafeCurrentTask { $0?.cancel() }
+        return ownerA
+      }
+    }
+    do {
+      try await attempt.value
+      XCTFail("A cancelled startup attempt must abandon its result.")
+    } catch is CancellationError {}
+
+    let offline = try await resolve { throw CocoaError(.fileReadUnknown) }
+    let app = try AppRuntime.testing(.init(library: .empty, kitchenOwner: offline))
+    XCTAssertFalse(app.storeRefresh.nativeOwnerIsAdmitted)
   }
 }
 

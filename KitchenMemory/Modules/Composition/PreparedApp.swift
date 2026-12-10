@@ -86,6 +86,8 @@ struct PreparedApp {
       recipeSpotlight: recipeSpotlight, cloudAuthority: cloudAuthority,
       observesApplicationActivation: !plan.store.isInMemory)
     self.storeRefresh = storeRefresh
+    core.libraryModel.authoringOwnerEpoch = { [weak storeRefresh] in storeRefresh?.validatedOwnerEpoch }
+    cookingTimers.announcementIsAllowed = { [weak storeRefresh] in storeRefresh?.nativeOwnerIsAdmitted == true }
     core.organizationHistory.storeRefresh = storeRefresh
     recipeIntegrations = RecipeIntegrationActions(
       model: core.libraryModel, safariPreferences: preferences, locale: locale,

@@ -84,13 +84,16 @@ final class SmartFolderHistoryHost: MainActorHistoryOperationHandler {
   private let service: SmartFolders
   private let scope: RecipeOrganizationHistoryScope
   private let url: URL
+  private let ownerAdmission: HistoryOwnerAdmission
   private var pending: Delivery?
   private(set) var latestReceiptID: UUID?
 
-  init(service: SmartFolders, scope: RecipeOrganizationHistoryScope, url: URL) {
+  init(service: SmartFolders, scope: RecipeOrganizationHistoryScope, url: URL,
+       ownerAdmission: HistoryOwnerAdmission = .unrestricted) {
     self.service = service
     self.scope = scope
     self.url = url
+    self.ownerAdmission = ownerAdmission
   }
 
   func operation() throws -> HistoryOperation<Command> {
@@ -115,28 +118,28 @@ final class SmartFolderHistoryHost: MainActorHistoryOperationHandler {
 
   func apply(_ commands: [(UUID, Command)], context: HistoryOperationContext) async -> HistoryTypedOutcome<Effect> {
     guard commands.count == 1, let (member, request) = commands.first else { return .rejected }
-    let token = OrganizationHistoryToken(context.token)
     do {
-      if let retained = try retainedOutcome(token) { return retained }
-      let id = SmartFolderOperation.ID(rawValue: token.receiptID)
-      let command = request.command
-      let retained = try service.repository.operations(for: command.id, in: scope.kitchenID)
-      let stamp = SmartFolderOperation.History(group: request.group, timeline: context.token.generation,
-                                               forward: true, member: member, anchor: id)
-      guard let (operation, before) = try service.prepare(command, id: id, history: stamp, retained: retained)
-      else { return .rejected }
-      let effect = Effect(folderID: command.id, group: stamp.group, anchor: id,
-                          before: before, after: operation.choices, forward: true)
-      return try deliver(operation: operation, effect: effect, member: member, token: token)
+      return try await dispatch(context.token) { token in
+        let id = SmartFolderOperation.ID(rawValue: token.receiptID)
+        let command = request.command
+        let retained = try service.repository.operations(for: command.id, in: scope.kitchenID)
+        let stamp = SmartFolderOperation.History(group: request.group, timeline: context.token.generation,
+                                                 forward: true, member: member, anchor: id)
+        guard let (operation, before) = try service.prepare(command, id: id, history: stamp, retained: retained)
+        else { return .rejected }
+        let effect = Effect(folderID: command.id, group: stamp.group, anchor: id,
+                            before: before, after: operation.choices, forward: true)
+        return try deliver(operation: operation, effect: effect, member: member, token: token)
+      }
     } catch SmartFolderError.stale { return .rejected } catch { return .unresolved }
   }
 
   func undo(_ effects: [(UUID, Effect)], context: HistoryOperationContext) async -> HistoryTypedOutcome<Effect> {
-    compensate(effects, token: context.token)
+    await compensate(effects, token: context.token)
   }
 
   func redo(_ effects: [(UUID, Effect)], context: HistoryOperationContext) async -> HistoryTypedOutcome<Effect> {
-    compensate(effects, token: context.token)
+    await compensate(effects, token: context.token)
   }
 
   func ownsPendingOutcome(for token: HistoryToken) -> Bool {
@@ -158,19 +161,30 @@ final class SmartFolderHistoryHost: MainActorHistoryOperationHandler {
     }
   }
 
-  private func compensate(_ effects: [(UUID, Effect)], token: HistoryToken) -> HistoryTypedOutcome<Effect> {
+  private func compensate(_ effects: [(UUID, Effect)], token: HistoryToken) async -> HistoryTypedOutcome<Effect> {
     guard effects.count == 1, let (member, effect) = effects.first else { return .rejected }
-    let tokenValue = OrganizationHistoryToken(token)
     do {
-      if let retained = try retainedOutcome(tokenValue) { return retained }
-      let retained = try service.repository.operations(for: effect.folderID, in: scope.kitchenID)
-      let evidence = try SmartFolderEvidence(id: effect.folderID, operations: retained)
-      let id = SmartFolderOperation.ID(rawValue: tokenValue.receiptID)
-      guard let operation = effect.operation(
-        id: id, evidence: evidence, timeline: token.generation, member: member
-      ) else { return .rejected }
-      return try deliver(operation: operation, effect: effect, member: member, token: tokenValue)
+      return try await dispatch(token) { tokenValue in
+        let retained = try service.repository.operations(for: effect.folderID, in: scope.kitchenID)
+        let evidence = try SmartFolderEvidence(id: effect.folderID, operations: retained)
+        let id = SmartFolderOperation.ID(rawValue: tokenValue.receiptID)
+        guard let operation = effect.operation(
+          id: id, evidence: evidence, timeline: token.generation, member: member
+        ) else { return .rejected }
+        return try deliver(operation: operation, effect: effect, member: member, token: tokenValue)
+      }
     } catch { return .unresolved }
+  }
+
+  private func dispatch(_ token: HistoryToken, _ operation: (OrganizationHistoryToken) throws
+    -> HistoryTypedOutcome<Effect>) async throws -> HistoryTypedOutcome<Effect> {
+    let delivery = OrganizationHistoryToken(token)
+    if !ownerAdmission.isAdmitted || Task.isCancelled,
+       let retained = try retainedOutcome(delivery) { return retained }
+    return try await ownerAdmission.perform {
+      if let retained = try retainedOutcome(delivery) { return retained }
+      return try operation(delivery)
+    } ?? .rejected
   }
 
   private func retainedOutcome(_ token: OrganizationHistoryToken) throws -> HistoryTypedOutcome<Effect>? {

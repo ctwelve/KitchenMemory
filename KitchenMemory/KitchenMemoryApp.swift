@@ -49,6 +49,7 @@ struct KitchenMemoryApp: App {
     Window(Text(.recipeImportTitle), id: RecipeLibraryCommands.importWindowID) {
       if let app = startup.state.preparedApp {
         RecipeImportWindow(model: app.libraryModel)
+          .environment(\.storeRefresh, app.storeRefresh)
           .modifier(NativeKitchenOwnerLock(refresh: app.storeRefresh))
       }
     }

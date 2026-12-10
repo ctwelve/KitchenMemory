@@ -6,6 +6,7 @@ import Foundation
 import KitchenKit
 import Testing
 import UndoKit
+import XCTest
 
 @MainActor
 struct PlannedCookHistoryTests {
@@ -219,6 +220,58 @@ struct PlannedCookHistoryTests {
   private func accepts(_ result: HistorySubmissionResult) -> Bool {
     if case .accepted = result { return true }
     return false
+  }
+}
+
+@MainActor
+final class PlannedCookOwnerAdmissionTests: XCTestCase {
+  func testDispatchedPlanChangeWaitsForOriginalOwnerBeforeAppending() async throws {
+    try await changeReadinessWhileOwnerAdmissionIsClosed(readmitted: true)
+  }
+
+  func testRetiringTheSceneDoesNotAppendItsWaitingPlannedCookChange() async throws {
+    try await changeReadinessWhileOwnerAdmissionIsClosed(readmitted: false)
+  }
+
+  private func changeReadinessWhileOwnerAdmissionIsClosed(readmitted: Bool) async throws {
+    let fixture = try HistoryFixture(draft: RecipeDraft(title: "Soup", ingredientLines: ["4 onions"]))
+    defer { fixture.removeFiles() }
+    let repository = SwiftDataPlannedCookRepository(modelContainer: fixture.container)
+    let service = PlannedCooks(kitchenID: fixture.kitchenID, recipeRepository: fixture.recipes, repository: repository)
+    let recipe = try XCTUnwrap(try fixture.recipes.recipe(id: fixture.recipeID))
+    let plan = try service.create(id: .init(), selection: .init(recipeID: recipe.id, revisionID: recipe.revision.id))
+    let row = try XCTUnwrap(plan.ingredients.first?.id)
+    let waiting = expectation(description: "The planned cook change waits for the owner")
+    var admitted = true
+    var resume: CheckedContinuation<Bool, Never>?
+    let admission = HistoryOwnerAdmission(isAdmitted: { admitted }, waitForAdmission: {
+      await withCheckedContinuation {
+        resume = $0
+        waiting.fulfill()
+      }
+    })
+    let history = RecipeOrganizationHistory(repository: fixture.repository, plannedCooks: service,
+                                            ownerAdmission: admission)
+    try await history.open(scope: fixture.scope, historyURL: fixture.historyURL)
+    admitted = false
+    let change = Task { try await history.plan(.change(plan.id, .readiness(row, .haveIt))) }
+
+    await fulfillment(of: [waiting], timeout: 2)
+    XCTAssertEqual(try service.plan(id: plan.id)?.ingredients.first?.decision, .unchecked)
+    admitted = readmitted
+    resume?.resume(returning: readmitted)
+
+    let result = try await change.value
+    if readmitted {
+      assertOrganizationHistoryAccepted(result)
+      XCTAssertEqual(try service.plan(id: plan.id)?.ingredients.first?.decision, .haveIt)
+      assertOrganizationHistoryAccepted(await history.undo())
+    } else {
+      XCTAssertEqual(result, .rejected)
+      XCTAssertFalse(try XCTUnwrap(history.session).status.canUndo)
+    }
+    XCTAssertEqual(try service.plan(id: plan.id)?.ingredients.first?.decision, .unchecked)
+    await history.close()
   }
 }
 

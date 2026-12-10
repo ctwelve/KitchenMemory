@@ -5,6 +5,8 @@
 import Foundation
 import KitchenKit
 @testable import KitchenMemory
+import Observation
+import UndoKit
 import XCTest
 
 @MainActor
@@ -47,6 +49,101 @@ final class KitchenOwnerDraftQueueTests: XCTestCase {
     XCTAssertTrue(editor.session.instructionSections.isEmpty)
     await history.redo()
     XCTAssertEqual(editor.session.ingredientSections, ingredientSections)
+    XCTAssertEqual(editor.session.instructionSections.count, 1)
+    await history.disconnect()
+  }
+
+  func testOwnerRejectionDuringHistoryOpeningRetainsTheQueuedDraftEdit() async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString,
+      directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let preferences = try makeTestUserDefaults(suiteNamePrefix: "KitchenOwnerDraftQueueOpening").defaults
+    let owner = KitchenOwner.ID(rawValue: "cloudkit:iCloud.owner-queue-tests:first")
+    let identity = try await KitchenOwnerIdentity.resolveCloudOwner(
+      containerIdentifier: "iCloud.owner-queue-tests", preferences: preferences,
+      eligibilityStore: CloudOwnerEligibilityStore(directory: directory), ownerID: { owner }
+    )
+    let app = try AppRuntime.testing(.init(kitchenOwner: identity))
+    app.libraryModel.loadIfNeeded()
+    app.libraryModel.beginEditing()
+    let editor = try XCTUnwrap(app.libraryModel.editor)
+    let kitchen = try XCTUnwrap(try app.recipeRepository.kitchens().first)
+    let conflicting = Kitchen(id: kitchen.id, ownerID: .init(rawValue: "second-owner"), name: kitchen.name)
+    let organization = try XCTUnwrap(app.libraryModel.organization)
+    let sessions = HistorySessions()
+    let history = OrganizationHistoryPresentation(
+      history: RecipeOrganizationHistory(repository: SwiftDataRecipeOrganizationRepository(
+        modelContainer: app.modelContainer), sessions: sessions, drafts: app.libraryModel.drafts),
+      organization: organization,
+      scope: RecipeOrganizationHistoryScope(ownerID: owner, storeID: "queue-opening-test",
+        kitchenID: kitchen.id, logicalSceneID: UUID()),
+      historyURL: directory.appending(path: "History.sqlite", directoryHint: .notDirectory)
+    )
+    history.storeRefresh = app.storeRefresh
+    var rejectedDuringOpen = false
+    sessions.entriesDidChange = {
+      guard !rejectedDuringOpen, sessions.entries.first?.status.phase == .opening else { return }
+      rejectedDuringOpen = true
+      do {
+        try app.recipeRepository.save(conflicting)
+        XCTAssertFalse(app.storeRefresh.perform())
+      } catch { XCTFail("Could not introduce the owner conflict: \(error)") }
+    }
+    defer { sessions.entriesDidChange = nil }
+
+    history.enqueueDraftEdit(editor.id, command: .addInstructionSection)
+    await history.waitForDraftCommands()
+    XCTAssertTrue(rejectedDuringOpen)
+    XCTAssertFalse(app.storeRefresh.nativeOwnerIsAdmitted)
+    XCTAssertTrue(editor.session.instructionSections.isEmpty)
+
+    try app.recipeRepository.save(kitchen)
+    await app.storeRefresh.revalidateOwner()
+    XCTAssertTrue(app.storeRefresh.nativeOwnerIsAdmitted)
+    await history.waitForDraftCommands()
+
+    let sections = editor.session.instructionSections
+    XCTAssertEqual(sections.count, 1)
+    await history.undo()
+    XCTAssertTrue(editor.session.instructionSections.isEmpty)
+    await history.redo()
+    XCTAssertEqual(editor.session.instructionSections, sections)
+    await history.disconnect()
+  }
+
+  func testSuccessfulHistoryRetryResumesTheQueuedDraftEdit() async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString,
+      directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let historyDirectory = directory.appending(path: "Scene", directoryHint: .isDirectory)
+    try Data([0]).write(to: historyDirectory)
+    let app = try AppRuntime.testing()
+    app.libraryModel.loadIfNeeded()
+    app.libraryModel.beginEditing()
+    let editor = try XCTUnwrap(app.libraryModel.editor)
+    let kitchen = try XCTUnwrap(try app.recipeRepository.kitchens().first)
+    let history = OrganizationHistoryPresentation(
+      history: RecipeOrganizationHistory(repository: SwiftDataRecipeOrganizationRepository(
+        modelContainer: app.modelContainer), drafts: app.libraryModel.drafts),
+      organization: try XCTUnwrap(app.libraryModel.organization),
+      scope: RecipeOrganizationHistoryScope(ownerID: app.ownerID, storeID: "retry-open-test",
+        kitchenID: kitchen.id, logicalSceneID: UUID()),
+      historyURL: historyDirectory.appending(path: "History.sqlite", directoryHint: .notDirectory)
+    )
+    history.enqueueDraftEdit(editor.id, command: .addInstructionSection)
+    await history.waitForDraftCommands()
+    XCTAssertTrue(history.failed)
+    XCTAssertTrue(editor.session.instructionSections.isEmpty)
+    try FileManager.default.removeItem(at: historyDirectory)
+
+    let applied = expectation(description: "Retry resumes the retained draft edit")
+    withObservationTracking {
+      _ = editor.session.instructionSections
+    } onChange: { applied.fulfill() }
+    await history.retry()
+    await fulfillment(of: [applied], timeout: 2)
+
     XCTAssertEqual(editor.session.instructionSections.count, 1)
     await history.disconnect()
   }

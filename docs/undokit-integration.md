@@ -303,6 +303,15 @@ Explicit disposal adopts a coherent baseline and retires the generation; old
 command handles must remain unusable. The tests prove the framework primitives,
 not production account-change or scene-restoration wiring.
 
+Kitchen Memory supplies `HistoryOwnerAdmission` to every typed history family.
+An observed owner rejection suspends preparation and authority delivery, including
+work already handed to UndoKit. Direct proof of the same owner wakes that work
+independently of window opening or the draft queue. Scene disposal and reset
+cancel the affected native waits. Exact accepted receipts remain readable while
+locked; explicit recovery of a previously frozen Session delivery retains its
+existing disposal rules and does not revive Undo. Queued gestures remain at the
+head through asynchronous history opening and resume before later Undo or Save.
+
 `maxUndoGroups: 100` limits actionable depth, not retained detail or disk bytes.
 The separate consolidation proof creates a coherent host checkpoint and requests
 `targetDetailedGroups: 100`. Production must coordinate checkpoint/resource
