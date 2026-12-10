@@ -24,12 +24,6 @@
                 <entry key="placeholder" value="emptyData"/>
             </userInfo>
         </attribute>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="kitchenIDIndex">
-            <fetchIndexElement property="kitchenID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="OrganizationCheckpointRecord" representedClassName="OrganizationCheckpointRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -56,12 +50,6 @@
                 <entry key="placeholder" value="emptyData"/>
             </userInfo>
         </attribute>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="kitchenIDIndex">
-            <fetchIndexElement property="kitchenID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="KitchenRecord" representedClassName="KitchenRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -70,9 +58,6 @@
             </userInfo>
         </attribute>
         <attribute name="name" attributeType="String" defaultValueString=""/>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="KitchenOwnershipRecord" representedClassName="KitchenOwnershipRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -86,12 +71,6 @@
             </userInfo>
         </attribute>
         <attribute name="ownerID" attributeType="String" defaultValueString=""/>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="kitchenIDIndex">
-            <fetchIndexElement property="kitchenID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="RecipeRecord" representedClassName="RecipeRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -109,12 +88,6 @@
                 <entry key="placeholder" value="zeroUUID"/>
             </userInfo>
         </attribute>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="kitchenIDIndex">
-            <fetchIndexElement property="kitchenID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="RecipeDeletionRecord" representedClassName="RecipeDeletionRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -133,15 +106,6 @@
             </userInfo>
         </attribute>
         <attribute name="deletedAt" attributeType="Date" optional="YES" usesScalarValueType="NO"/>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="recipeIDIndex">
-            <fetchIndexElement property="recipeID" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="kitchenIDIndex">
-            <fetchIndexElement property="kitchenID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="RecipeDeletionResolutionRecord" representedClassName="RecipeDeletionResolutionRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -161,18 +125,6 @@
         </attribute>
         <attribute name="kitchenID" attributeType="UUID" optional="YES" usesScalarValueType="NO"/>
         <attribute name="restoredAt" attributeType="Date" optional="YES" usesScalarValueType="NO"/>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="deletionIDIndex">
-            <fetchIndexElement property="deletionID" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="recipeIDIndex">
-            <fetchIndexElement property="recipeID" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="kitchenIDIndex">
-            <fetchIndexElement property="kitchenID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="RecipeRevisionRecord" representedClassName="RecipeRevisionRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -213,12 +165,6 @@
                 <entry key="placeholder" value="emptyData"/>
             </userInfo>
         </attribute>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="recipeIDIndex">
-            <fetchIndexElement property="recipeID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="RecipeMediaRecord" representedClassName="RecipeMediaRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -235,12 +181,6 @@
         <attribute name="role" attributeType="String" defaultValueString=""/>
         <attribute name="assetName" attributeType="String" defaultValueString=""/>
         <attribute name="mediaAccessibilityLabel" elementID="accessibilityLabel" attributeType="String" optional="YES"/>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="revisionIDIndex">
-            <fetchIndexElement property="revisionID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="EquipmentRecord" representedClassName="EquipmentRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -258,12 +198,6 @@
         <attribute name="quantityData" attributeType="Binary" optional="YES"/>
         <attribute name="name" attributeType="String" defaultValueString=""/>
         <attribute name="isOptional" attributeType="Boolean" usesScalarValueType="YES" defaultValueString="NO"/>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="revisionIDIndex">
-            <fetchIndexElement property="revisionID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="IngredientSectionRecord" representedClassName="IngredientSectionRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -278,12 +212,6 @@
         </attribute>
         <attribute name="sortIndex" attributeType="Integer 64" usesScalarValueType="YES" defaultValueString="0"/>
         <attribute name="title" attributeType="String" optional="YES"/>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="revisionIDIndex">
-            <fetchIndexElement property="revisionID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="RecipeIngredientRecord" representedClassName="RecipeIngredientRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -310,12 +238,6 @@
         <attribute name="scalingBehavior" attributeType="String" defaultValueString=""/>
         <attribute name="parseState" attributeType="String" defaultValueString=""/>
         <attribute name="alternativeData" attributeType="Binary" optional="YES"/>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="sectionIDIndex">
-            <fetchIndexElement property="sectionID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="InstructionSectionRecord" representedClassName="InstructionSectionRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -330,12 +252,6 @@
         </attribute>
         <attribute name="sortIndex" attributeType="Integer 64" usesScalarValueType="YES" defaultValueString="0"/>
         <attribute name="title" attributeType="String" optional="YES"/>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="revisionIDIndex">
-            <fetchIndexElement property="revisionID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="InstructionStepRecord" representedClassName="InstructionStepRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -353,12 +269,6 @@
         <attribute name="text" attributeType="String" defaultValueString=""/>
         <attribute name="durationSeconds" attributeType="Integer 64" optional="YES" usesScalarValueType="NO"/>
         <attribute name="temperatureData" attributeType="Binary" optional="YES"/>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="sectionIDIndex">
-            <fetchIndexElement property="sectionID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="PlannedCookEvidenceRecord" representedClassName="PlannedCookEvidenceRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -392,15 +302,6 @@
                 <entry key="placeholder" value="emptyData"/>
             </userInfo>
         </attribute>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="recipeIDIndex">
-            <fetchIndexElement property="recipeID" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="kitchenIDIndex">
-            <fetchIndexElement property="kitchenID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="RecipeSaveRecord" representedClassName="RecipeSaveRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -442,18 +343,6 @@
                 <entry key="placeholder" value="emptyData"/>
             </userInfo>
         </attribute>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="kitchenIDIndex">
-            <fetchIndexElement property="kitchenID" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="recipeIDIndex">
-            <fetchIndexElement property="recipeID" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="revisionIDIndex">
-            <fetchIndexElement property="revisionID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="RecipeSelectionRecord" representedClassName="RecipeSelectionRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -483,18 +372,6 @@
                 <entry key="placeholder" value="emptyData"/>
             </userInfo>
         </attribute>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="kitchenIDIndex">
-            <fetchIndexElement property="kitchenID" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="recipeIDIndex">
-            <fetchIndexElement property="recipeID" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="selectedRevisionIDIndex">
-            <fetchIndexElement property="selectedRevisionID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="RecipePruneRecord" representedClassName="RecipePruneRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -525,15 +402,6 @@
                 <entry key="placeholder" value="emptyData"/>
             </userInfo>
         </attribute>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="kitchenIDIndex">
-            <fetchIndexElement property="kitchenID" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="recipeIDIndex">
-            <fetchIndexElement property="recipeID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="RecipeImagePayloadRecord" representedClassName="RecipeImagePayloadRecord" syncable="YES">
         <attribute name="revisionID" attributeType="UUID" usesScalarValueType="NO">
@@ -547,12 +415,6 @@
             </userInfo>
         </attribute>
         <attribute name="imageData" attributeType="Binary" optional="YES" allowsExternalBinaryDataStorage="YES"/>
-        <fetchIndex name="revisionIDIndex">
-            <fetchIndexElement property="revisionID" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="mediaIDIndex">
-            <fetchIndexElement property="mediaID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="CookingSessionRecord" representedClassName="CookingSessionRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -589,15 +451,6 @@
         </attribute>
         <attribute name="sourceSessionID" attributeType="UUID" optional="YES" usesScalarValueType="NO"/>
         <attribute name="sourceClosureID" attributeType="UUID" optional="YES" usesScalarValueType="NO"/>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="kitchenIDIndex">
-            <fetchIndexElement property="kitchenID" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="recipeIDIndex">
-            <fetchIndexElement property="recipeID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="SessionFactRecord" representedClassName="SessionFactRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -635,15 +488,6 @@
                 <entry key="placeholder" value="emptyData"/>
             </userInfo>
         </attribute>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="sessionIDIndex">
-            <fetchIndexElement property="sessionID" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="kitchenIDIndex">
-            <fetchIndexElement property="kitchenID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="SessionClosureRecord" representedClassName="SessionClosureRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -682,15 +526,6 @@
         </attribute>
         <attribute name="outcomeFormatVersion" attributeType="Integer 64" optional="YES" usesScalarValueType="NO"/>
         <attribute name="outcomeData" attributeType="Binary" optional="YES"/>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="sessionIDIndex">
-            <fetchIndexElement property="sessionID" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="kitchenIDIndex">
-            <fetchIndexElement property="kitchenID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="SessionDeletionRecord" representedClassName="SessionDeletionRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -721,15 +556,6 @@
                 <entry key="placeholder" value="emptyData"/>
             </userInfo>
         </attribute>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="sessionIDIndex">
-            <fetchIndexElement property="sessionID" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="kitchenIDIndex">
-            <fetchIndexElement property="kitchenID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="SessionDeletionResolutionRecord" representedClassName="SessionDeletionResolutionRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -759,18 +585,6 @@
                 <entry key="placeholder" value="emptyData"/>
             </userInfo>
         </attribute>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="deletionIDIndex">
-            <fetchIndexElement property="deletionID" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="sessionIDIndex">
-            <fetchIndexElement property="sessionID" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="kitchenIDIndex">
-            <fetchIndexElement property="kitchenID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="SessionPhotoPayloadRecord" representedClassName="SessionPhotoPayloadRecord" syncable="YES">
         <attribute name="kitchenID" attributeType="UUID" usesScalarValueType="NO">
@@ -794,12 +608,6 @@
             </userInfo>
         </attribute>
         <attribute name="jpeg" attributeType="Binary" optional="YES" allowsExternalBinaryDataStorage="YES"/>
-        <fetchIndex name="kitchenIDIndex">
-            <fetchIndexElement property="kitchenID" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="sessionIDIndex">
-            <fetchIndexElement property="sessionID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
     <entity name="SmartFolderEvidenceRecord" representedClassName="SmartFolderEvidenceRecord" syncable="YES">
         <attribute name="id" attributeType="UUID" usesScalarValueType="NO">
@@ -828,11 +636,5 @@
                 <entry key="placeholder" value="emptyData"/>
             </userInfo>
         </attribute>
-        <fetchIndex name="idIndex">
-            <fetchIndexElement property="id" type="Binary" order="ascending"/>
-        </fetchIndex>
-        <fetchIndex name="kitchenIDIndex">
-            <fetchIndexElement property="kitchenID" type="Binary" order="ascending"/>
-        </fetchIndex>
     </entity>
 </model>

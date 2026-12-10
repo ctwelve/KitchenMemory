@@ -10,10 +10,10 @@ protocol KitchenManagedRecord: NSManagedObject {}
 
 extension KitchenManagedRecord {
   static var recordEntity: NSEntityDescription {
-    guard let entity = try? KitchenMemorySchema.loadModel().entitiesByName[String(describing: Self.self)] else {
-      preconditionFailure("Missing managed entity for \(Self.self)")
-    }
-    return entity
+    // The container has already admitted the compiled model. A missing class mapping
+    // here would be a programming error, never a reason to invent a substitute entity.
+    let entity = try? KitchenMemorySchema.loadModel().entitiesByName[String(describing: Self.self)]
+    return entity!
   }
 
   static func request(predicate: NSPredicate? = nil, sortBy: [NSSortDescriptor] = []) -> NSFetchRequest<Self> {
@@ -36,6 +36,7 @@ extension NSManagedObjectContext {
   @MainActor func newSiblingContext() -> NSManagedObjectContext {
     let sibling = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
     sibling.persistentStoreCoordinator = persistentStoreCoordinator
+    sibling.automaticallyMergesChangesFromParent = true
     sibling.undoManager = nil
     return sibling
   }

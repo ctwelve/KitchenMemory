@@ -31,7 +31,11 @@ public enum KitchenMemorySchema {
 
   // Detached records and their destination coordinators need the same entity descriptions.
   nonisolated(unsafe) private static let currentModel = Result {
-    guard let url = Bundle(for: KitchenRecord.self).url(forResource: "KitchenMemory", withExtension: "momd"),
+    try loadModel(from: Bundle(for: KitchenRecord.self).url(forResource: "KitchenMemory", withExtension: "momd"))
+  }
+
+  static func loadModel(from url: URL?) throws -> NSManagedObjectModel {
+    guard let url,
           let model = NSManagedObjectModel(contentsOf: url)?.copy() as? NSManagedObjectModel else {
       throw KitchenMemorySchemaError.modelUnavailable
     }
@@ -70,7 +74,8 @@ public enum KitchenMemorySchema {
     if inMemory {
       description.type = NSInMemoryStoreType
     } else {
-      description.url = storeURL ?? NSPersistentContainer.defaultDirectoryURL().appendingPathComponent("KitchenMemory.sqlite")
+      description.url = storeURL ?? NSPersistentContainer.defaultDirectoryURL()
+        .appendingPathComponent("KitchenMemory.sqlite")
       description.setOption(true as NSNumber, forKey: NSPersistentHistoryTrackingKey)
       description.setOption(true as NSNumber, forKey: NSPersistentStoreRemoteChangeNotificationPostOptionKey)
     }
