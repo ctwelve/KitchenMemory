@@ -338,6 +338,7 @@ extension OrganizationHistoryRegistry {
     model.delivery.didChange = { [weak self] in
       self?.presentations.values.forEach { $0.refreshAvailability() }
       self?.requestReconciliation()
+      self?.resumeRetainedDraftWork()
     }
   }
 

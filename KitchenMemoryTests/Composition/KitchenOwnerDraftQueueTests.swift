@@ -148,6 +148,103 @@ final class KitchenOwnerDraftQueueTests: XCTestCase {
     await history.disconnect()
   }
 
+  func testOwnerRejectionDuringHistoryRetryRestoresNativeUndoAfterRecovery() async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString,
+      directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let historyDirectory = directory.appending(path: "Scene", directoryHint: .isDirectory)
+    try Data([0]).write(to: historyDirectory)
+    let app = try AppRuntime.testing()
+    app.libraryModel.loadIfNeeded()
+    app.libraryModel.beginEditing()
+    let editor = try XCTUnwrap(app.libraryModel.editor)
+    let kitchen = try XCTUnwrap(try app.recipeRepository.kitchens().first)
+    let conflicting = Kitchen(id: kitchen.id, ownerID: .init(rawValue: "second-owner"), name: kitchen.name)
+    let sessions = HistorySessions()
+    let history = OrganizationHistoryPresentation(
+      history: RecipeOrganizationHistory(repository: SwiftDataRecipeOrganizationRepository(
+        modelContainer: app.modelContainer), sessions: sessions, drafts: app.libraryModel.drafts),
+      organization: try XCTUnwrap(app.libraryModel.organization),
+      scope: RecipeOrganizationHistoryScope(ownerID: app.ownerID, storeID: "retry-owner-test",
+        kitchenID: kitchen.id, logicalSceneID: UUID()),
+      historyURL: historyDirectory.appending(path: "History.sqlite", directoryHint: .notDirectory)
+    )
+    history.storeRefresh = app.storeRefresh
+    await history.open()
+    XCTAssertTrue(history.failed)
+    XCTAssertNil(history.attachedManager)
+    try FileManager.default.removeItem(at: historyDirectory)
+
+    var rejectedDuringOpen = false
+    sessions.entriesDidChange = {
+      guard !rejectedDuringOpen, sessions.entries.first?.status.phase == .opening else { return }
+      rejectedDuringOpen = true
+      do {
+        try app.recipeRepository.save(conflicting)
+        XCTAssertFalse(app.storeRefresh.perform())
+      } catch { XCTFail("Could not introduce the owner conflict: \(error)") }
+    }
+    defer { sessions.entriesDidChange = nil }
+    await history.retry()
+    XCTAssertTrue(rejectedDuringOpen)
+    XCTAssertFalse(app.storeRefresh.nativeOwnerIsAdmitted)
+    XCTAssertNil(history.attachedManager)
+
+    try app.recipeRepository.save(kitchen)
+    await app.storeRefresh.revalidateOwner()
+    XCTAssertTrue(app.storeRefresh.nativeOwnerIsAdmitted)
+    await history.open()
+    let accepted = await history.editDraft(editor.id, command: .addInstructionSection)
+    XCTAssertTrue(accepted)
+    XCTAssertEqual(editor.session.instructionSections.count, 1)
+    XCTAssertNotNil(history.attachedManager)
+    let manager = try XCTUnwrap(history.nativeUndoManager)
+    XCTAssertTrue(manager.canUndo)
+    manager.undo()
+    await history.waitForNativeOperations()
+    XCTAssertTrue(editor.session.instructionSections.isEmpty)
+    await history.disconnect()
+  }
+
+  func testReadyEngineStillNeedsNativeAttachmentAfterInterruptedOpen() async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString,
+      directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let app = try AppRuntime.testing()
+    app.libraryModel.loadIfNeeded()
+    app.libraryModel.beginEditing()
+    let editor = try XCTUnwrap(app.libraryModel.editor)
+    let kitchen = try XCTUnwrap(try app.recipeRepository.kitchens().first)
+    let scope = RecipeOrganizationHistoryScope(ownerID: app.ownerID, storeID: "reattach-test",
+      kitchenID: kitchen.id, logicalSceneID: UUID())
+    let url = directory.appending(path: "History.sqlite", directoryHint: .notDirectory)
+    let engine = RecipeOrganizationHistory(repository: SwiftDataRecipeOrganizationRepository(
+      modelContainer: app.modelContainer), drafts: app.libraryModel.drafts)
+    let history = OrganizationHistoryPresentation(history: engine,
+      organization: try XCTUnwrap(app.libraryModel.organization), scope: scope, historyURL: url)
+
+    // Model the interrupted-open boundary once the real engine has opened, before native attachment.
+    try await engine.open(scope: scope, historyURL: url)
+    XCTAssertEqual(engine.session?.status.phase, .ready)
+    XCTAssertNil(history.attachedManager)
+    history.refresh()
+    XCTAssertFalse(history.ready)
+
+    await history.open()
+    XCTAssertTrue(history.ready)
+    let accepted = await history.editDraft(editor.id, command: .addInstructionSection)
+    XCTAssertTrue(accepted)
+    XCTAssertEqual(editor.session.instructionSections.count, 1)
+    let manager = try XCTUnwrap(history.nativeUndoManager)
+    XCTAssertTrue(manager.canUndo)
+    manager.undo()
+    await history.waitForNativeOperations()
+    XCTAssertTrue(editor.session.instructionSections.isEmpty)
+    await history.disconnect()
+  }
+
   func testOwnerRecoveryQueuesBehindTheEarlierUnsettledEdit() async throws {
     let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString,
       directoryHint: .isDirectory)

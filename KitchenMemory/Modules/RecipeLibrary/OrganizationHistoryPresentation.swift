@@ -337,7 +337,7 @@ final class OrganizationHistoryPresentation {
     settleSessionEdits()
     organization.refresh()
     if previous != organization.snapshot { organization.organizationDidChange() }
-    ready = available && history.session?.status.phase == .ready
+    ready = available && attachment != nil && history.session?.status.phase == .ready
     refreshAvailability()
     canDiscardRejectedCompensation = available && history.canDiscardRejectedCompensation
     if history.hasPendingCompensation {
@@ -378,6 +378,7 @@ extension OrganizationHistoryPresentation {
   private var canDrainDraftWork: Bool {
     available && nativeOwnerIsAdmitted && !busy && !history.hasPendingCompensation
       && (history.session?.status.phase ?? .ready) == .ready
+      && !history.sessionDeliveryIsBlocked && !deliveryInFlight()
   }
 
   func resumeDraftWork() {
