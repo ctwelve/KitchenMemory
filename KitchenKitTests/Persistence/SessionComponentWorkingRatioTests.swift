@@ -50,7 +50,9 @@ struct SessionComponentWorkingRatioTests {
       .init(path: [fixture.links[1].id, nestedLink.id], multiplier: .init(numerator: 4)),
     ]
     let replacement = RecipeComponentWorkingRatio(path: original[2].path, multiplier: .init(numerator: 7))
-    let ratios = RecipeComponentWorkingRatio.merging(original, with: [replacement])
+    let initial = RecipeComponentWorkingRatio.merging(nil, with: original)
+    #expect(initial == original)
+    let ratios = RecipeComponentWorkingRatio.merging(initial, with: [replacement])
     let time = Date(timeIntervalSince1970: 1_000)
     let recipeSessionID = CookingSession.ID()
     let planSessionID = CookingSession.ID()
