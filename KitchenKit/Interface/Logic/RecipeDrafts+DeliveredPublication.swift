@@ -10,10 +10,9 @@ extension RecipeDrafts {
   /// Captures the candidate phase and target together before submitting the ordinary Save.
   /// An exact retry cannot create another Recipe, even across relaunch or draft cleanup.
   public func publishDeliveredImport(
-    id: UUID, fingerprint: String, organization: PendingRecipeOrganization = .init(),
-    destination: RecipeImportDestination? = nil
+    _ request: RecipeURLImportRequest, destination: RecipeImportDestination? = nil
   ) throws -> Recipe.ID? {
-    guard var receipt = try deliveredImport(id: id, fingerprint: fingerprint),
+    guard var receipt = try deliveredImport(request), request.automaticSave,
           receipt.draftIDs.count == 1, let draftID = receipt.draftIDs.first else { return nil }
     if let target = receipt.recipeID {
       if let draft = drafts.first(where: { $0.id == draftID }), draft.pendingSave?.recipe.id == target {
@@ -36,17 +35,17 @@ extension RecipeDrafts {
       receipt.placement = placement
       if case .suggestedFolder = destination { receipt.usedSuggestedFolder = true }
     } else {
-      batch = try library.prepareOrganization(organization, for: command)
+      batch = try library.prepareOrganization(request.organization, for: command)
     }
     receipt.recipeID = command.recipe.id
     draft.pendingOrganization = batch
     draft.phase = .saving(command)
-    importDeliveries[id] = receipt
+    importDeliveries[request.id] = receipt
     guard persist() else {
       receipt.recipeID = nil
       receipt.placement = nil
       receipt.usedSuggestedFolder = nil
-      importDeliveries[id] = receipt
+      importDeliveries[request.id] = receipt
       draft.pendingOrganization = nil
       draft.phase = .importCandidate
       throw RecipeImportDelivery.Failure.storageUnavailable

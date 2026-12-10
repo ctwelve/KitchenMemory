@@ -34,14 +34,6 @@ struct RecipeFindCriteria: Equatable, Sendable {
   var untagged = false
 }
 
-struct RecipeURLImportRequest: Equatable, Sendable {
-  let id: UUID
-  let url: URL
-  var automaticSave = false
-  var organization: PendingRecipeOrganization = .init()
-  var isSafariDelivery = false
-}
-
 struct SafariRecipeImportResult: Equatable, Sendable {
   let result: RecipeURLImportResult
   let placement: RecipeImportPlacement?

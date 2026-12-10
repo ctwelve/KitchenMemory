@@ -113,18 +113,25 @@ final class RecipeIntegrationActionsTests: XCTestCase {
     XCTAssertEqual(model.editor?.isImportCandidate, true)
   }
 
-  func testSafariAutomaticallySavesOnceAndUsesPreferenceChangesOnlyForNewRequests() async throws {
+  func testSafariAutomaticallySavesOnceAcrossRelaunchAndAppliesPreferencesToNewRequests() async throws {
     let app = try AppRuntime.testing(.init(library: .empty))
     let preferences = app.safariImportPreferences
     let url = try XCTUnwrap(URL(string: "https://example.com/recipe"))
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = FileRecipeEditingStore(url: directory.appendingPathComponent("drafts.json"))
+    let library = app.libraryModel.library
+    let model = RecipeLibraryModel(library: library, samplePreferences: VolatileKitchenPreferencesStore(),
+      kitchenWasCreated: false, editingStore: store)
     var fetches = 0
-    let actions = RecipeIntegrationActions(model: app.libraryModel, safariPreferences: preferences, fetch: { _ in
+    let fetch: @MainActor (URL) async throws -> [RecipeImportOption] = { _ in
       fetches += 1
       return [
         RecipeImportOption(id: .init(blockIndex: 0, objectIndex: 0),
           draft: RecipeDraft(title: "Soup", ingredientLines: ["water"], instructionLines: ["Simmer"]), concerns: []),
       ]
-    })
+    }
+    let actions = RecipeIntegrationActions(model: model, safariPreferences: preferences, fetch: fetch)
     let request = UUID()
     let initial = try await actions.importSafariURL(id: request, url: url)
     guard case .saved = initial.result, case let .folder(folder)? = initial.placement else {
@@ -135,8 +142,20 @@ final class RecipeIntegrationActionsTests: XCTestCase {
     preferences.safariImportPreference = .unfiled
     let retry = try await actions.importSafariURL(id: request, url: url)
     XCTAssertEqual(retry, initial)
+
+    let reopened = RecipeLibraryModel(library: library, samplePreferences: VolatileKitchenPreferencesStore(),
+      kitchenWasCreated: false, editingStore: store)
+    let replay = RecipeIntegrationActions(model: reopened, safariPreferences: preferences, fetch: fetch)
+    let relaunchedRetry = try await replay.importSafariURL(id: request, url: url)
+    XCTAssertEqual(relaunchedRetry, initial)
+    do {
+      _ = try await replay.importURL(.init(id: request, url: url, automaticSave: true))
+      XCTFail("The Shortcut must not rebind a retained Safari request.")
+    } catch {
+      XCTAssertEqual(error as? RecipeIntegrationFailure, .conflictingImport)
+    }
     XCTAssertEqual(fetches, 1)
-    let another = try await actions.importSafariURL(id: UUID(), url: url)
+    let another = try await replay.importSafariURL(id: UUID(), url: url)
     XCTAssertNotEqual(another.result, initial.result)
     XCTAssertEqual(another.placement, .unfiled)
     XCTAssertNil(another.destinationNotice)
