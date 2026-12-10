@@ -34,13 +34,13 @@ Candidate disposal leaves the receipt available for matching.
 
 ## Evidence
 
-- `RecipeDeliveredImportTests` reopens version 1 receipts for both delivery
-  origins, checks each changed input and Tag reordering before and after
-  reopening, and covers review-only, incomplete, ambiguous and discarded
-  candidates through a disposable draft store. The failure test interrupts
-  Save acceptance after the command and placement freeze, reopens the store,
-  and uses a changed destination preference while recovering the same Recipe
-  and Revision.
+- `RecipeDeliveredImportIdentityTests` reopens version 1 receipts for both delivery
+  origins and checks each changed input and Tag reordering before and after
+  reopening. `RecipeDeliveredImportTests` covers review-only, incomplete,
+  ambiguous and discarded candidates through a disposable draft store. The
+  failure test interrupts Save acceptance after freezing the command and
+  placement. It then reopens the store and recovers the same Recipe and
+  Revision with a changed destination preference.
 - The hosted `RecipeIntegrationActionsTests` exercises the Safari adapter
   with a disposable draft store and a controlled fetch. It retries through
   the original action and through a reconstructed app model, rejects a

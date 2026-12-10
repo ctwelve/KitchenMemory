@@ -8,84 +8,8 @@ import XCTest
 
 @MainActor
 final class RecipeDeliveredImportTests: XCTestCase {
-  func testLegacyReceiptsRecognizeTheirOriginalRequest() throws {
-    let fixture = try makeFixture()
-    let directory = fixture.store.url.deletingLastPathComponent()
-    defer { try? FileManager.default.removeItem(at: directory) }
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    // Version 1 receipts using the earlier app-owned fingerprint, after candidate disposal.
-    try Data("""
-      {"version":1,"drafts":[],"deliveries":[
-        {"id":"EEEEEEEE-EEEE-EEEE-EEEE-EEEEEEEEEEEE","draftIDs":["11111111-1111-1111-1111-111111111111"],
-         "fingerprint":"8c7b3fdccf36f2d07c8556839fd2f8dac89cab55f9750926a991585e22df65fa"},
-        {"id":"FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF","draftIDs":["22222222-2222-2222-2222-222222222222"],
-         "fingerprint":"848c2b4473e5d8a73896d388dcb6b7c4a2ad2b0b46b7bc808b657f480bc9a3bb"}
-      ]}
-      """.utf8).write(to: fixture.store.url)
-    let url = try XCTUnwrap(URL(string: "https://example.com/soup?portion=2"))
-    let folder = Folder.ID(rawValue: try XCTUnwrap(UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA")))
-    let tagA = Tag.ID(rawValue: try XCTUnwrap(UUID(uuidString: "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB")))
-    let tagB = Tag.ID(rawValue: try XCTUnwrap(UUID(uuidString: "CCCCCCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC")))
-    let drafts = RecipeDrafts(library: fixture.library, store: fixture.store)
-    for (uuid, origin) in [
-      ("EEEEEEEE-EEEE-EEEE-EEEE-EEEEEEEEEEEE", RecipeURLImportRequest.Origin.shortcut),
-      ("FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF", .safari),
-    ] {
-      let id = try XCTUnwrap(UUID(uuidString: uuid))
-      let request = RecipeURLImportRequest(id: id, url: url, automaticSave: true,
-        organization: .init(folderID: folder, tagIDs: [tagB, tagA]), origin: origin)
-      let existing = try XCTUnwrap(drafts.deliveredImport(request))
-      XCTAssertEqual(existing.id, id)
-      XCTAssertEqual(try drafts.retainDeliveredImport(request, options: [complete]).draftIDs, existing.draftIDs)
-    }
-    XCTAssertTrue(drafts.drafts.isEmpty)
-  }
-
-  func testRequestRequiresTheSameInputsAndIgnoresTagOrderAcrossRelaunch() throws {
-    let fixture = try makeFixture()
-    defer { try? FileManager.default.removeItem(at: fixture.store.url.deletingLastPathComponent()) }
-    let id = UUID()
-    let url = try XCTUnwrap(URL(string: "https://example.com/soup"))
-    let folder = Folder.ID()
-    let tagA = Tag.ID()
-    let tagB = Tag.ID()
-    let organization = PendingRecipeOrganization(folderID: folder, tagIDs: [tagA, tagB])
-    let request = RecipeURLImportRequest(id: id, url: url, automaticSave: true, organization: organization)
-    let same = RecipeURLImportRequest(id: id, url: url, automaticSave: true,
-      organization: .init(folderID: folder, tagIDs: [tagB, tagA]))
-    let differentURL = try XCTUnwrap(URL(string: "https://example.com/stew"))
-    let changes = [
-      RecipeURLImportRequest(id: id, url: differentURL, automaticSave: true, organization: organization),
-      RecipeURLImportRequest(id: id, url: url, automaticSave: false, organization: organization),
-      RecipeURLImportRequest(id: id, url: url, automaticSave: true,
-        organization: .init(folderID: Folder.ID(), tagIDs: [tagA, tagB])),
-      RecipeURLImportRequest(id: id, url: url, automaticSave: true,
-        organization: .init(folderID: folder, tagIDs: [tagA])),
-      RecipeURLImportRequest(id: id, url: url, automaticSave: true, organization: organization, origin: .safari),
-    ]
-
-    XCTAssertEqual(request, same)
-    let first = RecipeDrafts(library: fixture.library, store: fixture.store)
-    let retained = try first.retainDeliveredImport(request, options: [complete])
-    let reopened = RecipeDrafts(library: fixture.library, store: fixture.store)
-    for drafts in [first, reopened] {
-      XCTAssertEqual(try drafts.retainDeliveredImport(same, options: [option]).draftIDs, retained.draftIDs)
-      for changed in changes {
-        XCTAssertNotEqual(request, changed)
-        XCTAssertThrowsError(try drafts.deliveredImport(changed)) {
-          XCTAssertEqual($0 as? RecipeImportDelivery.Failure, .conflictingRequest)
-        }
-        XCTAssertThrowsError(try drafts.publishDeliveredImport(changed)) {
-          XCTAssertEqual($0 as? RecipeImportDelivery.Failure, .conflictingRequest)
-        }
-      }
-      XCTAssertEqual(drafts.drafts.map(\.id), retained.draftIDs)
-    }
-    XCTAssertTrue(try fixture.library.load().recipes.isEmpty)
-  }
-
   func testReviewIdentitySurvivesDiscardAndRelaunchButNewRequestCanStageTheSameCandidate() throws {
-    let fixture = try makeFixture()
+    let fixture = try DeliveredImportFixture.make()
     defer { try? FileManager.default.removeItem(at: fixture.store.url.deletingLastPathComponent()) }
     let request = try makeRequest(automaticSave: false)
     let first = RecipeDrafts(library: fixture.library, store: fixture.store)
@@ -107,7 +31,7 @@ final class RecipeDeliveredImportTests: XCTestCase {
   }
 
   func testAutomaticPublicationReusesAStableRecipeAcrossRetryAndRelaunch() throws {
-    let fixture = try makeFixture()
+    let fixture = try DeliveredImportFixture.make()
     defer { try? FileManager.default.removeItem(at: fixture.store.url.deletingLastPathComponent()) }
     let request = try makeRequest()
     let first = RecipeDrafts(library: fixture.library, store: fixture.store)
@@ -122,7 +46,7 @@ final class RecipeDeliveredImportTests: XCTestCase {
   }
 
   func testReviewOnlyAndAmbiguousRequestsDoNotAutomaticallySaveCompleteCandidates() throws {
-    let fixture = try makeFixture()
+    let fixture = try DeliveredImportFixture.make()
     defer { try? FileManager.default.removeItem(at: fixture.store.url.deletingLastPathComponent()) }
     let drafts = RecipeDrafts(library: fixture.library, store: fixture.store)
 
@@ -143,7 +67,7 @@ final class RecipeDeliveredImportTests: XCTestCase {
   }
 
   func testSuggestedImportFolderIsCreatedOnlyWithEligibleSaveAndRetriedByIdentity() throws {
-    let fixture = try makeFixture()
+    let fixture = try DeliveredImportFixture.make()
     defer { try? FileManager.default.removeItem(at: fixture.store.url.deletingLastPathComponent()) }
     let drafts = RecipeDrafts(library: fixture.library, store: fixture.store)
     let destination = RecipeImportDestination.suggestedFolder("Imported from Safari")
@@ -169,7 +93,7 @@ final class RecipeDeliveredImportTests: XCTestCase {
   }
 
   func testConfiguredFolderFollowsRenameAndMergeThenFallsBackToUnfiledAfterDeletion() throws {
-    let fixture = try makeFixture()
+    let fixture = try DeliveredImportFixture.make()
     defer { try? FileManager.default.removeItem(at: fixture.store.url.deletingLastPathComponent()) }
     let chosen = Folder.ID()
     let survivor = Folder.ID()
@@ -204,7 +128,7 @@ final class RecipeDeliveredImportTests: XCTestCase {
   }
 
   func testSuggestedDestinationReusesOnlyTheCollatingRootAndUnfiledPreparesNoCommand() throws {
-    let fixture = try makeFixture()
+    let fixture = try DeliveredImportFixture.make()
     defer { try? FileManager.default.removeItem(at: fixture.store.url.deletingLastPathComponent()) }
     let parent = Folder.ID()
     let nested = Folder.ID()
@@ -232,7 +156,7 @@ final class RecipeDeliveredImportTests: XCTestCase {
   }
 
   func testInvalidDeliveryEvidenceIsNotOverwrittenByOrdinaryDraftWrites() throws {
-    let fixture = try makeFixture()
+    let fixture = try DeliveredImportFixture.make()
     let directory = fixture.store.url.deletingLastPathComponent()
     defer { try? FileManager.default.removeItem(at: directory) }
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -248,7 +172,7 @@ final class RecipeDeliveredImportTests: XCTestCase {
   }
 
   func testFailedCandidateAndPublicationWritesLeaveOneRecoverableRequest() throws {
-    let fixture = try makeFixture()
+    let fixture = try DeliveredImportFixture.make()
     defer { try? FileManager.default.removeItem(at: fixture.store.url.deletingLastPathComponent()) }
     let request = try makeRequest(origin: .safari)
     let destination = RecipeImportDestination.suggestedFolder("Imported from Safari")
@@ -296,7 +220,7 @@ final class RecipeDeliveredImportTests: XCTestCase {
   }
 
   func testSourceConcernsAndUnreadableStorageWithholdAutomaticPublication() throws {
-    let fixture = try makeFixture()
+    let fixture = try DeliveredImportFixture.make()
     defer { try? FileManager.default.removeItem(at: fixture.store.url.deletingLastPathComponent()) }
     let request = try makeRequest()
     let drafts = RecipeDrafts(library: fixture.library, store: fixture.store)
@@ -334,14 +258,25 @@ final class RecipeDeliveredImportTests: XCTestCase {
     RecipeImportOption(id: .init(blockIndex: 0, objectIndex: 0), draft: RecipeDraft(title: "Soup"), concerns: [])
   }
 
-  private func save(_ drafts: RecipeDrafts, to id: Folder.ID, request: RecipeURLImportRequest? = nil) throws -> Recipe.ID {
+  private func save(
+    _ drafts: RecipeDrafts, to id: Folder.ID, request: RecipeURLImportRequest? = nil
+  ) throws -> Recipe.ID {
     let request = try request ?? makeRequest(origin: .safari)
     _ = try drafts.retainDeliveredImport(request, options: [complete])
     return try XCTUnwrap(drafts.publishDeliveredImport(
       request, destination: .folder(id)))
   }
 
-  private func makeFixture() throws -> DeliveredImportFixture {
+}
+
+@MainActor
+struct DeliveredImportFixture {
+  let library: RecipeLibrary
+  let store: FileRecipeEditingStore
+  let kitchenID: Kitchen.ID
+  let organization: InterruptibleImportOrganization
+
+  static func make() throws -> DeliveredImportFixture {
     let container = try KitchenMemorySchema.makeContainer(inMemory: true)
     let repository = CoreDataRecipeRepository(modelContainer: container)
     let organization = InterruptibleImportOrganization(base: .init(modelContainer: container))
@@ -355,14 +290,6 @@ final class RecipeDeliveredImportTests: XCTestCase {
       store: FileRecipeEditingStore(url: directory.appendingPathComponent("drafts.json")),
       kitchenID: kitchen.id, organization: organization)
   }
-}
-
-@MainActor
-private struct DeliveredImportFixture {
-  let library: RecipeLibrary
-  let store: FileRecipeEditingStore
-  let kitchenID: Kitchen.ID
-  let organization: InterruptibleImportOrganization
 
   func folders() throws -> FolderLibrary { try organization.load(in: kitchenID).folders }
 
@@ -377,7 +304,7 @@ private struct DeliveredImportSamples: SampleRecipeProviding {
 }
 
 @MainActor
-private final class InterruptibleImportOrganization: RecipeOrganizationRepository {
+final class InterruptibleImportOrganization: RecipeOrganizationRepository {
   let base: CoreDataRecipeOrganizationRepository
   var interruptsAcceptance = false
 
