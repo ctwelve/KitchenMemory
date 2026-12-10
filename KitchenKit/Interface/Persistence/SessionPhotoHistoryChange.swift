@@ -8,6 +8,10 @@ import Foundation
 public enum SessionPhotoHistoryOperation: Equatable, Sendable {
   case attach(StagedSessionPhotoBatch)
   case revise(SessionPhoto.ID, caption: String?, target: SessionProgressTarget?)
+  /// Saves only the caption, provided it still matches the exact text the editor observed.
+  case changeCaption(SessionPhoto.ID, from: String?, replacement: String?)
+  /// Changes only the target, provided the displayed target is still current.
+  case changeTarget(SessionPhoto.ID, from: SessionProgressTarget?, replacement: SessionProgressTarget?)
   case withdraw(SessionPhoto.ID)
 }
 

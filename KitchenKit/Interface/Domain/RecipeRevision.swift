@@ -159,8 +159,8 @@ public struct RecipeRevision: Codable, Equatable, Identifiable, Sendable {
 
     // Only the authored copy changes identity. Repository acceptance still makes
     // a new Revision durable and retains the old content and Selection evidence.
-    func copyForComponentMerge(id: ID) throws -> Self {
-        guard revisionNumber < Int.max else { throw RecipeComponentMergeError.unavailable }
+    func copyForNextRevision(id: ID) -> Self? {
+        guard revisionNumber < Int.max else { return nil }
         var copy = self
         copy.id = id
         copy.revisionNumber += 1

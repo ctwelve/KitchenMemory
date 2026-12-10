@@ -57,16 +57,44 @@ extension ProjectionBuilder {
                 }
             }
         }
+        let graph = causalGraph(parents)
         return facts.allSatisfy { fact in
-            guard case let .sessionPhoto(.change(changes)) = fact.payload else { return true }
+            let changes: [SessionPhotoReplacement]
+            switch fact.payload {
+            case let .sessionPhoto(.change(replacements)):
+                changes = replacements
+            case let .sessionPhoto(.resolve(resolution)):
+                guard validPhotoResolution(resolution, in: fact, among: facts, graph: graph) else { return false }
+                changes = [resolution.replacement]
+            default:
+                return true
+            }
             return changes.allSatisfy { change in
                 guard let (original, initialFact) = attached[change.id],
-                      isAncestor(initialFact, of: fact.evidence.id.rawValue, parents: parents) else { return false }
+                      graph.isAncestor(initialFact, of: fact.evidence.id.rawValue) else { return false }
                 return change.photo.map {
                     $0.digest == original.digest && $0.sourceSessionID == original.sourceSessionID
                 } ?? true
             }
         }
+    }
+
+    private func validPhotoResolution(
+        _ resolution: SessionPhotoConflictResolution, in fact: DecodedFact, among facts: [DecodedFact],
+        graph: CausalGraph<UUID>
+    ) -> Bool {
+        let cone = Set(graph.reachableNodes(from: fact.heads))
+        let ancestors = facts.compactMap { candidate -> (id: UUID, replacement: SessionPhotoReplacement)? in
+            let id = candidate.evidence.id.rawValue
+            guard cone.contains(id),
+                  let replacement = photoChanges(in: candidate).first(where: { $0.id == resolution.replacement.id })
+            else { return nil }
+            return (id, replacement)
+        }
+        let frontier = Set(graph.maximalNodes(among: ancestors.map(\.id)))
+        guard frontier == Set(resolution.observedFactIDs.map(\.rawValue)) else { return false }
+        let choices = ancestors.filter { frontier.contains($0.id) }.map(\.replacement.photo)
+        return !allEqual(choices) && (resolution.replacement.photo.map { choices.contains($0) } ?? true)
     }
 
     private func photoState(facts: [DecodedFact], parents: [UUID: [UUID]])
@@ -93,6 +121,7 @@ extension ProjectionBuilder {
         switch fact.payload {
         case let .sessionPhoto(.attach(values)): values.map { .init(id: $0.id, photo: $0) }
         case let .sessionPhoto(.change(values)): values
+        case let .sessionPhoto(.resolve(resolution)): [resolution.replacement]
         default: []
         }
     }

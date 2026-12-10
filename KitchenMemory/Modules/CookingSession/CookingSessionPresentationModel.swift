@@ -14,6 +14,7 @@ enum CookingSessionHistoryScope: Hashable {
 enum CookingSessionPresentationIssue: Equatable {
   case read
   case clipboard
+  case photoMetadataConsentChanged
   case command(CookingSessionLogicError)
   case componentStart(RecipeComponentError)
   case waitingComponentStart(CookingSession.ID)
@@ -21,7 +22,8 @@ enum CookingSessionPresentationIssue: Equatable {
 
   var canRetry: Bool {
     switch self {
-    case .clipboard, .componentStart, .attention(.workingScaleConsentChanged): false
+    case .clipboard, .photoMetadataConsentChanged, .componentStart, .attention(.workingScaleConsentChanged),
+         .attention(.photoConflictConsentChanged), .attention(.conflicts): false
     default: true
     }
   }
@@ -37,11 +39,13 @@ enum CookingSessionPresentationIssue: Equatable {
     switch self {
     case .read: .sessionIssueRead
     case .clipboard: .sessionIssueClipboard
+    case .photoMetadataConsentChanged: .sessionPhotosEditChanged
     case .command: .sessionIssueCommand
     case let .componentStart(error): error.sessionStartMessage
     case .waitingComponentStart: .sessionComponentStartWaiting
     case .attention(.competingDeletions): .sessionHistoryRestoreConsentChanged
     case .attention(.workingScaleConsentChanged): .ingredientChoiceVersionChanged
+    case .attention(.photoConflictConsentChanged): .sessionPhotosConflictChanged
     case .attention: .sessionIssueAttention
     }
   }

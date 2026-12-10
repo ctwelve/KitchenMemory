@@ -21,22 +21,25 @@ preferences, and recoverable Cooking Session presentation state. The latter
 includes the current Session, ordered pending commands, Session Entry Drafts,
 local visits, and reading preferences. These presentation values remain on the
 device; accepted cooking evidence has its separate persistence and synchronization
-contract. Only the onboarding answer uses iCloud key-value storage; the
-synchronization choice and other local presentation preferences must not travel
-through that preference transport. Private iCloud
+contract. The onboarding answer and the explicitly selected Safari import
+Folder destination use private iCloud key-value storage when personal preference
+synchronization is enabled. The synchronization choice and other local
+presentation preferences must not travel through that preference transport.
+Private iCloud
 synchronization is a person-directed product function, not telemetry, and must
 never be repurposed as an analytics channel.
 
-UndoKit 0.2.2 is linked for [consumer qualification](undokit-integration.md).
-Production Recipe undo remains unimplemented. A Testing-only demonstrator stores
-synthetic collection values, receipts and a separate local Core Data history
-under a UUID-scoped test directory; it never opens a production Kitchen or
-synchronizes that history. The reviewed package source includes a privacy
-manifest declaring no tracking or collected data and required-reason use of file
-timestamps (C617.1, 3B52.1) and disk space (E174.1). Source inspection does not
-establish distribution packaging; release review must inspect the actual signed
-product and its privacy manifests. Future production history retains the agreed
-host-owned location, scope and local-only storage policy.
+UndoKit 0.2.2 supplies the device-local ordered history used by ordinary Recipe,
+organization, Plan and Session actions. Production histories are scoped to the
+Kitchen Owner, store, Kitchen and logical window; they never synchronize through
+CloudKit or preferences. Draft and history media retention preserve only the
+bytes needed for supported recovery and reversal. Reset and explicit scene
+retirement follow the [history ownership contract](undokit-integration.md).
+Testing-only qualification uses synthetic values and disposable local stores.
+The reviewed package privacy manifest declares no tracking or collected data and
+required-reason use of file timestamps (C617.1, 3B52.1) and disk space (E174.1).
+Source inspection does not establish distribution packaging; release review must
+inspect the actual signed product and its privacy manifests.
 
 Cooking Session Delete is reversible. The app retains the Session's
 authoritative evidence, deletion markers, and later Restore evidence in the

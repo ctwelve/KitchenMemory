@@ -18,7 +18,11 @@ struct CookingSessionPhotosView: View {
   @Environment(\.organizationHistory) private var history
   @Environment(\.sessionPhotoCaptions) private var photoCaptions
   @State private var pickingFiles = false
-  @State private var takingPhoto = false
+  @State private var fileImport: CookingSessionPhotoImport?
+  #if os(iOS)
+  @State private var cameraImport: CookingSessionPhotoImport?
+  @State private var libraryImport: CookingSessionPhotoImport?
+  #endif
   @State private var showingFailure = false
   @State private var transferring: StagedSessionPhotoBatch?
   @State private var export: SessionPhotoExport?
@@ -43,15 +47,15 @@ struct CookingSessionPhotosView: View {
       ForEach(batches) { batch in batchControls(batch) }
       if preparingPhotoImport { ProgressView { Text(.sessionPhotosPreparing) } }
       if active && batches.isEmpty {
-        Button(.sessionPhotosChoose, systemImage: "photo") { pickingFiles = true }
-          .disabled(photoPickersDisabled)
+        Button(.sessionPhotosChoose, systemImage: "photo") {
+          guard let request = beginImport() else { return }
+          fileImport = request
+          pickingFiles = true
+        }
+        .disabled(photoPickersDisabled)
         #if os(iOS)
-        CookingSessionLibraryPhotoPicker(disabled: photoPickersDisabled, begin: {
-          model.delivery.beginPhotoImport(session.id)
-        }, complete: { token, inputs, failed in
-          guard model.delivery.completePhotoImport(token, sessionID: session.id) else { return }
-          stage(inputs, failed: failed)
-        })
+        Button(.sessionPhotosLibrary, systemImage: "photo.on.rectangle") { libraryImport = beginImport() }
+          .disabled(photoPickersDisabled)
         if UIImagePickerController.isSourceTypeAvailable(.camera) {
           Button(.sessionPhotosCamera, systemImage: "camera") { requestCamera() }
             .disabled(photoPickersDisabled)
@@ -59,14 +63,22 @@ struct CookingSessionPhotosView: View {
         #endif
       }
     }
-    .fileImporter(isPresented: $pickingFiles, allowedContentTypes: [.image], allowsMultipleSelection: true) { result in
-      switch result {
-      case .failure: showingFailure = true
-      case let .success(urls):
-        let prepared = urls.compactMap { try? SessionPhotoInput(jpeg: RecipePrivateImage.importedData(from: $0)) }
-        if !urls.isEmpty { stage(prepared, failed: urls.count - prepared.count) }
+    .fileImporter(isPresented: $pickingFiles, allowedContentTypes: [.image], allowsMultipleSelection: true,
+      onCompletion: { [fileImport] result in
+        guard let fileImport else { return }
+        clearFileImport(fileImport)
+        receiveImport(fileImport) {
+          let urls = try result.get()
+          guard !urls.isEmpty else { return nil }
+          let prepared = urls.compactMap { try? SessionPhotoInput(jpeg: RecipePrivateImage.importedData(from: $0)) }
+          return .init(inputs: prepared, failed: urls.count - prepared.count)
+        }
+      }, onCancellation: { [fileImport] in
+        guard let fileImport else { return }
+        clearFileImport(fileImport)
+        receiveImport(fileImport) { nil }
       }
-    }
+    )
     .fileExporter(isPresented: $showingExport, document: export, contentType: .folder,
                   defaultFilename: LocalizedStringResource.sessionPhotosTitle.localized(for: locale)) {
       if case .failure = $0 { showingFailure = true }
@@ -79,16 +91,33 @@ struct CookingSessionPhotosView: View {
     } message: { _ in Text(.sessionPhotosContinueMessage) }
     .alert(.sessionPhotosFailure, isPresented: $showingFailure) { Button(.actionDone, role: .cancel) {} }
     #if os(iOS)
-    .fullScreenCover(isPresented: $takingPhoto) {
+    .fullScreenCover(item: $cameraImport) { request in
       CookingSessionPhotoCamera { result in
-        takingPhoto = false
-        do {
-          guard let image = try result.get() else { return }
+        if cameraImport?.id == request.id { cameraImport = nil }
+        receiveImport(request) {
+          guard let image = try result.get() else { return nil }
           let processed = try PrivatePhotoProcessing.normalizedJPEG(image)
-          stage([try .init(jpeg: processed)], failed: 0)
-        } catch { showingFailure = true }
+          return .init(inputs: [try .init(jpeg: processed)], failed: 0)
+        }
       }
       .ignoresSafeArea()
+      .interactiveDismissDisabled()
+    }
+    .fullScreenCover(item: $libraryImport) { request in
+      CookingSessionLibraryPhotoPicker { results in
+        if libraryImport?.id == request.id { libraryImport = nil }
+        guard !results.isEmpty else {
+          receiveImport(request) { nil }
+          return
+        }
+        guard model.delivery.photoImportTokens[request.sessionID] == request.id else { return }
+        Task { @MainActor in
+          let prepared = await CookingSessionLibraryPhotoPicker.prepare(results)
+          receiveImport(request) { prepared }
+        }
+      }
+      .ignoresSafeArea()
+      .interactiveDismissDisabled()
     }
     #endif
   }
@@ -101,6 +130,7 @@ struct CookingSessionPhotosView: View {
 
   #if os(iOS)
   private func requestCamera() {
+    guard let request = beginImport() else { return }
     Task { @MainActor in
       let permitted: Bool
       switch AVCaptureDevice.authorizationStatus(for: .video) {
@@ -108,7 +138,13 @@ struct CookingSessionPhotosView: View {
       case .notDetermined: permitted = await AVCaptureDevice.requestAccess(for: .video)
       default: permitted = false
       }
-      if permitted && UIImagePickerController.isSourceTypeAvailable(.camera) { takingPhoto = true } else {
+      guard model.delivery.photoImportTokens[request.sessionID] == request.id else { return }
+      guard model.currentSessionID == request.sessionID else {
+        receiveImport(request) { nil }
+        return
+      }
+      if permitted && UIImagePickerController.isSourceTypeAvailable(.camera) { cameraImport = request } else {
+        receiveImport(request) { nil }
         showingFailure = true
       }
     }
@@ -138,8 +174,13 @@ struct CookingSessionPhotosView: View {
       Button(.sessionSaveRetry) { model.retryPendingCommands() }
     } else if session.lifecycle == .finished {
       Text(.sessionPhotosDetached)
-      Button(.sessionActionContinue) { transferring = batch }
-        .disabled(model.hasPendingDeliveryWork)
+      if batch.transfer == nil {
+        Button(.sessionPhotosContinue) { transferring = batch }
+          .disabled(model.hasPendingDeliveryWork)
+      } else {
+        Button(.sessionPhotosTransferRetry) { transfer(batch) }
+          .disabled(model.hasPendingDeliveryWork)
+      }
       Button(.sessionPhotosExport) { exportBatch(batch) }
       Button(.sessionPhotosDiscard, role: .destructive) { remove(batch) }
         .disabled(model.hasPendingDeliveryWork)
@@ -149,7 +190,7 @@ struct CookingSessionPhotosView: View {
   }
 
   private func stagedPhoto(_ batch: StagedSessionPhotoBatch, photo: SessionPhoto) -> some View {
-    let bytes = try? model.delivery.photoStore?.bytes(for: photo)
+    let bytes = try? model.delivery.stagedPhotoBytes(photo)
     let targets = SessionEntryTargetPresentation(snapshot: session.snapshot, locale: locale)
     return VStack(alignment: .leading, spacing: 8) {
       SessionPhotoThumbnail(photo: photo, bytes: bytes)
@@ -178,16 +219,27 @@ struct CookingSessionPhotosView: View {
   private func edit(_ batch: StagedSessionPhotoBatch, photo: SessionPhoto.ID, caption: String?,
                     target: SessionProgressTarget?) {
     do {
-      try model.delivery.photoStore?.edit(batch.id, photoID: photo, caption: caption, target: target)
-      model.delivery.reloadPhotoStaging()
+      try model.delivery.editPhotoWork(batch.id, photoID: photo, caption: caption, target: target)
     } catch { showingFailure = true }
   }
 
-  private func stage(_ inputs: [SessionPhotoInput], failed: Int) {
-    // A picker opened while this Session was Active can return after remote Finish.
-    // Preserve its local work. Approval still validates the current lifecycle.
-    guard !inputs.isEmpty else { showingFailure = true; return }
-    do { try model.delivery.stagePhotos(inputs, sessionID: session.id, failed: failed, at: model.now()) } catch {
+  private func beginImport() -> CookingSessionPhotoImport? {
+    guard let current = model.currentSession, current.id == session.id, current.lifecycle == .active,
+          current.disposition == .ordinary, !model.currentSessionHasPendingFinish,
+          let token = model.delivery.beginPhotoImport(session.id) else { return nil }
+    return .init(id: token, sessionID: session.id)
+  }
+
+  private func clearFileImport(_ request: CookingSessionPhotoImport) {
+    if fileImport?.id == request.id { fileImport = nil }
+  }
+
+  private func receiveImport(_ request: CookingSessionPhotoImport,
+                             prepare: () throws -> CookingSessionPhotoSelection?) {
+    do {
+      try model.delivery.receivePhotoImport(request.id, sessionID: request.sessionID, at: model.now(),
+        prepare: prepare)
+    } catch {
       showingFailure = true
     }
   }
@@ -195,150 +247,28 @@ struct CookingSessionPhotosView: View {
   private func remove(_ batch: StagedSessionPhotoBatch) {
     guard !model.hasPendingDeliveryWork else { return }
     do {
-      try model.delivery.photoStore?.remove(batch.id)
-      model.delivery.reloadPhotoStaging()
+      try model.delivery.discardPhotoWork([batch.id])
     } catch { showingFailure = true }
   }
 
   private func transfer(_ batch: StagedSessionPhotoBatch) {
-    guard !model.hasPendingDeliveryWork, model.continueSession(session.id),
-          let destination = model.currentSession else { return }
-    do {
-      try model.delivery.photoStore?.transfer(batch.id, into: destination, at: model.now())
-      model.delivery.reloadPhotoStaging()
-    } catch { showingFailure = true }
+    if !model.continueWithPendingPhotos(batch.id, from: session.id), model.issue == nil {
+      showingFailure = true
+    }
   }
 
   private func exportBatch(_ batch: StagedSessionPhotoBatch) {
     do {
-      guard let items = try model.delivery.photoStore?.inputs(for: batch) else { return }
+      guard let items = try model.delivery.exportPhotoWork(batch) else { return }
       export = SessionPhotoExport(items: items)
       showingExport = true
     } catch { showingFailure = true }
   }
 }
 
-private struct CookingSessionPhotoRow: View {
-  let model: CookingSessionPresentationModel
-  let session: CookingSessionProjection
-  let photo: SessionPhoto
-  @State private var editingCaption = false
-  @State private var fallbackCaptions = SessionPhotoCaptionDrafts()
-  @State private var confirmsCaptionDiscard = false
-  @State private var confirmsWithdrawal = false
-  @Environment(\.locale) private var locale
-  @Environment(\.organizationHistory) private var history
-  @Environment(\.sessionPhotoCaptions) private var photoCaptions
-
-  private var captions: SessionPhotoCaptionDrafts { photoCaptions ?? fallbackCaptions }
-  private var draftCaption: String? { captions.text(for: photo.id, sessionID: session.id) }
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      SessionPhotoThumbnail(photo: photo, bytes: try? model.service.photoBytes(photo, sessionID: session.id))
-      if let caption = photo.caption { Text(caption).textSelection(.enabled) }
-      if let target = photo.target { Text(targets.label(for: target)).font(.footnote).foregroundStyle(.secondary) }
-      if session.lifecycle == .active && session.disposition == .ordinary {
-        HStack {
-          Button(.sessionPhotosEditCaption) { editingCaption = true }
-          Menu(.sessionEntryActionRetarget) {
-            Button(.sessionEntryTargetNone) { revise(caption: photo.caption, target: nil) }
-            ForEach(targets.options) { option in
-              Button(option.label) { revise(caption: photo.caption, target: option.target) }
-            }
-          }
-          Button(.sessionPhotosWithdraw, role: .destructive) { confirmsWithdrawal = true }
-        }
-        if editingCaption || draftCaption != nil { captionEditor }
-      }
-    }
-    .onDisappear { clearCaptionGuard() }
-    .confirmationDialog(.sessionPhotosCaptionUnsavedTitle, isPresented: $confirmsCaptionDiscard,
-                        titleVisibility: .visible) {
-      Button(.sessionPhotosCaptionDiscard, role: .destructive) { endCaptionEditing() }
-      Button(.actionCancel, role: .cancel) {}
-    }
-    .confirmationDialog(.sessionPhotosWithdraw, isPresented: $confirmsWithdrawal) {
-      Button(.sessionPhotosWithdraw, role: .destructive) {
-        if let history {
-          _ = model.submitPhotoHistory(.withdraw(photo.id), sessionID: session.id, history: history)
-        } else {
-          _ = model.submitCommand { .withdrawPhoto(factID: .init(), sessionID: session.id,
-            authoredAt: model.now(), photoID: photo.id) }
-        }
-      }
-      Button(.actionCancel, role: .cancel) {}
-    }
-  }
-
-  private var captionEditor: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      TextField(.sessionPhotosCaption, text: Binding(get: { draftCaption ?? photo.caption ?? "" }, set: { value in
-        captions.update(value, photo: photo, sessionID: session.id)
-        if draftCaption != nil {
-          history?.editingPhotoID = photo.id
-          history?.editingPhotoSessionID = session.id
-          history?.refreshAvailability()
-        } else { clearCaptionGuard() }
-      }))
-      HStack {
-        Button(.actionCancel, role: .cancel) {
-          if draftCaption != nil { confirmsCaptionDiscard = true } else { endCaptionEditing() }
-        }
-        Button(.sessionEntryActionSave) {
-          guard let text = draftCaption else { endCaptionEditing(); return }
-          let save: (Bool) -> Void = { accepted in
-            guard accepted else { return }
-            captions.didSave(text, photoID: photo.id, sessionID: session.id)
-            if draftCaption == nil { editingCaption = false; clearCaptionGuard() }
-          }
-          revise(caption: text.isEmpty ? nil : text, target: photo.target, completion: save)
-        }
-      }
-    }
-  }
-
-  private func endCaptionEditing() {
-    editingCaption = false
-    captions.discard(photo.id, sessionID: session.id)
-    clearCaptionGuard()
-  }
-
-  private func clearCaptionGuard() {
-    guard let history, history.editingPhotoSessionID == session.id, history.editingPhotoID == photo.id else { return }
-    history.editingPhotoSessionID = nil
-    history.editingPhotoID = nil
-    history.refreshAvailability()
-  }
-
-  private var targets: SessionEntryTargetPresentation {
-    SessionEntryTargetPresentation(snapshot: session.snapshot, locale: locale)
-  }
-
-  private func revise(caption: String?, target: SessionProgressTarget?,
-                      completion: @escaping (Bool) -> Void = { _ in }) {
-    if let history {
-      _ = model.submitPhotoHistory(.revise(photo.id, caption: caption, target: target), sessionID: session.id,
-        history: history, completion: completion)
-    } else {
-      completion(model.submitCommand { .revisePhoto(factID: .init(), sessionID: session.id, authoredAt: model.now(),
-        photoID: photo.id, caption: caption, target: target) })
-    }
-  }
-}
-
-private struct SessionPhotoThumbnail: View {
-  let photo: SessionPhoto
-  let bytes: Data?
-
-  var body: some View {
-    if let bytes, let image = RecipePrivateImage.image(for: RecipeMedia(role: .gallery,
-      imageData: bytes, accessibilityLabel: photo.caption)) {
-      image.resizable().scaledToFit().frame(maxHeight: 180)
-    } else {
-      Label(.sessionPhotosUnavailable, systemImage: "photo.badge.exclamationmark").foregroundStyle(.secondary)
-    }
-  }
+private struct CookingSessionPhotoImport: Identifiable {
+  let id: UUID
+  let sessionID: CookingSession.ID
 }
 
 private struct SessionPhotoExport: FileDocument {

@@ -232,6 +232,8 @@ public enum CookingSessionIntention: Equatable, Sendable {
   )
   /// Withdraws an Entry from current projection while retaining its earlier authored evidence.
   case withdrawEntry(SessionFactIntention, entryID: SessionEntry.ID)
+  /// Applies an explicit photo choice only to the competition frontier the person observed.
+  case resolvePhotoConflict(SessionFactIntention, SessionPhotoConflictResolution)
   /// Records an optional coarse assessment while the Session is Active.
   case setOutcome(SessionFactIntention, SessionOutcome)
   /// Explicitly removes the current Outcome through retained immutable evidence.
@@ -272,6 +274,8 @@ public enum CookingSessionAttention: Equatable, Sendable {
   case competingDeletions([SessionDeletion.ID])
   /// The working-scale conflict differs from the versions the person inspected before replacement.
   case workingScaleConsentChanged
+  /// The photo conflict differs from the versions the person inspected before resolution.
+  case photoConflictConsentChanged
   /// Finish is blocked by meaningful unconfirmed local Entry text.
   case meaningfulDraft
   /// The reconstructed Session has no unresolved deletion requiring restoration.

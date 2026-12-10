@@ -51,6 +51,8 @@ extension PendingCookingSessionCommand {
         intention: fact(factID, sessionID, authoredAt))
     case let .withdrawPhoto(factID, sessionID, authoredAt, photoID):
       try service.withdrawPhoto(photoID, intention: fact(factID, sessionID, authoredAt))
+    case let .resolvePhotoConflict(factID, sessionID, authoredAt, resolution):
+      try service.perform(.resolvePhotoConflict(fact(factID, sessionID, authoredAt), resolution))
     case let .setOutcome(factID, sessionID, authoredAt, outcome):
       try service.perform(.setOutcome(fact(factID, sessionID, authoredAt), outcome))
     case let .clearOutcome(factID, sessionID, authoredAt):
@@ -87,6 +89,9 @@ extension PendingCookingSessionCommand {
         sourceSessionID: sourceSessionID,
         startedAt: startedAt
       )))
+    case let .continueSessionWithPhotos(sourceSessionID, transfer):
+      try service.perform(.continueSession(.init(sessionID: transfer.destinationSessionID,
+        sourceSessionID: sourceSessionID, startedAt: transfer.startedAt)))
     }
   }
 

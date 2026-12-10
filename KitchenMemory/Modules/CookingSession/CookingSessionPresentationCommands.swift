@@ -190,6 +190,10 @@ extension CookingSessionPresentationModel {
         isShowingEntryComposer = true
       }
       if pending.refreshesClassification { reload() }
+    case .acceptedPhotoContinuationAwaitingFiles:
+      issue = nil
+      isShowingIssue = false
+      reload(preservingNavigation: true)
     case .rejectedByFinishedSource:
       issue = nil
       isShowingIssue = false
@@ -220,7 +224,7 @@ extension CookingSessionPresentationModel {
       navigation.move(to: .deletedItems)
     } else if case .resolveClosure = pending {
       navigation.move(to: .recovery)
-    } else if case .continueSession = pending {
+    } else if pending.isContinuation {
       let origin = pending.navigationIdentity.flatMap { pendingNavigationOrigins[$0] } ?? navigation.sessionEntryContext
       if navigation.openSession(session.id, finished: false, from: origin) { recordVisit(to: session.id) }
       refreshRecipeHistory()
@@ -273,7 +277,8 @@ extension CookingSessionPresentationModel {
       case .clearOutcome:
         outcome = nil
       case .start, .stop, .resume, .finish, .delete, .restore, .resolveClosure, .revisePhoto, .withdrawPhoto,
-           .continueSession:
+           .resolvePhotoConflict,
+           .continueSession, .continueSessionWithPhotos:
         break
       }
     }
@@ -288,10 +293,18 @@ extension CookingSessionPresentationModel {
 }
 
 private extension PendingCookingSessionCommand {
+  var isContinuation: Bool {
+    switch self {
+    case .continueSession, .continueSessionWithPhotos: true
+    default: false
+    }
+  }
+
   var navigationIdentity: UUID? {
     switch self {
     case .finish(let id, _, _): id.rawValue
     case .continueSession(let id, _, _): id.rawValue
+    case .continueSessionWithPhotos(_, let transfer): transfer.destinationSessionID.rawValue
     default: nil
     }
   }
@@ -300,7 +313,7 @@ private extension PendingCookingSessionCommand {
 private extension PendingCookingSessionCommand {
   var refreshesClassification: Bool {
     switch self {
-    case .start, .continueSession, .delete, .restore, .resolveClosure: true
+    case .start, .continueSession, .continueSessionWithPhotos, .delete, .restore, .resolveClosure: true
     default: false
     }
   }

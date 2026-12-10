@@ -308,6 +308,8 @@ private func payloadCollectionsAreCanonical(_ payload: SessionFactPayload) -> Bo
         scaleCollectionsAreCanonical(scale)
     case let .closureResolution(selection):
         uuidsAreSorted(selection.observedClosureIDs.map(\.rawValue))
+    case let .sessionPhoto(.resolve(selection)):
+        uuidsAreSorted(selection.observedFactIDs.map(\.rawValue))
     default:
         true
     }

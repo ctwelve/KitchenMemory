@@ -62,7 +62,7 @@ struct CookingSessionEntriesView: View {
           Spacer()
           Button(.sessionEntryActionSave) { save() }
           .buttonStyle(.borderedProminent)
-          .disabled(session.lifecycle != .active || model.currentSessionHasPendingFinish
+          .disabled(session.lifecycle != .active || model.hasPendingDeliveryWork
             || !CookingSessionEntryDraft.isMeaningful(inlineEdit.displayed(over: entry).text))
         }
       } else {
@@ -125,8 +125,13 @@ struct CookingSessionEntriesView: View {
 
   private func save() {
     guard let submitted = inlineEdit else { return }
-    model.saveInlineEntry(submitted, history: history) { accepted in
-      if accepted, inlineEdit?.isSameDraft(as: submitted) == true { endEditing() }
+    inlineEdit?.beginSave()
+    let started = model.saveInlineEntry(submitted, history: history) { accepted in
+      guard accepted || !model.hasPendingDeliveryWork else { return }
+      if inlineEdit?.completeSave(of: submitted, accepted: accepted) == true { endEditing() }
+    }
+    if !started, !model.hasPendingDeliveryWork {
+      _ = inlineEdit?.completeSave(of: submitted, accepted: false)
     }
   }
 

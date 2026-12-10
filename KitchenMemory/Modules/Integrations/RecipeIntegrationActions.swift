@@ -14,6 +14,7 @@ final class RecipeIntegrationActions {
   private let fetch: @MainActor (URL) async throws -> [RecipeImportOption]
   private let safariPreferences: (any SafariImportDestinationStoring)?
   private let suggestedSafariFolder: String
+  private let ownerEpoch: @MainActor () -> UInt64?
   private var importing: [UUID: Flight] = [:]
 
   private struct Flight {
@@ -22,8 +23,10 @@ final class RecipeIntegrationActions {
   }
 
   init(model: RecipeLibraryModel, safariPreferences: (any SafariImportDestinationStoring)? = nil,
-       locale: Locale = .current, fetch: (@MainActor (URL) async throws -> [RecipeImportOption])? = nil) {
+       locale: Locale = .current, ownerEpoch: @escaping @MainActor () -> UInt64? = { 0 },
+       fetch: (@MainActor (URL) async throws -> [RecipeImportOption])? = nil) {
     self.model = model
+    self.ownerEpoch = ownerEpoch
     self.safariPreferences = safariPreferences
     suggestedSafariFolder = LocalizedStringResource.settingsSafariDefaultFolder.localized(for: locale)
     self.fetch = fetch ?? { try await model.library.importRecipe(from: $0) }
@@ -52,6 +55,7 @@ final class RecipeIntegrationActions {
   }
 
   func open(_ reference: RecipeIntegrationReference) throws {
+    _ = try requireOwnerEpoch()
     model.loadIfNeeded()
     guard model.startupState == .ready else { throw RecipeIntegrationFailure.needsSetup }
     guard !model.isSavingEditor else { throw RecipeIntegrationFailure.draftVeto }
@@ -85,36 +89,46 @@ final class RecipeIntegrationActions {
   }
 
   func importURL(_ request: RecipeURLImportRequest) async throws -> RecipeURLImportResult {
+    let owner = try requireOwnerEpoch()
     if let active = importing[request.id] {
       guard request == active.request else { throw RecipeIntegrationFailure.conflictingImport }
-      return try await active.task.value
+      let result = try await active.task.value
+      try requireOwner(owner)
+      return result
     }
     let task = Task { try await performImport(request) }
     importing[request.id] = Flight(request: request, task: task)
     defer { importing.removeValue(forKey: request.id) }
-    return try await withTaskCancellationHandler {
+    let result = try await withTaskCancellationHandler {
       try await task.value
     } onCancel: { task.cancel() }
+    try requireOwner(owner)
+    return result
   }
 
   /// The platform adapter supplies one durable request ID per deliberate Safari action.
   func importSafariURL(id: UUID, url: URL) async throws -> SafariRecipeImportResult {
+    let owner = try requireOwnerEpoch()
     let request = RecipeURLImportRequest(id: id, url: url, automaticSave: true, isSafariDelivery: true)
     let result = try await importURL(request)
+    try requireOwner(owner)
     guard case .saved = result else { return SafariRecipeImportResult(result: result, placement: nil) }
     return SafariRecipeImportResult(result: result,
       placement: model.library.currentImportPlacement(model.drafts.importDeliveryReference(id)?.placement))
   }
 
   private func currentRecipes() throws -> [StoredRecipe] {
+    _ = try requireOwnerEpoch()
     do { return try model.library.load().recipes } catch { throw RecipeIntegrationFailure.libraryUnavailable }
   }
 
   private func performImport(_ request: RecipeURLImportRequest) async throws -> RecipeURLImportResult {
+    let owner = try requireOwnerEpoch()
     try Task.checkCancellation()
     let fingerprint = request.fingerprint
     let drafts = model.drafts
-    try await admit(request, fingerprint: fingerprint)
+    try await admit(request, fingerprint: fingerprint, owner: owner)
+    try requireOwner(owner)
     try Task.checkCancellation()
     let reference = RecipeIntegrationReference.imported(request.id)
     if request.automaticSave {
@@ -143,12 +157,13 @@ final class RecipeIntegrationActions {
     return .review(reference)
   }
 
-  private func admit(_ request: RecipeURLImportRequest, fingerprint: String) async throws {
+  private func admit(_ request: RecipeURLImportRequest, fingerprint: String, owner: UInt64) async throws {
     let drafts = model.drafts
     let epoch = drafts.deliveryEpoch
     do {
       guard try drafts.deliveredImport(id: request.id, fingerprint: fingerprint) == nil else { return }
       let options = try await fetch(request.url)
+      try requireOwner(owner)
       guard epoch == drafts.deliveryEpoch else { throw RecipeIntegrationFailure.importUnavailable }
       try Task.checkCancellation()
       _ = try drafts.retainDeliveredImport(id: request.id, fingerprint: fingerprint, options: options)
@@ -158,6 +173,15 @@ final class RecipeIntegrationActions {
       throw failure == .conflictingRequest
         ? RecipeIntegrationFailure.conflictingImport : RecipeIntegrationFailure.importUnavailable
     }
+  }
+
+  private func requireOwnerEpoch() throws -> UInt64 {
+    guard let epoch = ownerEpoch() else { throw RecipeIntegrationFailure.libraryUnavailable }
+    return epoch
+  }
+
+  private func requireOwner(_ epoch: UInt64) throws {
+    guard ownerEpoch() == epoch else { throw RecipeIntegrationFailure.libraryUnavailable }
   }
 }
 

@@ -2,6 +2,7 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import Foundation
 import SwiftData
 
 extension SwiftDataRecipeOrganizationRepository: SessionPhotoHistoryRepository {
@@ -12,33 +13,51 @@ extension SwiftDataRecipeOrganizationRepository: SessionPhotoHistoryRepository {
     let (evidence, session) = try entryEditableHistorySession(sessionID, scope: scope, context: context)
     let baseline = try sessionHistoryWitness(evidence)
     let recipeID = evidence.roots[0].recipeID
-    let change: SessionPhotoHistoryChange
+    let before: SessionPhoto
+    let after: SessionPhoto?
+    let name: String
     switch operation {
     case let .attach(batch):
       guard batch.sessionID == sessionID, !batch.photos.isEmpty, batch.phase != .detached,
             Set(batch.photos.map(\.id)).count == batch.photos.count else {
         throw RecipeOrganizationHistoryError.ineligible
       }
-      change = .init(sessionID: sessionID, recipeID: recipeID,
+      return .init(sessionPhoto: .init(sessionID: sessionID, recipeID: recipeID,
         before: batch.photos.map { .init(id: $0.id, photo: nil) },
         after: batch.photos.map { .init(id: $0.id, photo: $0) },
-        baseline: baseline, name: "session-photo-attach", batchID: batch.id, batchDate: batch.authoredAt)
+        baseline: baseline, name: "session-photo-attach", batchID: batch.id, batchDate: batch.authoredAt))
     case let .revise(id, caption, target):
-      let before = try presentPhoto(id, session: session)
-      var after = before
-      after.caption = caption
-      after.target = target
-      guard after != before else { return nil }
-      let name = target != before.target ? "session-photo-target" : "session-photo-caption"
-      change = .init(sessionID: sessionID, recipeID: recipeID, before: [.init(id: id, photo: before)],
-        after: [.init(id: id, photo: after)], baseline: baseline, name: name, batchID: nil, batchDate: nil)
+      before = try presentPhoto(id, session: session)
+      var revised = before
+      revised.caption = caption
+      revised.target = target
+      after = revised
+      name = target != before.target ? "session-photo-target" : "session-photo-caption"
+    case let .changeCaption(id, observed, caption):
+      before = try presentPhoto(id, session: session)
+      guard before.caption.map({ Data($0.utf8) }) == observed.map({ Data($0.utf8) }) else {
+        throw RecipeOrganizationHistoryError.photoMetadataConsentChanged
+      }
+      var revised = before
+      revised.caption = caption
+      after = revised
+      name = "session-photo-caption"
+    case let .changeTarget(id, observed, target):
+      before = try presentPhoto(id, session: session)
+      guard before.target == observed else { throw RecipeOrganizationHistoryError.photoMetadataConsentChanged }
+      var revised = before
+      revised.target = target
+      after = revised
+      name = "session-photo-target"
     case let .withdraw(id):
-      let before = try presentPhoto(id, session: session)
-      change = .init(sessionID: sessionID, recipeID: recipeID, before: [.init(id: id, photo: before)],
-        after: [.init(id: id, photo: nil)], baseline: baseline, name: "session-photo-withdraw",
-        batchID: nil, batchDate: nil)
+      before = try presentPhoto(id, session: session)
+      after = nil
+      name = "session-photo-withdraw"
     }
-    return .init(sessionPhoto: change)
+    guard before != after else { return nil }
+    return .init(sessionPhoto: .init(sessionID: sessionID, recipeID: recipeID,
+      before: [.init(id: before.id, photo: before)], after: [.init(id: before.id, photo: after)],
+      baseline: baseline, name: name, batchID: nil, batchDate: nil))
   }
 
   private func presentPhoto(_ id: SessionPhoto.ID, session: CookingSessionProjection) throws -> SessionPhoto {

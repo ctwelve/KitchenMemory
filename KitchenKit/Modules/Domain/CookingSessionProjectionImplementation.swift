@@ -332,6 +332,10 @@ struct ProjectionBuilder {
             !changes.isEmpty && Set(changes.map(\.id)).count == changes.count && changes.allSatisfy { change in
                 change.photo.map { $0.id == change.id && valid(photo: $0, targets: targets) } ?? true
             }
+        case let (.sessionPhoto, nil, .sessionPhoto(.resolve(resolution))):
+            resolution.hasCompetingFacts && (resolution.replacement.photo.map {
+                $0.id == resolution.replacement.id && valid(photo: $0, targets: targets)
+            } ?? true)
         case (.sessionOutcome, nil, .sessionOutcome):
             true
         case (.conflictResolution, nil, .closureResolution):

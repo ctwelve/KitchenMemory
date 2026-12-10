@@ -8,6 +8,43 @@ import XCTest
 
 @MainActor
 final class SessionPhotoStagingBoundaryTests: XCTestCase {
+  func testCompletedReservedTransferCanBeRetriedAfterReopening() throws {
+    let fixture = try ProgressHistoryFixture()
+    defer { fixture.base.removeFiles() }
+    let directory = fixture.base.directory.appendingPathComponent("Reserved")
+    let store = SessionPhotoStagingStore(directory: directory)
+    let photo = try photoInputs().first
+    let time = Date()
+    let batch = try store.stage([photo], sessionID: fixture.id, failedSelections: 0, at: time)
+    XCTAssertThrowsError(try store.reserveTransfer(batch.id, from: .init(), at: time))
+    let transfer = try store.reserveTransfer(batch.id, from: fixture.id, at: time)
+    XCTAssertThrowsError(try store.approve(batch.id))
+    XCTAssertThrowsError(try store.edit(batch.id, photoID: photo.photo.id, caption: "Unreviewed", target: nil))
+    _ = try fixture.sessions.perform(.finish(.init(closureID: .init(), sessionID: fixture.id,
+      finishedAt: time, hasMeaningfulDraft: false)))
+    XCTAssertThrowsError(try store.completeTransfer(transfer, into: fixture.session()))
+    let command = ContinueCookingSessionIntention(sessionID: transfer.destinationSessionID,
+      sourceSessionID: fixture.id, startedAt: transfer.startedAt)
+    guard case let .accepted(destination) = try fixture.sessions.perform(.continueSession(command)) else {
+      XCTFail("Expected the reserved Continuation")
+      return
+    }
+    let emptyStore = SessionPhotoStagingStore(directory: directory.appendingPathComponent("Empty"))
+    XCTAssertThrowsError(try emptyStore.completeTransfer(transfer, into: destination))
+    let reopened = SessionPhotoStagingStore(directory: directory)
+    XCTAssertEqual(try reopened.reserveTransfer(batch.id, from: fixture.id, at: .distantFuture), transfer)
+    XCTAssertThrowsError(try reopened.transfer(batch.id, into: destination, at: time))
+    try reopened.completeTransfer(transfer, into: destination)
+    let moved = try XCTUnwrap(reopened.load().first)
+    let relaunched = SessionPhotoStagingStore(directory: directory)
+    try relaunched.completeTransfer(transfer, into: destination)
+    XCTAssertEqual(try relaunched.load(), [moved])
+    XCTAssertNotEqual(moved.id, batch.id)
+    XCTAssertEqual(moved.authoredAt, time)
+    XCTAssertEqual(moved.sessionID, destination.id)
+    XCTAssertEqual(try relaunched.inputs(for: moved).first?.jpeg, photo.jpeg)
+  }
+
   func testInvalidBatchAndTransitionNeverReplacePendingBytes() throws {
     let directory = makeStagingDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }

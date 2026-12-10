@@ -18,23 +18,37 @@ final class SessionPhotoCaptionDrafts {
   struct Edit: Identifiable {
     let id: Key
     var text: String
+    var observedCaption: String?
+    var pendingSave: String?
+
+    func observes(_ caption: String?) -> Bool {
+      observedCaption.map { Data($0.utf8) } == caption.map { Data($0.utf8) }
+    }
   }
 
   private(set) var edits: [Edit] = []
   var finishWarning: CookingSession.ID?
 
+  func edit(for photoID: SessionPhoto.ID, sessionID: CookingSession.ID) -> Edit? {
+    edits.first { $0.id == Key(sessionID: sessionID, photoID: photoID) }
+  }
+
   func text(for photoID: SessionPhoto.ID, sessionID: CookingSession.ID) -> String? {
-    edits.first { $0.id == Key(sessionID: sessionID, photoID: photoID) }?.text
+    edit(for: photoID, sessionID: sessionID)?.text
   }
 
   func update(_ text: String, photo: SessionPhoto, sessionID: CookingSession.ID) {
     let key = Key(sessionID: sessionID, photoID: photo.id)
-    if text.utf8.elementsEqual((photo.caption ?? "").utf8) {
+    let index = edits.firstIndex { $0.id == key }
+    let currentEdit = index.map { edits[$0] }
+    let observedCaption = currentEdit.map(\.observedCaption) ?? photo.caption
+    if currentEdit?.pendingSave == nil, text.utf8.elementsEqual((observedCaption ?? "").utf8),
+       photo.caption.map({ Data($0.utf8) }) == observedCaption.map({ Data($0.utf8) }) {
       discard(photo.id, sessionID: sessionID)
-    } else if let index = edits.firstIndex(where: { $0.id == key }) {
+    } else if let index {
       edits[index].text = text
     } else {
-      edits.append(Edit(id: key, text: text))
+      edits.append(Edit(id: key, text: text, observedCaption: photo.caption))
     }
   }
 
@@ -46,10 +60,24 @@ final class SessionPhotoCaptionDrafts {
     return true
   }
 
+  func beginSave(_ text: String, photoID: SessionPhoto.ID, sessionID: CookingSession.ID) {
+    let key = Key(sessionID: sessionID, photoID: photoID)
+    guard let index = edits.firstIndex(where: { $0.id == key }) else { return }
+    edits[index].pendingSave = text
+  }
+
   /// A completed Save cannot discard typing entered while its delivery was in flight.
-  func didSave(_ text: String, photoID: SessionPhoto.ID, sessionID: CookingSession.ID) {
-    guard self.text(for: photoID, sessionID: sessionID)?.utf8.elementsEqual(text.utf8) == true else { return }
-    discard(photoID, sessionID: sessionID)
+  func completeSave(_ text: String, photoID: SessionPhoto.ID, sessionID: CookingSession.ID, accepted: Bool) {
+    let key = Key(sessionID: sessionID, photoID: photoID)
+    guard let index = edits.firstIndex(where: { $0.id == key }),
+          edits[index].pendingSave?.utf8.elementsEqual(text.utf8) == true else { return }
+    edits[index].pendingSave = nil
+    guard accepted else { return }
+    if edits[index].text.utf8.elementsEqual(text.utf8) {
+      discard(photoID, sessionID: sessionID)
+    } else {
+      edits[index].observedCaption = text.isEmpty ? nil : text
+    }
   }
 
   func discard(_ photoID: SessionPhoto.ID, sessionID: CookingSession.ID) {

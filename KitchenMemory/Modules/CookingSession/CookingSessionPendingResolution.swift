@@ -12,6 +12,7 @@ import KitchenKit
 /// preserves authored Entry text and offers the next action.
 enum PendingCookingSessionResolution {
   case accepted(CookingSessionProjection)
+  case acceptedPhotoContinuationAwaitingFiles
   case rejectedByFinishedSource
   case retiredStaleConsent(CookingSessionAttention)
   case retiredCompletedRestore
@@ -21,26 +22,28 @@ enum PendingCookingSessionResolution {
     result: CookingSessionCommandResult,
     pending: PendingCookingSessionCommand
   ) {
-    switch (result, pending) {
-    case let (.accepted(session), _):
-      self = .accepted(session)
-    case (.attention(.commandNotAllowed(lifecycle: .finished)), _):
-      self = .rejectedByFinishedSource
-    case let (.attention(.competingDeletions(deletionIDs)), .restore):
-      // Restore consent covers exactly one observed deletion frontier.
-      self = .retiredStaleConsent(.competingDeletions(deletionIDs))
-    case (.attention(.workingScaleConsentChanged), .replaceWorkingScale):
-      self = .retiredStaleConsent(.workingScaleConsentChanged)
-    case (.attention(.restoreNotNeeded), .restore):
-      self = .retiredCompletedRestore
-    case let (.attention(.recovery(recovery)), .resolveClosure):
-      // Closure consent covers exactly one complete observed candidate set.
-      self = .retiredStaleConsent(.recovery(recovery))
-    case let (.attention(.unavailable(unavailable)), .resolveClosure):
-      // Partial evidence invalidates the old complete candidate set too.
-      self = .retiredStaleConsent(.unavailable(unavailable))
-    case let (.attention(attention), _):
-      self = .attention(attention)
+    switch result {
+    case let .accepted(session): self = .accepted(session)
+    case let .attention(attention): self = Self.classify(attention, for: pending)
+    }
+  }
+
+  private static func classify(_ attention: CookingSessionAttention, for pending: PendingCookingSessionCommand) -> Self {
+    switch (attention, pending) {
+    case (.commandNotAllowed(lifecycle: .finished), _):
+      .rejectedByFinishedSource
+    case (.restoreNotNeeded, .restore):
+      .retiredCompletedRestore
+    case (.competingDeletions, .restore), (.workingScaleConsentChanged, .replaceWorkingScale),
+         (.photoConflictConsentChanged, .resolvePhotoConflict), (.commandNotAllowed, .resolvePhotoConflict),
+         (.recovery, .resolveClosure), (.unavailable, .resolveClosure):
+      .retiredStaleConsent(attention)
+    case (.conflicts, .finish):
+      // Finish checks for an exact accepted Closure before reporting conflicts.
+      // This unaccepted intention cannot prevent the explicit choices it needs.
+      .retiredStaleConsent(attention)
+    default:
+      .attention(attention)
     }
   }
 }

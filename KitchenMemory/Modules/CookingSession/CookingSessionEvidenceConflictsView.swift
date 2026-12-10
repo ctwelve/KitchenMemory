@@ -24,8 +24,8 @@ struct CookingSessionEvidenceConflictsView: View {
             entryConflict(entryID: entryID, values: values)
           case let .outcome(_, values):
             outcomeConflict(values: values)
-          case .photo:
-            Text(.sessionPhotosConflict)
+          case let .photo(id, factIDs, values):
+            CookingSessionPhotoConflictView(model: model, session: session, id: id, factIDs: factIDs, values: values)
           case .progress, .workingScale:
             EmptyView()
           }

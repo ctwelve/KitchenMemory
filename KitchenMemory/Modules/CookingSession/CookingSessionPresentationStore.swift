@@ -100,6 +100,8 @@ enum PendingCookingSessionCommand: Codable, Equatable {
                    photoID: SessionPhoto.ID, caption: String?, target: SessionProgressTarget?)
   case withdrawPhoto(factID: SessionFact.ID, sessionID: CookingSession.ID, authoredAt: Date,
                      photoID: SessionPhoto.ID)
+  case resolvePhotoConflict(factID: SessionFact.ID, sessionID: CookingSession.ID, authoredAt: Date,
+                            resolution: SessionPhotoConflictResolution)
   case setOutcome(
     factID: SessionFact.ID,
     sessionID: CookingSession.ID,
@@ -131,6 +133,7 @@ enum PendingCookingSessionCommand: Codable, Equatable {
     sourceSessionID: CookingSession.ID,
     startedAt: Date
   )
+  case continueSessionWithPhotos(sourceSessionID: CookingSession.ID, transfer: StagedSessionPhotoTransfer)
 
   var sessionID: CookingSession.ID {
     switch self {
@@ -145,6 +148,7 @@ enum PendingCookingSessionCommand: Codable, Equatable {
          let .withdrawEntry(_, sessionID, _, _),
          let .revisePhoto(_, sessionID, _, _, _, _),
          let .withdrawPhoto(_, sessionID, _, _),
+         let .resolvePhotoConflict(_, sessionID, _, _),
          let .setOutcome(_, sessionID, _, _),
          let .clearOutcome(_, sessionID, _),
          let .finish(_, sessionID, _),
@@ -153,6 +157,8 @@ enum PendingCookingSessionCommand: Codable, Equatable {
          let .resolveClosure(_, sessionID, _, _, _),
          let .continueSession(sessionID, _, _):
       sessionID
+    case let .continueSessionWithPhotos(_, transfer):
+      transfer.destinationSessionID
     }
   }
 
@@ -162,8 +168,9 @@ enum PendingCookingSessionCommand: Codable, Equatable {
     case .progress, .replaceWorkingScale:
       return true
     case .start, .stop, .resume, .submitEntry, .reviseEntry, .retargetEntry,
-         .withdrawEntry, .revisePhoto, .withdrawPhoto, .setOutcome, .clearOutcome, .finish, .delete, .restore,
-         .resolveClosure, .continueSession:
+         .withdrawEntry, .revisePhoto, .withdrawPhoto, .resolvePhotoConflict, .setOutcome, .clearOutcome,
+         .finish, .delete, .restore,
+         .resolveClosure, .continueSession, .continueSessionWithPhotos:
       return false
     }
   }

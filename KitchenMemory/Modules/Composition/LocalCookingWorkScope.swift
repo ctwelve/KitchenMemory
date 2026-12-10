@@ -8,6 +8,11 @@ import KitchenKit
 
 /// Device-local cooking work belongs to one owner, store, and Kitchen.
 nonisolated struct LocalCookingWorkScope {
+  @MainActor
+  static func storeIdentity(for urls: [URL]) throws -> String {
+    try ManagedStoreIdentity.read(at: urls)
+  }
+
   let timerFile: URL
   let photoDirectory: URL
   let plannedStartFile: URL

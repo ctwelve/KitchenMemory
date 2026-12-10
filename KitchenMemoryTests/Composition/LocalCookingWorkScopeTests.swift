@@ -4,11 +4,45 @@
 
 import Foundation
 import KitchenKit
+import SwiftData
 @testable import KitchenMemory
 import XCTest
 
 @MainActor
 final class LocalCookingWorkScopeTests: XCTestCase {
+  func testSyncTransportKeepsTheSameDurableWorkAndResetScope() throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let container = try KitchenMemorySchema.makeContainer(inMemory: false,
+      storeURL: root.appending(path: "Library.store"))
+    let local = try XCTUnwrap(container.configurations.first)
+    // A configuration value does not open CloudKit or change the existing store's metadata.
+    let cloud = ModelConfiguration("KitchenMemory", schema: Schema([]), url: local.url,
+      cloudKitDatabase: .private("iCloud.scope-regression"))
+    XCTAssertEqual(local.url, cloud.url, "Transport changes do not select a different library file")
+    let owner = KitchenOwner.ID(rawValue: "test-owner")
+    let kitchen = Kitchen.ID()
+    let first = try LocalCookingWorkScope(ownerID: owner,
+      storeID: LocalCookingWorkScope.storeIdentity(for: [cloud.url]), kitchenID: kitchen, baseURL: root)
+    let second = try LocalCookingWorkScope(ownerID: owner,
+      storeID: LocalCookingWorkScope.storeIdentity(for: [local.url]), kitchenID: kitchen, baseURL: root)
+    XCTAssertEqual(first.photoDirectory, second.photoDirectory)
+    XCTAssertEqual(first.plannedStartFile, second.plannedStartFile)
+    XCTAssertEqual(first.defaultsNamespace, second.defaultsNamespace)
+    XCTAssertEqual(first.notificationNamespace, second.notificationNamespace)
+    let timers = openTimers(at: first.timerFile)
+    let id = try XCTUnwrap(timers.start(name: "Soup", duration: 60, sessionID: UUID(), instructionID: nil))
+    let reopened = openTimers(at: second.timerFile)
+    XCTAssertEqual(reopened.timers.map(\.id), [id])
+    try reopened.resetForKitchenReset()
+    XCTAssertTrue(openTimers(at: first.timerFile).timers.isEmpty)
+    let another = try KitchenMemorySchema.makeContainer(inMemory: false,
+      storeURL: root.appending(path: "Other.store"))
+    XCTAssertNotEqual(try LocalCookingWorkScope.storeIdentity(for: [local.url]),
+      try LocalCookingWorkScope.storeIdentity(for: another.configurations.map(\.url)))
+  }
+
   func testOwnerStoreAndKitchenIsolateLocalTimerFilesAcrossReopenAndReset() throws {
     let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString,
       directoryHint: .isDirectory)

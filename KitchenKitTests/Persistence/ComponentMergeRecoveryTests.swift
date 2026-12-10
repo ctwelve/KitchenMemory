@@ -82,6 +82,25 @@ final class ComponentMergeRecoveryTests: XCTestCase {
     XCTAssertEqual(try fixture.recipes.recipe(id: parent)?.revision.components, [missing])
   }
 
+  func testMergePreviewRefusesAnUnrepresentableNextRevisionAndLeavesBothRecipesReadable() throws {
+    let fixture = try HistoryFixture()
+    defer { fixture.removeFiles() }
+    let source = try XCTUnwrap(fixture.recipes.recipe(id: fixture.recipeID))
+    let parentID = Recipe.ID()
+    let link = RecipeComponentLink(recipeID: source.id, revisionID: source.revision.id,
+      quantity: .init(originalText: "One portion"), chosenRatio: .init(numerator: 1))
+    let current = RecipeRevision(recipeID: parentID, revisionNumber: Int.max, title: "Meal", components: [link])
+    let parent = Recipe(id: parentID, kitchenID: fixture.kitchenID, currentRevisionID: current.id)
+    try fixture.recipes.save(recipe: parent, revision: current)
+
+    XCTAssertThrowsError(try fixture.repository.previewComponentMerge(source.id, in: fixture.scope)) {
+      XCTAssertEqual($0 as? RecipeComponentMergeError, .unavailable)
+    }
+    XCTAssertEqual(try fixture.recipes.recipe(id: source.id)?.revision, source.revision)
+    XCTAssertEqual(try fixture.recipes.recipe(id: parentID)?.revision, current)
+    XCTAssertEqual(try fixture.recipes.revisions(for: parentID), [current])
+  }
+
   func testNativeUndoCallbackCannotReplaceAParentWithARetainedDraft() async throws {
     let fixture = try HistoryFixture()
     defer { fixture.removeFiles() }

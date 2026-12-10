@@ -9,6 +9,23 @@ import XCTest
 
 @MainActor
 final class SessionDispositionAndEntryHistoryTests: XCTestCase {
+  func testReturningToOldEntryValuesDuringSaveKeepsBothNewerEdits() {
+    let old = SessionEntry(id: .init(), target: nil, text: "10 minutes")
+    let accepted = SessionEntry(id: old.id, target: .instruction(.init()), text: "15 minutes")
+    var edit = CookingSessionInlineEntryEdit(entryID: old.id)
+    edit.updateText(accepted.text, comparedTo: old)
+    edit.updateTarget(accepted.target, comparedTo: old)
+    let submitted = edit
+    edit.beginSave()
+
+    edit.updateText(old.text, comparedTo: old)
+    edit.updateTarget(old.target, comparedTo: old)
+
+    XCTAssertFalse(edit.completeSave(of: submitted, accepted: true))
+    XCTAssertTrue(edit.hasChanges)
+    XCTAssertEqual(edit.displayed(over: accepted), old)
+  }
+
   func testInlineEditKeepsOnlyAuthoredDeltasAndCanExplicitlyClearATarget() {
     let entryID = SessionEntry.ID()
     let anchor = SessionProgressTarget.instruction(.init())

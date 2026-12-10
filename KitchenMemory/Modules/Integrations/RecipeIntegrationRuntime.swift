@@ -32,6 +32,7 @@ final class RecipeIntegrationRuntime {
       throw RecipeIntegrationFailure.libraryUnavailable
     }
     try Task.checkCancellation()
+    guard app.storeRefresh.validatedOwnerEpoch != nil else { throw RecipeIntegrationFailure.libraryUnavailable }
     return app.recipeIntegrations
   }
 

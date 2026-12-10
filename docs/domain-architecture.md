@@ -67,8 +67,10 @@ Kitchen
 
 Kitchen, Recipe, RecipeRevision, Cooking Session evidence and persistence,
 Folder and Tag organization, source capture, and private Recipe media are
-implemented. Membership, pantry, and planned-cook branches remain future
-ownership direction; the diagram is not a list of current storage tables.
+implemented. Planned Cooks retain pinned requirements, readiness, shopping and
+Session-link evidence through their own operation history. Membership and pantry
+remain future ownership direction; the diagram is not a list of current storage
+tables. See the [Planned Cook contract](planned-cooks.md) for its current model.
 
 `KitchenMember` represents product-level attribution and household behavior.
 CloudKit share participation and permission remain authoritative in the sync

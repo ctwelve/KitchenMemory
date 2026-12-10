@@ -47,12 +47,20 @@ extension SwiftDataRecipeOrganizationRepository: SessionHistoryRepository {
     evidence: SessionEvidence, receipts: [RecipeOrganizationHistoryReceipt]
   ) throws -> SessionDispositionHistoryEvidence {
     if case .adoption = change.stage { return .adoption }
+    return try prepareSharedDisposition(change, token: token, command: command, evidence: evidence, receipts: receipts)
+      .witness
+  }
+
+  private func prepareSharedDisposition(
+    _ change: SessionDispositionHistoryChange, token: OrganizationHistoryToken, command: RecipeOrganizationCommand,
+    evidence: SessionEvidence, receipts: [RecipeOrganizationHistoryReceipt]
+  ) throws -> PreparedSharedDisposition {
     let factory = CookingSessionDispositionFactory(commands: CookingSessionCommandFactory(
       encoding: CanonicalCookingSessionEncoding()))
     if change.deleting {
       let marker = try factory.deletion(intention: .init(deletionID: .init(rawValue: change.evidenceID(for: token)),
         sessionID: change.sessionID, deletedAt: command.authoredAt), kitchenID: command.kitchenID, evidence: evidence)
-      return .delete(sessionHeads: marker.sessionHeadsData, dispositionHeads: marker.dispositionHeadsData)
+      return .delete(marker)
     }
     let unresolved = unresolvedDispositionEvidence(evidence)
     let consent = change.stage == .boundary ? change.observedDeletionIDs
@@ -63,7 +71,7 @@ extension SwiftDataRecipeOrganizationRepository: SessionHistoryRepository {
     let markers = try factory.restorations(intention: intention, kitchenID: command.kitchenID,
       deletions: unresolved, evidence: evidence)
     guard let first = markers.first else { throw RecipeOrganizationHistoryError.ineligible }
-    return .restore(deletionIDs: consent, dispositionHeads: first.dispositionHeadsData)
+    return .restore(markers, heads: first.dispositionHeadsData)
   }
 
   func applyDispositionHistory(
@@ -79,13 +87,13 @@ extension SwiftDataRecipeOrganizationRepository: SessionHistoryRepository {
         frozen: frozen, receipts: receipts)
       return
     }
-    guard (session.disposition == .ordinary) == change.deleting,
-          try prepareDispositionEvidence(change, token: delivery.token, command: delivery.command,
-            evidence: evidence, receipts: receipts) == frozen else {
+    guard (session.disposition == .ordinary) == change.deleting else {
       throw RecipeOrganizationHistoryError.ineligible
     }
-    let transaction = try dispositionTransaction(frozen, id: change.evidenceID(for: delivery.token),
-      delivery: delivery, evidence: &evidence)
+    let prepared = try prepareSharedDisposition(change, token: delivery.token, command: delivery.command,
+      evidence: evidence, receipts: receipts)
+    guard prepared.witness == frozen else { throw RecipeOrganizationHistoryError.ineligible }
+    let transaction = try prepared.append(to: &evidence)
     guard case let .session(after) = SessionEvidenceProjector.project(evidence),
           after.lifecycle == session.lifecycle, (after.disposition != .ordinary) == change.deleting else {
       throw RecipeOrganizationHistoryError.ineligible
@@ -93,41 +101,6 @@ extension SwiftDataRecipeOrganizationRepository: SessionHistoryRepository {
     let records = try transaction.records()
     try records.validateForPersistence()
     SwiftDataCookingSessionRepository(context: context).insert(records)
-  }
-
-  private func dispositionTransaction(
-    _ frozen: SessionDispositionHistoryEvidence, id: UUID,
-    delivery: RecipeOrganizationHistoryDelivery, evidence: inout SessionEvidence
-  ) throws -> CookingSessionTransaction {
-    let now = delivery.command.authoredAt
-    switch frozen {
-    case let .delete(sessionHeads, dispositionHeads):
-      guard !evidence.deletions.contains(where: { $0.id.rawValue == id }) else {
-        throw RecipeOrganizationHistoryError.ineligible
-      }
-      let marker = SessionDeletionEvidence(id: .init(rawValue: id), sessionID: evidence.sessionID,
-        kitchenID: delivery.scope.kitchenID, deletedAt: now,
-        sessionHeadsFormatVersion: CausalHeadsCodec.formatVersion, sessionHeadsData: sessionHeads,
-        dispositionHeadsFormatVersion: 1, dispositionHeadsData: dispositionHeads)
-      evidence.deletions.append(marker)
-      return .delete(marker)
-    case let .restore(ids, heads):
-      let factory = CookingSessionDispositionFactory(commands: CookingSessionCommandFactory(
-        encoding: CanonicalCookingSessionEncoding()))
-      let markers = ids.map { deletionID in
-        SessionDeletionResolutionEvidence(id: factory.resolutionID(commandID: .init(rawValue: id),
-          deletionID: deletionID), deletionID: deletionID, sessionID: evidence.sessionID,
-          kitchenID: delivery.scope.kitchenID, restoredAt: now,
-          dispositionHeadsFormatVersion: CausalHeadsCodec.formatVersion, dispositionHeadsData: heads)
-      }
-      guard !evidence.restorations.contains(where: { existing in markers.contains { $0.id == existing.id } }) else {
-        throw RecipeOrganizationHistoryError.ineligible
-      }
-      evidence.restorations.append(contentsOf: markers)
-      return .restore(markers)
-    case .adoption:
-      throw RecipeOrganizationHistoryError.invalidEvidence
-    }
   }
 
   private func validateDispositionAdoption(
@@ -160,5 +133,37 @@ extension SwiftDataRecipeOrganizationRepository: SessionHistoryRepository {
     let resolved = Set(evidence.restorations.map(\.deletionID))
     return IdentityCollection.stableUnique(evidence.deletions, id: \.id).filter { !resolved.contains($0.id) }
       .sorted { $0.id.rawValue.uuidString < $1.id.rawValue.uuidString }
+  }
+}
+
+/// The exact evidence prepared by the disposition factory for a shared write.
+private enum PreparedSharedDisposition {
+  case delete(SessionDeletionEvidence)
+  case restore([SessionDeletionResolutionEvidence], heads: Data)
+
+  var witness: SessionDispositionHistoryEvidence {
+    switch self {
+    case let .delete(marker):
+      .delete(sessionHeads: marker.sessionHeadsData, dispositionHeads: marker.dispositionHeadsData)
+    case let .restore(markers, heads):
+      .restore(deletionIDs: markers.map(\.deletionID), dispositionHeads: heads)
+    }
+  }
+
+  func append(to evidence: inout SessionEvidence) throws -> CookingSessionTransaction {
+    switch self {
+    case let .delete(marker):
+      guard !evidence.deletions.contains(where: { $0.id == marker.id }) else {
+        throw RecipeOrganizationHistoryError.ineligible
+      }
+      evidence.deletions.append(marker)
+      return .delete(marker)
+    case let .restore(markers, _):
+      guard !evidence.restorations.contains(where: { existing in markers.contains { $0.id == existing.id } }) else {
+        throw RecipeOrganizationHistoryError.ineligible
+      }
+      evidence.restorations.append(contentsOf: markers)
+      return .restore(markers)
+    }
   }
 }

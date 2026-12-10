@@ -50,7 +50,9 @@ struct PreparedApp {
     initialKitchenWasCreatedOverride: Bool? = nil,
     sessionPresentationStore: (any CookingSessionPresentationStoring)? = nil,
     cookingTimerStore: (any CookingTimerStoring)? = nil,
-    plannedStartStore: (any PlannedCookStartStoring)? = nil
+    plannedStartStore: (any PlannedCookStartStoring)? = nil,
+    recipeSpotlight: RecipeSpotlight? = nil,
+    cloudAuthority: KitchenOwnerIdentity.CloudAuthority? = nil
   ) throws {
     let core = try PreparedCore(
       plan: plan,
@@ -60,7 +62,7 @@ struct PreparedApp {
       locale: locale,
       initialKitchenWasCreatedOverride: initialKitchenWasCreatedOverride
     )
-    let cooking = prepareCookingPresentation(
+    let cooking = try prepareCookingPresentation(
       core: core, plan: plan, store: sessionPresentationStore,
       timerStore: cookingTimerStore, plannedStartStore: plannedStartStore
     )
@@ -69,8 +71,6 @@ struct PreparedApp {
     modelContainer = core.modelContainer
     libraryModel = core.libraryModel
     safariImportPreferences = preferences
-    recipeIntegrations = RecipeIntegrationActions(
-      model: core.libraryModel, safariPreferences: preferences, locale: locale)
     cookingSessionRepository = core.cookingSessionRepository
     cookingSessions = core.cookingSessions
     cookingTimers = cooking.timers
@@ -81,8 +81,14 @@ struct PreparedApp {
     self.ownerID = core.ownerID
     self.locale = core.locale
     self.sessionModel = sessionModel
-    let storeRefresh = AppStoreRefresh(core: core, sessionModel: sessionModel)
+    self.recipeSpotlight = recipeSpotlight
+    let storeRefresh = AppStoreRefresh(core: core, sessionModel: sessionModel,
+      recipeSpotlight: recipeSpotlight, cloudAuthority: cloudAuthority,
+      observesApplicationActivation: !plan.store.isInMemory)
     self.storeRefresh = storeRefresh
+    recipeIntegrations = RecipeIntegrationActions(
+      model: core.libraryModel, safariPreferences: preferences, locale: locale,
+      ownerEpoch: { [weak storeRefresh] in storeRefresh?.validatedOwnerEpoch })
     cloudSyncSettings = plan.offersCloudSyncSetting
       ? CloudSyncSettings(
         preference: preferences,
@@ -101,7 +107,6 @@ struct PreparedApp {
     )
     self.personalCloudStatusMonitor = personalCloudStatusMonitor
     personalCloudStatusMonitor?.start()
-    recipeSpotlight = RecipeSpotlight.attach(to: core.libraryModel, inMemory: plan.store.isInMemory)
   }
 
   /// Reconciles Kitchen ownership before refreshing both feature projections.
@@ -133,12 +138,15 @@ private struct PreparedCookingPresentation {
 private func prepareCookingPresentation(
   core: PreparedCore, plan: AppLaunchPlan, store: (any CookingSessionPresentationStoring)?,
   timerStore: (any CookingTimerStoring)?, plannedStartStore: (any PlannedCookStartStoring)?
-) -> PreparedCookingPresentation {
+) throws -> PreparedCookingPresentation {
   let localWorkRoot = plan.store.isInMemory
     ? FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     : URL.applicationSupportDirectory
-  let scope = LocalCookingWorkScope(ownerID: core.ownerID,
-    storeID: plan.store.personalCloudContainerIdentifier ?? "local", kitchenID: core.kitchenID, baseURL: localWorkRoot)
+  let storeID = try plan.store.isInMemory
+    ? "in-memory"
+    : LocalCookingWorkScope.storeIdentity(for: core.modelContainer.configurations.map(\.url))
+  let scope = LocalCookingWorkScope(
+    ownerID: core.ownerID, storeID: storeID, kitchenID: core.kitchenID, baseURL: localWorkRoot)
   let plannedStarts = PlannedCookStartDelivery(service: core.plannedCooks,
     store: plannedStartStore ?? (plan.store.isInMemory
       ? VolatilePlannedCookStartStore()

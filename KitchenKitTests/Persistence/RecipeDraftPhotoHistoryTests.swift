@@ -9,6 +9,28 @@ import XCTest
 
 @MainActor
 final class RecipeDraftPhotoHistoryTests: XCTestCase {
+  func testRemovingGalleryPhotoRestoresItsAuthoredPositionBeforeAHeroAfterReopen() async throws {
+    let gallery = RecipeMedia(role: .gallery, imageData: Data([1]))
+    let hero = RecipeMedia(role: .hero, imageData: Data([2]))
+    let fixture = try HistoryFixture(draft: RecipeDraft(title: "Soup", media: [gallery, hero]))
+    defer { fixture.removeFiles() }
+    let library = fixture.makeDraftLibrary()
+    let drafts = RecipeDrafts(library: library, store: fixture.draftStore)
+    let draft = try XCTUnwrap(drafts.begin(try fixture.recipes.recipe(id: fixture.recipeID)))
+    let history = try await fixture.openDraftHistory(drafts)
+    assertDraftPhotoAccepted(try await history.editDraftPhoto(draft.id, command: .removeGallery(gallery.id)))
+    XCTAssertEqual(draft.session.media, [hero])
+    await history.close()
+
+    let reopened = RecipeDrafts(library: library, store: fixture.draftStore)
+    let restored = try await fixture.openDraftHistory(reopened)
+    assertOrganizationHistoryAccepted(await restored.undo())
+    XCTAssertEqual(reopened.drafts.first?.session.media, [gallery, hero])
+    assertOrganizationHistoryAccepted(await restored.redo())
+    XCTAssertEqual(reopened.drafts.first?.session.media, [hero])
+    await restored.close()
+  }
+
   func testReopenedHeroReplacementRestoresExactBytesIdentityAndDescription() async throws {
     let before = RecipeMedia(role: .hero, imageData: Data([1, 3, 5]), accessibilityLabel: "Dish from overhead")
     let fixture = try HistoryFixture(draft: RecipeDraft(title: "Soup", media: [before]))
@@ -118,6 +140,77 @@ final class RecipeDraftPhotoHistoryTests: XCTestCase {
     XCTAssertEqual(draft.session.media, [earlier, later])
     assertOrganizationHistoryAccepted(await history.redo())
     XCTAssertEqual(draft.session.media, authored.media)
+    await history.close()
+  }
+
+  func testGalleryBatchRedoRefusesToRelocateABatchWhoseEarlierAnchorWasRemoved() async throws {
+    let anchor = RecipeMedia(role: .gallery, assetName: "original-gallery-anchor")
+    let replacement = RecipeMedia(role: .gallery, assetName: "later-gallery-photo")
+    let fixture = try HistoryFixture(draft: RecipeDraft(title: "Soup", media: [anchor]))
+    defer { fixture.removeFiles() }
+    let drafts = RecipeDrafts(library: fixture.makeDraftLibrary(), store: fixture.draftStore)
+    let draft = try XCTUnwrap(drafts.begin(try fixture.recipes.recipe(id: fixture.recipeID)))
+    let history = try await fixture.openDraftHistory(drafts)
+    assertDraftPhotoAccepted(try await history.editDraftPhoto(draft.id, command: .addGallery([Data([1]), Data([2])])))
+    assertOrganizationHistoryAccepted(await history.undo())
+    XCTAssertEqual(draft.session.media, [anchor])
+
+    var authored = draft.session
+    authored.media = [replacement]
+    XCTAssertTrue(draft.updateRecipeDetails(from: authored))
+    let redo = await history.redo()
+    XCTAssertEqual(redo, .rejected)
+    XCTAssertEqual(draft.session.media, [replacement])
+    await history.close()
+  }
+
+  func testGalleryRemovalRedoPreservesAPhotoDescriptionCorrectedAfterUndo() async throws {
+    let gallery = RecipeMedia(role: .gallery, assetName: "bundled-side-view", accessibilityLabel: "Original")
+    let fixture = try HistoryFixture(draft: RecipeDraft(title: "Soup", media: [gallery]))
+    defer { fixture.removeFiles() }
+    let drafts = RecipeDrafts(library: fixture.makeDraftLibrary(), store: fixture.draftStore)
+    let draft = try XCTUnwrap(drafts.begin(try fixture.recipes.recipe(id: fixture.recipeID)))
+    let history = try await fixture.openDraftHistory(drafts)
+    assertDraftPhotoAccepted(try await history.editDraftPhoto(draft.id, command: .removeGallery(gallery.id)))
+    assertOrganizationHistoryAccepted(await history.undo())
+
+    var authored = draft.session
+    authored.setMediaDescription("Corrected", for: gallery.id)
+    XCTAssertTrue(draft.updateRecipeDetails(from: authored))
+    let redo = await history.redo()
+    XCTAssertEqual(redo, .rejected)
+    XCTAssertEqual(draft.session.media, authored.media)
+    await history.close()
+  }
+
+  func testGalleryRemovalRefusesAPhotoCorrectedWhileTheCommandIsQueued() async throws {
+    let gallery = RecipeMedia(role: .gallery, assetName: "bundled-side-view", accessibilityLabel: "Original")
+    let fixture = try HistoryFixture(draft: RecipeDraft(title: "Soup", media: [gallery]))
+    defer { fixture.removeFiles() }
+    let drafts = RecipeDrafts(library: fixture.makeDraftLibrary(), store: fixture.draftStore)
+    let draft = try XCTUnwrap(drafts.begin(try fixture.recipes.recipe(id: fixture.recipeID)))
+    let history = try await fixture.openDraftHistory(drafts)
+    let session = try XCTUnwrap(history.session)
+    var corrected = false
+    // An independent draft edit arrives once UndoKit has queued the original gesture.
+    let attachment = try session.attach(owner: draft) { draft, status in
+      guard status.phase == .busy, !corrected else { return }
+      var authored = draft.session
+      authored.setMediaDescription("Corrected in another window", for: gallery.id)
+      corrected = draft.updateRecipeDetails(from: authored)
+    }
+
+    let result = try await history.editDraftPhoto(draft.id, command: .removeGallery(gallery.id))
+    XCTAssertTrue(corrected)
+    switch result {
+    case .unchanged: break
+    default: XCTFail("A stale removal must preserve the corrected photo")
+    }
+    var expected = gallery
+    expected.accessibilityLabel = "Corrected in another window"
+    XCTAssertEqual(draft.session.media, [expected])
+    XCTAssertFalse(session.status.canUndo)
+    attachment.disconnect()
     await history.close()
   }
 

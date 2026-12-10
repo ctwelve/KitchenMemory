@@ -3589,16 +3589,16 @@
       "comment" : "Kitchen Memory session component start waiting.",
       "extractionState" : "manual",
       "localizations" : {
-        "de-DE" : {"stringUnit" : {"state" : "translated", "value" : "Diese Kochsitzung wurde noch nicht gestartet. Eine festgelegte Komponentenversion ist auf diesem Gerät nicht verfügbar. Versuche es erneut, sobald sie verfügbar ist."}},
-        "en-GB" : {"stringUnit" : {"state" : "translated", "value" : "This Session hasn’t started. A pinned component version is unavailable on this device. Try again when it’s available."}},
-        "en-US" : {"stringUnit" : {"state" : "translated", "value" : "This Session hasn’t started. A pinned component version is unavailable on this device. Try again when it’s available."}},
-        "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "Esta sesión de cocina no ha empezado. Una versión fijada de un componente no está disponible en este dispositivo. Vuelve a intentarlo cuando esté disponible."}},
-        "es-MX" : {"stringUnit" : {"state" : "translated", "value" : "Esta sesión de cocina no ha comenzado. Una versión fijada de un componente no está disponible en este dispositivo. Vuelve a intentarlo cuando esté disponible."}},
-        "fr-CA" : {"stringUnit" : {"state" : "translated", "value" : "Cette séance de cuisine n’a pas commencé. Une version épinglée d’un composant n’est pas disponible sur cet appareil. Réessayez quand elle sera disponible."}},
-        "fr-FR" : {"stringUnit" : {"state" : "translated", "value" : "Cette session de cuisine n’a pas commencé. Une version épinglée d’un composant n’est pas disponible sur cet appareil. Réessayez quand elle sera disponible."}},
-        "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "Questa sessione di cucina non è iniziata. Una versione fissata di un componente non è disponibile su questo dispositivo. Riprova quando sarà disponibile."}},
-        "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "この調理セッションはまだ始まっていません。指定された構成レシピの版をこのデバイスで利用できません。利用できるようになったら再試行してください。"}},
-        "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Esta sessão de cozinha ainda não começou. Uma versão fixada de um componente não está disponível neste dispositivo. Tente novamente quando ela estiver disponível."}}
+        "de-DE" : {"stringUnit" : {"state" : "translated", "value" : "Diese Kochsitzung wurde noch nicht gestartet. Das Rezept oder eine erforderliche Komponentenversion ist auf diesem Gerät nicht verfügbar. Versuche es erneut, sobald der fehlende Inhalt verfügbar ist."}},
+        "en-GB" : {"stringUnit" : {"state" : "translated", "value" : "This Session hasn’t started. The Recipe or a required component version is unavailable on this device. Try again when it’s available."}},
+        "en-US" : {"stringUnit" : {"state" : "translated", "value" : "This Session hasn’t started. The Recipe or a required component version is unavailable on this device. Try again when it’s available."}},
+        "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "Esta sesión de cocina no ha empezado. La receta o una versión requerida de un componente no está disponible en este dispositivo. Vuelve a intentarlo cuando esté disponible."}},
+        "es-MX" : {"stringUnit" : {"state" : "translated", "value" : "Esta sesión de cocina no ha comenzado. La receta o una versión requerida de un componente no está disponible en este dispositivo. Vuelve a intentarlo cuando esté disponible."}},
+        "fr-CA" : {"stringUnit" : {"state" : "translated", "value" : "Cette séance de cuisine n’a pas commencé. La recette ou une version requise d’un de ses composants n’est pas disponible sur cet appareil. Réessayez quand elle sera disponible."}},
+        "fr-FR" : {"stringUnit" : {"state" : "translated", "value" : "Cette session de cuisine n’a pas commencé. La recette ou une version requise d’un de ses composants n’est pas disponible sur cet appareil. Réessayez quand elle sera disponible."}},
+        "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "Questa sessione di cucina non è iniziata. La ricetta o una versione necessaria di un componente non è disponibile su questo dispositivo. Riprova quando sarà disponibile."}},
+        "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "この調理セッションはまだ始まっていません。レシピまたは必要な構成レシピのバージョンをこのデバイスで利用できません。利用できるようになったら再試行してください。"}},
+        "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Esta sessão de cozinha ainda não começou. A receita ou uma versão necessária de um componente não está disponível neste dispositivo. Tente novamente quando estiver disponível."}}
       }
     },
     "session.conversion.amount-label" : {
@@ -4465,6 +4465,38 @@
         "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Tirar foto"}}
       }
     },
+    "session.photos.caption.changed" : {
+      "comment" : "Warning before replacing a saved Session photo caption that changed during editing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de-DE" : {"stringUnit" : {"state" : "translated", "value" : "Die gespeicherte Bildunterschrift wurde geändert. Eigene Fassung speichern?"}},
+        "en-GB" : {"stringUnit" : {"state" : "translated", "value" : "The saved caption changed. Save your version?"}},
+        "en-US" : {"stringUnit" : {"state" : "translated", "value" : "The saved caption changed. Save your version?"}},
+        "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "La descripción guardada cambió. ¿Guardar tu versión?"}},
+        "es-MX" : {"stringUnit" : {"state" : "translated", "value" : "La descripción guardada cambió. ¿Guardar tu versión?"}},
+        "fr-CA" : {"stringUnit" : {"state" : "translated", "value" : "La légende enregistrée a changé. Enregistrer votre version?"}},
+        "fr-FR" : {"stringUnit" : {"state" : "translated", "value" : "La légende enregistrée a changé. Enregistrer votre version ?"}},
+        "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "La didascalia salvata è cambiata. Salvare la tua versione?"}},
+        "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "保存済みの説明が変更されました。編集中の内容を保存しますか？"}},
+        "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "A legenda salva mudou. Salvar sua versão?"}}
+      }
+    },
+    "session.photos.caption.none" : {
+      "comment" : "An accepted photo version has no caption.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de-DE" : {"stringUnit" : {"state" : "translated", "value" : "Keine Bildunterschrift"}},
+        "en-GB" : {"stringUnit" : {"state" : "translated", "value" : "No Caption"}},
+        "en-US" : {"stringUnit" : {"state" : "translated", "value" : "No Caption"}},
+        "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "Sin descripción"}},
+        "es-MX" : {"stringUnit" : {"state" : "translated", "value" : "Sin descripción"}},
+        "fr-CA" : {"stringUnit" : {"state" : "translated", "value" : "Sans légende"}},
+        "fr-FR" : {"stringUnit" : {"state" : "translated", "value" : "Sans légende"}},
+        "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "Nessuna didascalia"}},
+        "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "説明なし"}},
+        "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Sem legenda"}}
+      }
+    },
     "session.photos.caption.unsaved.title" : {
       "comment" : "Unsaved Session photo caption: unsaved.title.",
       "extractionState" : "manual",
@@ -4609,6 +4641,86 @@
         "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Há alterações conflitantes nesta foto."}}
       }
     },
+    "session.photos.conflict.changed" : {
+      "comment" : "A newer edit arrived before the selected photo conflict could be resolved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de-DE" : {"stringUnit" : {"state" : "translated", "value" : "Der Konflikt hat sich geändert. Prüfe die aktuellen Fotoversionen."}},
+        "en-GB" : {"stringUnit" : {"state" : "translated", "value" : "The photo conflict changed. Review the current versions."}},
+        "en-US" : {"stringUnit" : {"state" : "translated", "value" : "The photo conflict changed. Review the current versions."}},
+        "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "El conflicto de la foto cambió. Revisa las versiones actuales."}},
+        "es-MX" : {"stringUnit" : {"state" : "translated", "value" : "El conflicto de la foto cambió. Revisa las versiones actuales."}},
+        "fr-CA" : {"stringUnit" : {"state" : "translated", "value" : "Le conflit a changé. Vérifiez les versions actuelles de la photo."}},
+        "fr-FR" : {"stringUnit" : {"state" : "translated", "value" : "Le conflit a changé. Vérifiez les versions actuelles de la photo."}},
+        "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "Il conflitto è cambiato. Controlla le versioni attuali della foto."}},
+        "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "写真の競合が変わりました。現在のバージョンを確認してください。"}},
+        "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "O conflito mudou. Confira as versões atuais da foto."}}
+      }
+    },
+    "session.photos.conflict.keep" : {
+      "comment" : "Choose the displayed caption and target for a photo with competing versions.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de-DE" : {"stringUnit" : {"state" : "translated", "value" : "Diese Version behalten"}},
+        "en-GB" : {"stringUnit" : {"state" : "translated", "value" : "Keep This Version"}},
+        "en-US" : {"stringUnit" : {"state" : "translated", "value" : "Keep This Version"}},
+        "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "Conservar esta versión"}},
+        "es-MX" : {"stringUnit" : {"state" : "translated", "value" : "Conservar esta versión"}},
+        "fr-CA" : {"stringUnit" : {"state" : "translated", "value" : "Conserver cette version"}},
+        "fr-FR" : {"stringUnit" : {"state" : "translated", "value" : "Conserver cette version"}},
+        "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "Mantieni questa versione"}},
+        "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "このバージョンを残す"}},
+        "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Manter esta versão"}}
+      }
+    },
+    "session.photos.conflict.resume" : {
+      "comment" : "Resume a Stopped Session so the cook can choose a photo version.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de-DE" : {"stringUnit" : {"state" : "translated", "value" : "Zum Lösen des Fotokonflikts fortsetzen"}},
+        "en-GB" : {"stringUnit" : {"state" : "translated", "value" : "Resume to Resolve Photo Conflict"}},
+        "en-US" : {"stringUnit" : {"state" : "translated", "value" : "Resume to Resolve Photo Conflict"}},
+        "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "Reanudar para resolver el conflicto de la foto"}},
+        "es-MX" : {"stringUnit" : {"state" : "translated", "value" : "Reanudar para resolver el conflicto de la foto"}},
+        "fr-CA" : {"stringUnit" : {"state" : "translated", "value" : "Reprendre pour résoudre le conflit de la photo"}},
+        "fr-FR" : {"stringUnit" : {"state" : "translated", "value" : "Reprendre pour résoudre le conflit de la photo"}},
+        "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "Riprendi per risolvere il conflitto della foto"}},
+        "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "調理を再開して写真の競合を解決"}},
+        "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Retomar para resolver o conflito da foto"}}
+      }
+    },
+    "session.photos.continue" : {
+      "comment" : "Button to choose a Continuation for the pending photos of a Finished Session.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de-DE" : {"stringUnit" : {"state" : "translated", "value" : "Mit ausstehenden Fotos fortfahren"}},
+        "en-GB" : {"stringUnit" : {"state" : "translated", "value" : "Continue With Pending Photos"}},
+        "en-US" : {"stringUnit" : {"state" : "translated", "value" : "Continue With Pending Photos"}},
+        "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "Continuar con las fotos pendientes"}},
+        "es-MX" : {"stringUnit" : {"state" : "translated", "value" : "Continuar con las fotos pendientes"}},
+        "fr-CA" : {"stringUnit" : {"state" : "translated", "value" : "Poursuivre avec les photos en attente"}},
+        "fr-FR" : {"stringUnit" : {"state" : "translated", "value" : "Poursuivre avec les photos en attente"}},
+        "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "Continua con le foto in attesa"}},
+        "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "添付待ちの写真と続ける"}},
+        "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Continuar com as fotos pendentes"}}
+      }
+    },
+    "session.photos.transfer-retry" : {
+      "comment" : "Button to retry moving pending photos to their reserved Continuation.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de-DE" : {"stringUnit" : {"state" : "translated", "value" : "Fotoübertragung erneut versuchen"}},
+        "en-GB" : {"stringUnit" : {"state" : "translated", "value" : "Retry Photo Transfer"}},
+        "en-US" : {"stringUnit" : {"state" : "translated", "value" : "Retry Photo Transfer"}},
+        "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "Reintentar la transferencia de fotos"}},
+        "es-MX" : {"stringUnit" : {"state" : "translated", "value" : "Reintentar la transferencia de fotos"}},
+        "fr-CA" : {"stringUnit" : {"state" : "translated", "value" : "Réessayer le transfert des photos"}},
+        "fr-FR" : {"stringUnit" : {"state" : "translated", "value" : "Réessayer le transfert des photos"}},
+        "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "Riprova il trasferimento delle foto"}},
+        "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "写真の転送を再試行"}},
+        "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Tentar transferir as fotos novamente"}}
+      }
+    },
     "session.photos.continue-message" : {
       "comment" : "Kitchen Memory session photos continue message.",
       "extractionState" : "manual",
@@ -4671,6 +4783,22 @@
         "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "Elimina foto in attesa"}},
         "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "添付待ちの写真を破棄"}},
         "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Descartar fotos pendentes"}}
+      }
+    },
+    "session.photos.edit-changed" : {
+      "comment" : "A saved caption or target changed before the user’s accepted-photo edit reached admission.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de-DE" : {"stringUnit" : {"state" : "translated", "value" : "Das Foto wurde geändert, bevor deine Bearbeitung gespeichert werden konnte. Prüfe die aktuelle Bildunterschrift und Zuordnung."}},
+        "en-GB" : {"stringUnit" : {"state" : "translated", "value" : "The photo changed before your edit could be saved. Review its current caption and target."}},
+        "en-US" : {"stringUnit" : {"state" : "translated", "value" : "The photo changed before your edit could be saved. Review its current caption and target."}},
+        "es-ES" : {"stringUnit" : {"state" : "translated", "value" : "La foto cambió antes de que se pudiera guardar tu edición. Revisa la descripción y el destino actuales."}},
+        "es-MX" : {"stringUnit" : {"state" : "translated", "value" : "La foto cambió antes de que se pudiera guardar tu edición. Revisa la descripción y el destino actuales."}},
+        "fr-CA" : {"stringUnit" : {"state" : "translated", "value" : "La photo a changé avant l’enregistrement de votre modification. Vérifiez sa légende et sa cible actuelles."}},
+        "fr-FR" : {"stringUnit" : {"state" : "translated", "value" : "La photo a changé avant l’enregistrement de votre modification. Vérifiez sa légende et sa cible actuelles."}},
+        "it-IT" : {"stringUnit" : {"state" : "translated", "value" : "La foto è cambiata prima che fosse possibile salvare la modifica. Controlla la didascalia e la destinazione attuali."}},
+        "ja-JP" : {"stringUnit" : {"state" : "translated", "value" : "編集内容を保存する前に写真が変更されました。現在の説明と関連付け先を確認してください。"}},
+        "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "A foto mudou antes que sua edição pudesse ser salva. Confira a legenda e o destino atuais."}}
       }
     },
     "session.photos.edit-caption" : {

@@ -70,6 +70,33 @@ public extension CookingSessions {
     return try performPhotoChange(.init(id: id, photo: nil), intention: intention, evidence: evidence)
   }
 
+  /// Resolves one reviewed photo conflict outside ordinary Undo while retaining every earlier Fact.
+  internal func resolvePhotoConflict(_ resolution: SessionPhotoConflictResolution, intention: SessionFactIntention)
+    throws -> CookingSessionCommandResult {
+    guard resolution.hasCompetingFacts else { throw CookingSessionLogicError.invalidIntention }
+    let evidence = try requiredEvidence(id: intention.sessionID)
+    let description = SessionFactDescription(kind: .sessionPhoto,
+      payload: .sessionPhoto(.resolve(resolution)), target: nil)
+    if try retainedPhotoFact(intention, description: description, evidence: evidence) {
+      return try classifiedResult(id: intention.sessionID)
+    }
+    let projected = SessionEvidenceProjector.project(evidence)
+    guard case let .session(session) = projected else { return attention(from: projected) }
+    guard session.lifecycle == .active, session.disposition == .ordinary else {
+      return .attention(.commandNotAllowed(lifecycle: session.lifecycle))
+    }
+    let replacement = resolution.replacement
+    let conflict = session.conflicts.first {
+      if case let .photo(id, _, _) = $0 { return id == replacement.id }
+      return false
+    }
+    guard case let .photo(_, observed, candidates)? = conflict, observed == resolution.observedFactIDs else {
+      return .attention(.photoConflictConsentChanged)
+    }
+    if let photo = replacement.photo, !candidates.contains(photo) { throw CookingSessionLogicError.invalidIntention }
+    return try appendPhotoActivity(intention, description: description, evidence: evidence)
+  }
+
   private func originalPhoto(_ id: SessionPhoto.ID, in evidence: SessionEvidence) -> SessionPhoto? {
     for fact in evidence.facts {
       guard fact.kind == SessionFact.Kind.sessionPhoto.rawValue, fact.kitchenID == kitchenID,
@@ -85,10 +112,7 @@ public extension CookingSessions {
                                   evidence: SessionEvidence) throws -> CookingSessionCommandResult {
     let description = SessionFactDescription(kind: .sessionPhoto,
       payload: .sessionPhoto(.change([change])), target: nil)
-    if let existing = evidence.facts.first(where: { $0.id == intention.id }) {
-      guard evidence.facts.filter({ $0.id == intention.id }).allSatisfy({ $0 == existing }),
-            try commandFactory.matchesRetry(existing, intention: intention, kitchenID: kitchenID,
-              description: description) else { throw CookingSessionLogicError.intentionIdentityCollision }
+    if try retainedPhotoFact(intention, description: description, evidence: evidence) {
       return try classifiedResult(id: intention.sessionID)
     }
     let projected = SessionEvidenceProjector.project(evidence)
@@ -104,6 +128,20 @@ public extension CookingSessions {
     let current = session.photos.first { $0.id == change.id }
     guard current != change.photo else { return .accepted(session) }
     guard current != nil else { throw CookingSessionLogicError.invalidIntention }
+    return try appendPhotoActivity(intention, description: description, evidence: evidence)
+  }
+
+  private func retainedPhotoFact(_ intention: SessionFactIntention, description: SessionFactDescription,
+                                 evidence: SessionEvidence) throws -> Bool {
+    guard let existing = evidence.facts.first(where: { $0.id == intention.id }) else { return false }
+    guard evidence.facts.filter({ $0.id == intention.id }).allSatisfy({ $0 == existing }),
+          try commandFactory.matchesRetry(existing, intention: intention, kitchenID: kitchenID,
+            description: description) else { throw CookingSessionLogicError.intentionIdentityCollision }
+    return true
+  }
+
+  private func appendPhotoActivity(_ intention: SessionFactIntention, description: SessionFactDescription,
+                                   evidence: SessionEvidence) throws -> CookingSessionCommandResult {
     let fact = try commandFactory.fact(intention: intention, kitchenID: kitchenID,
       description: description, evidence: evidence)
     var updated = evidence

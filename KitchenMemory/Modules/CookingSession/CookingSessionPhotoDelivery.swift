@@ -4,6 +4,12 @@
 
 import Foundation
 import KitchenKit
+import UndoKit
+
+struct CookingSessionPhotoSelection {
+  let inputs: [SessionPhotoInput]
+  let failed: Int
+}
 
 @MainActor
 extension CookingSessionDelivery {
@@ -17,7 +23,6 @@ extension CookingSessionDelivery {
     photoBatches = []
     photoDeliveryFailed = false
   }
-
 
   var hasApprovedPhotoWork: Bool { photoBatches.contains { $0.phase == .approved } || photoDeliveryFailed }
 
@@ -36,6 +41,15 @@ extension CookingSessionDelivery {
     return true
   }
 
+  /// Each chooser captures its opening token. A valid result can still be staged after remote Finish.
+  @discardableResult
+  func receivePhotoImport(_ token: UUID, sessionID: CookingSession.ID, at time: Date,
+                          prepare: () throws -> CookingSessionPhotoSelection?) throws -> Bool {
+    guard completePhotoImport(token, sessionID: sessionID), let selection = try prepare() else { return false }
+    try stagePhotos(selection.inputs, sessionID: sessionID, failed: selection.failed, at: time)
+    return true
+  }
+
   func reloadPhotoStaging() {
     do { photoBatches = try photoStore?.load() ?? []; photoDeliveryFailed = false } catch {
       photoDeliveryFailed = true
@@ -45,6 +59,40 @@ extension CookingSessionDelivery {
   func stagePhotos(_ inputs: [SessionPhotoInput], sessionID: CookingSession.ID, failed: Int, at time: Date) throws {
     guard let photoStore else { throw CocoaError(.fileWriteUnknown) }
     _ = try photoStore.stage(inputs, sessionID: sessionID, failedSelections: failed, at: time)
+    reloadPhotoStaging()
+  }
+
+  func preparePhotoContinuation(_ id: UUID, from sourceID: CookingSession.ID, at time: Date)
+    throws -> PendingCookingSessionCommand {
+    guard let photoStore else { throw CocoaError(.fileWriteUnknown) }
+    let transfer = try photoStore.reserveTransfer(id, from: sourceID, at: time)
+    reloadPhotoStaging()
+    return .continueSessionWithPhotos(sourceSessionID: sourceID, transfer: transfer)
+  }
+
+  func completePhotoTransfer(_ transfer: StagedSessionPhotoTransfer, into session: CookingSessionProjection) throws {
+    guard let photoStore else { throw CocoaError(.fileWriteUnknown) }
+    try photoStore.completeTransfer(transfer, into: session)
+    reloadPhotoStaging()
+  }
+
+  func stagedPhotoBytes(_ photo: SessionPhoto) throws -> Data? {
+    try photoStore?.bytes(for: photo)
+  }
+
+  func exportPhotoWork(_ batch: StagedSessionPhotoBatch) throws -> [SessionPhotoInput]? {
+    try photoStore?.inputs(for: batch)
+  }
+
+  func editPhotoWork(_ id: UUID, photoID: SessionPhoto.ID, caption: String?, target: SessionProgressTarget?) throws {
+    guard let photoStore else { throw CocoaError(.fileWriteUnknown) }
+    try photoStore.edit(id, photoID: photoID, caption: caption, target: target)
+    reloadPhotoStaging()
+  }
+
+  func discardPhotoWork(_ ids: [UUID]) throws {
+    guard let photoStore else { throw CocoaError(.fileWriteUnknown) }
+    for id in ids { try photoStore.remove(id) }
     reloadPhotoStaging()
   }
 
@@ -82,11 +130,31 @@ extension CookingSessionDelivery {
 
 @MainActor
 extension CookingSessionPresentationModel {
+  func resolvePhotoConflict(_ resolution: SessionPhotoConflictResolution, in sessionID: CookingSession.ID) -> Bool {
+    guard let session = currentSession, session.id == sessionID,
+          session.lifecycle == .active, session.disposition == .ordinary else { return false }
+    return submitCommand { .resolvePhotoConflict(factID: .init(), sessionID: sessionID,
+      authoredAt: now(), resolution: resolution) }
+  }
+
+  func continueWithPendingPhotos(_ id: UUID, from sourceID: CookingSession.ID) -> Bool {
+    guard !hasPendingDeliveryWork,
+          finishedSessions.contains(where: { $0.id == sourceID }) else { return false }
+    return submitCommand { try delivery.preparePhotoContinuation(id, from: sourceID, at: now()) }
+  }
+
   func submitPhotoHistory(_ operation: SessionPhotoHistoryOperation, sessionID: CookingSession.ID,
                           history: OrganizationHistoryPresentation, completion: @escaping (Bool) -> Void = { _ in })
     -> Bool {
-    delivery.submitHistory({
-      await history.submitHistoryChange { try await history.history.photos(sessionID, operation: operation) }
+    delivery.submitHistory({ [weak self] in
+      await history.submitHistoryChange {
+        do {
+          return try await history.history.photos(sessionID, operation: operation)
+        } catch RecipeOrganizationHistoryError.photoMetadataConsentChanged {
+          self?.present(.photoMetadataConsentChanged)
+          return .rejected
+        }
+      }
     }, completion: { [weak self] accepted in
       self?.reload(preservingNavigation: true)
       completion(accepted)

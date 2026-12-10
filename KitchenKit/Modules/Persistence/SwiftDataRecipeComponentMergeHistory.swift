@@ -28,7 +28,7 @@ extension SwiftDataRecipeOrganizationRepository: RecipeComponentMergeHistoryRepo
       // Check ingredient arithmetic and copy coverage before the person confirms.
       _ = try assembly.materialize(current, component: component, revisionID: outputID)
       parents.append(.init(recipeID: recipeID, original: current.id, merged: outputID, baseline: try snapshot.data))
-      previews.append(.init(id: recipeID, title: current.title, sources: try assembly.sources(in: occurrences)))
+      previews.append(.init(id: recipeID, title: current.title, sources: assembly.sources(in: occurrences)))
     }
     return .init(id: id, title: source.authority.current.title, parents: previews,
       plan: .init(id: id, component: component, componentBaseline: try source.data, parents: parents))

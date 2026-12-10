@@ -26,9 +26,7 @@ enum RecipeDraftPhotoChange: Codable, Sendable {
 
   private enum GalleryDelivery {
     case insertBatch
-    case insertExact
     case removeBatch
-    case removeExact
   }
 
   func apply(to session: inout RecipeEditSession, forward: Bool, store: RecipeDraftPhotoStore) -> Bool {
@@ -44,7 +42,7 @@ enum RecipeDraftPhotoChange: Codable, Sendable {
         guard try Self.applyGallery(members, at: gap, delivery: forward ? .insertBatch : .removeBatch,
                                     media: &media, store: store) else { return false }
       case .galleryRemove(let member, let gap):
-        guard try Self.applyGallery([member], at: gap, delivery: forward ? .removeExact : .insertExact,
+        guard try Self.applyGalleryRemoval(member, at: gap, removing: forward,
                                     media: &media, store: store) else { return false }
       case .galleryMove(let move):
         var next = media.filter { $0.role == .gallery }
@@ -84,6 +82,27 @@ enum RecipeDraftPhotoChange: Codable, Sendable {
     return true
   }
 
+  private static func applyGalleryRemoval(
+    _ member: Attachment, at gap: Gap, removing: Bool, media: inout [RecipeMedia], store: RecipeDraftPhotoStore
+  ) throws -> Bool {
+    guard member.photo.role == .gallery else { return false }
+    if removing {
+      guard let index = media.firstIndex(where: { $0.id == member.photo.id }), member.matches(media[index]) else {
+        return false
+      }
+      var remaining = media.map(\.id)
+      remaining.remove(at: index)
+      guard gap.index(in: remaining) == index else { return false }
+      media.remove(at: index)
+    } else {
+      guard !media.contains(where: { $0.id == member.photo.id }), let index = gap.index(in: media.map(\.id)) else {
+        return false
+      }
+      media.insert(try store.restore(member), at: index)
+    }
+    return true
+  }
+
   private static func applyGallery(
     _ members: [Attachment], at gap: Gap, delivery: GalleryDelivery,
     media: inout [RecipeMedia], store: RecipeDraftPhotoStore
@@ -91,9 +110,9 @@ enum RecipeDraftPhotoChange: Codable, Sendable {
     let ids = Set(members.map(\.photo.id))
     guard !ids.isEmpty, ids.count == members.count else { return false }
     let gallery = media.filter { $0.role == .gallery }
-    if delivery == .insertBatch || delivery == .insertExact {
+    if delivery == .insertBatch {
       let galleryIDs = gallery.map(\.id)
-      let placement = delivery == .insertBatch ? gap.indexAfterLeadingAnchor(in: galleryIDs) : gap.index(in: galleryIDs)
+      let placement = gap.indexAfterLeadingAnchor(in: galleryIDs)
       guard !media.contains(where: { ids.contains($0.id) }), let insertion = placement else {
         return false
       }
@@ -107,7 +126,7 @@ enum RecipeDraftPhotoChange: Codable, Sendable {
     let matched = gallery.filter { ids.contains($0.id) }
     guard matched.count == members.count, zip(members, matched).allSatisfy({ $0.matches($1) }) else { return false }
     let retainedIDs = gallery.map(\.id).filter { !ids.contains($0) }
-    let placement = delivery == .removeExact ? gap.index(in: retainedIDs) : gap.indexAfterLeadingAnchor(in: retainedIDs)
+    let placement = gap.indexAfterLeadingAnchor(in: retainedIDs)
     guard let placement, Array(gallery.dropFirst(placement).prefix(members.count)) == matched else { return false }
     media.removeAll { ids.contains($0.id) }
     return true
@@ -191,8 +210,10 @@ enum RecipeDraftPhotoPreparation {
       }
       return .galleryAdd(try photos.map(store.retain), .init(gapIn: gallery.map(\.id), at: gallery.count))
     case .galleryRemove(let target):
-      guard let index = gallery.firstIndex(where: { target.sameAuthoredPhoto(as: $0) }) else { return nil }
-      return .galleryRemove(try store.retain(gallery[index]), .init(around: gallery.map(\.id), at: index))
+      guard let index = media.firstIndex(where: { $0.role == .gallery && target.sameAuthoredPhoto(as: $0) }) else {
+        return nil
+      }
+      return .galleryRemove(try store.retain(media[index]), .init(around: media.map(\.id), at: index))
     case .galleryMove(let id, let offset):
       return RecipeDraftListEdit.moving(id, by: offset, in: gallery).map(RecipeDraftPhotoChange.galleryMove)
     }

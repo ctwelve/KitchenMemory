@@ -57,10 +57,12 @@ its live navigation context.
 The app accepts changes to an atomic device-local file before reconciling
 the corresponding local system notifications. The timer file belongs to one
 Kitchen Owner, store, and Kitchen. Each scope uses a digest of that tuple for
-its local directory and notification namespace. The model reopens that scope's
+its local directory and notification namespace. Store identity comes from the
+durable store UUID, so changing iCloud transport does not select another timer
+collection. The model reopens that scope's
 file and computes remaining or elapsed time. Paused timers stay paused.
-Earlier unscoped timer files remain on disk for manual recovery after their
-original ownership is established.
+Earlier unscoped or transport-keyed development files remain on disk for manual
+recovery after their original ownership is established.
 
 On activation, the app reconciles scheduled requests by namespace, stable
 timer ID, and deadline. Cancellation and foreground presentation also use

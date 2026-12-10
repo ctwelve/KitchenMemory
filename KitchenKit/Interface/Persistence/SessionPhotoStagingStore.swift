@@ -14,10 +14,19 @@ public struct StagedSessionPhotoBatch: Codable, Equatable, Identifiable, Sendabl
   public let failedSelections: Int
   public var photos: [SessionPhoto]
   public internal(set) var phase: Phase
+  public internal(set) var transfer: StagedSessionPhotoTransfer?
 
   public var intention: SessionFactIntention {
     SessionFactIntention(id: .init(rawValue: id), sessionID: sessionID, authoredAt: authoredAt)
   }
+}
+
+/// The exact destination and attachment batch reserved before creating a Continuation.
+public struct StagedSessionPhotoTransfer: Codable, Equatable, Sendable {
+  let sourceBatchID: UUID
+  let destinationBatchID: UUID
+  public let destinationSessionID: CookingSession.ID
+  public let startedAt: Date
 }
 
 /// The ordered batch manifest and exact JPEGs survive launch and explicit retry.
@@ -73,7 +82,7 @@ public final class SessionPhotoStagingStore {
   /// Caption and target remain mutable only before consenting to delivery.
   public func edit(_ batchID: UUID, photoID: SessionPhoto.ID, caption: String?, target: SessionProgressTarget?) throws {
     var batches = try load()
-    guard let batch = batches.firstIndex(where: { $0.id == batchID && $0.phase == .review }),
+    guard let batch = batches.firstIndex(where: { $0.id == batchID && $0.phase == .review && $0.transfer == nil }),
           let index = batches[batch].photos.firstIndex(where: { $0.id == photoID }) else {
       throw CookingSessionLogicError.invalidIntention
     }
@@ -103,16 +112,52 @@ public final class SessionPhotoStagingStore {
     return bytes
   }
 
+  public func reserveTransfer(_ batchID: UUID, from sourceSessionID: CookingSession.ID,
+                              at time: Date) throws -> StagedSessionPhotoTransfer {
+    var batches = try load()
+    guard let index = batches.firstIndex(where: {
+      $0.id == batchID && $0.sessionID == sourceSessionID && $0.phase != .approved
+    }) else { throw CookingSessionLogicError.invalidIntention }
+    if let transfer = batches[index].transfer { return transfer }
+    let transfer = StagedSessionPhotoTransfer(sourceBatchID: batchID, destinationBatchID: UUID(),
+      destinationSessionID: .init(), startedAt: time)
+    batches[index].transfer = transfer
+    try persist(batches)
+    return transfer
+  }
+
+  /// Applies the staging effect idempotently after acceptance of the reserved Continuation.
+  public func completeTransfer(_ transfer: StagedSessionPhotoTransfer, into session: CookingSessionProjection) throws {
+    var batches = try load()
+    guard session.id == transfer.destinationSessionID, session.startedAt == transfer.startedAt else {
+      throw CookingSessionLogicError.invalidIntention
+    }
+    if batches.contains(where: { $0.id == transfer.destinationBatchID && $0.sessionID == session.id }) { return }
+    guard let index = batches.firstIndex(where: { $0.id == transfer.sourceBatchID && $0.transfer == transfer }) else {
+      throw CookingSessionLogicError.invalidIntention
+    }
+    batches[index] = try transferredBatch(batches[index], into: session, id: transfer.destinationBatchID,
+      at: transfer.startedAt)
+    try persist(batches)
+  }
+
   /// Moves unaccepted work only, with a fresh publication identity and exact target mapping.
   public func transfer(_ batchID: UUID, into session: CookingSessionProjection, at now: Date) throws {
     var batches = try load()
-    guard let index = batches.firstIndex(where: { $0.id == batchID && $0.phase != .approved }),
-          session.disposition == .ordinary, session.lifecycle == .active,
-          session.sourceSessionID == batches[index].sessionID,
+    guard let index = batches.firstIndex(where: { $0.id == batchID && $0.transfer == nil }) else {
+      throw CookingSessionLogicError.invalidIntention
+    }
+    batches[index] = try transferredBatch(batches[index], into: session, id: UUID(), at: now)
+    try persist(batches)
+  }
+
+  private func transferredBatch(_ source: StagedSessionPhotoBatch, into session: CookingSessionProjection,
+                                id: UUID, at time: Date) throws -> StagedSessionPhotoBatch {
+    guard source.phase != .approved, session.disposition == .ordinary, session.lifecycle == .active,
+          session.sourceSessionID == source.sessionID,
           let mappings = session.snapshot.continuationBaseline?.targetMappings else {
       throw CookingSessionLogicError.invalidIntention
     }
-    let source = batches[index]
     let photos = try source.photos.map { photo in
       let target = try photo.target.map { target in
         guard let mapped = mappings.first(where: { $0.sourceTarget == target })?.target else {
@@ -123,9 +168,8 @@ public final class SessionPhotoStagingStore {
       return SessionPhoto(id: photo.id, digest: photo.digest, caption: photo.caption, target: target,
         sourceSessionID: source.sessionID)
     }
-    batches[index] = StagedSessionPhotoBatch(id: UUID(), sessionID: session.id, authoredAt: now,
+    return StagedSessionPhotoBatch(id: id, sessionID: session.id, authoredAt: time,
       failedSelections: source.failedSelections, photos: photos, phase: .review)
-    try persist(batches)
   }
 
   public func remove(_ batchID: UUID) throws {
@@ -143,7 +187,7 @@ public final class SessionPhotoStagingStore {
   private func transition(_ id: UUID, from: StagedSessionPhotoBatch.Phase,
                           to destination: StagedSessionPhotoBatch.Phase) throws {
     var batches = try load()
-    guard let index = batches.firstIndex(where: { $0.id == id && $0.phase == from }) else {
+    guard let index = batches.firstIndex(where: { $0.id == id && $0.phase == from && $0.transfer == nil }) else {
       throw CookingSessionLogicError.invalidIntention
     }
     batches[index].phase = destination

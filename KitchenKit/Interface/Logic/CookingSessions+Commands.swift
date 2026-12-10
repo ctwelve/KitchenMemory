@@ -100,6 +100,8 @@ extension CookingSessions {
         ),
         requiredLifecycle: .active
       )
+    case let .resolvePhotoConflict(fact, resolution):
+      try resolvePhotoConflict(resolution, intention: fact)
     case let .finish(value):
       try performFinish(value)
     case let .delete(value):

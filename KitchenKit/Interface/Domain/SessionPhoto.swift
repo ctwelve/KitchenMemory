@@ -47,6 +47,22 @@ public struct SessionPhotoInput: Codable, Equatable, Sendable {
 public enum SessionPhotoOperation: Codable, Equatable, Sendable {
   case attach([SessionPhoto])
   case change([SessionPhotoReplacement])
+  case resolve(SessionPhotoConflictResolution)
+}
+
+/// A deliberate choice for one photo, with the complete competing evidence the person reviewed.
+public struct SessionPhotoConflictResolution: Codable, Equatable, Sendable {
+  public let replacement: SessionPhotoReplacement
+  public let observedFactIDs: [SessionFact.ID]
+
+  public init(replacement: SessionPhotoReplacement, observedFactIDs: [SessionFact.ID]) {
+    self.replacement = replacement
+    self.observedFactIDs = observedFactIDs.sorted { $0.rawValue.uuidString < $1.rawValue.uuidString }
+  }
+
+  var hasCompetingFacts: Bool {
+    observedFactIDs.count > 1 && Set(observedFactIDs).count == observedFactIDs.count
+  }
 }
 
 /// Resulting metadata, or an explicit withdrawal for an already attached photo.

@@ -47,6 +47,31 @@ final class WaitingComponentStartDeliveryTests: XCTestCase {
     XCTAssertEqual(try fixture.cooking.sessions(for: fixture.parent.id).count, 1)
   }
 
+  func testDeletedParentRemainsCancelableAndCannotBlockAnotherCookAfterRetry() throws {
+    let defaults = try makeTestUserDefaults(suiteNamePrefix: #function).defaults
+    let fixture = try Fixture(defaults: defaults)
+    let model = fixture.loadPresentation()
+    XCTAssertTrue(model.start(from: fixture.other))
+    let unrelated = try XCTUnwrap(model.currentSessionID)
+    let waiting = fixture.makeStart(ratio: .init(numerator: 2), at: Date(timeIntervalSince1970: 1_000))
+    XCTAssertFalse(model.submitCommand { waiting })
+    model.dismissIssuePresentation()
+    try fixture.recipes.delete(.init(kitchenID: fixture.parent.recipe.kitchenID, recipeID: fixture.parent.id))
+    let reopened = fixture.loadPresentation()
+
+    reopened.retryCurrentIssue()
+
+    XCTAssertEqual(reopened.issue, .waitingComponentStart(waiting.sessionID))
+    XCTAssertTrue(reopened.pendingCommands.isEmpty)
+    XCTAssertEqual(reopened.currentSessionID, unrelated)
+    XCTAssertTrue(reopened.finishCurrentSession())
+    let afterFinishing = fixture.loadPresentation()
+    XCTAssertEqual(afterFinishing.issue, .waitingComponentStart(waiting.sessionID))
+    afterFinishing.cancelCurrentIssue()
+    XCTAssertTrue(fixture.loadPresentation().delivery.waitingComponentStarts.isEmpty)
+    XCTAssertNil(try fixture.cooking.session(id: waiting.sessionID))
+  }
+
   func testNotNowKeepsTheWaitingStartAndCancelWithdrawsItAcrossRelaunch() throws {
     let defaults = try makeTestUserDefaults(suiteNamePrefix: #function).defaults
     let fixture = try Fixture(defaults: defaults)

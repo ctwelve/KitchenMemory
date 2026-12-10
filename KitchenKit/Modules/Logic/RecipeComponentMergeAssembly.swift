@@ -9,38 +9,51 @@ struct RecipeComponentMergeAssembly {
   let repository: any RecipeRepository
   let kitchenID: Kitchen.ID
 
-  func occurrences(for component: Recipe.ID, in revision: RecipeRevision) throws -> [ResolvedRecipeComponent] {
+  struct Occurrence {
+    let component: ResolvedRecipeComponent
+    let scale: RecipeScale
+  }
+
+  func occurrences(for component: Recipe.ID, in revision: RecipeRevision) throws -> [Occurrence] {
     let direct = Set(revision.components.filter { $0.recipeID == component }.map(\.id))
     let resolved = RecipeComponentResolver(kitchenID: kitchenID, repository: repository).resolve(revision)
     let selected = resolved.occurrences.filter { $0.path.first.map(direct.contains) == true }
     guard !direct.isEmpty, selected.filter({ $0.path.count == 1 }).count == direct.count else {
       throw RecipeComponentMergeError.unavailable
     }
-    if resolved.issues.contains(where: { issue in
+    let scaled = selected.compactMap { component in
+      component.ratio.flatMap { ratio in
+        RecipeScale(baseYield: RecipeScale.identity.baseYield, workingYield: ratio).map {
+          Occurrence(component: component, scale: $0)
+        }
+      }
+    }
+    let hasSelectedIssues = resolved.issues.contains { issue in
       switch issue {
       case let .workingScaleRequired(path), let .expansionLimit(path), let .invalidLink(path),
            let .unavailable(path, _, _), let .cycle(path, _):
         path.first.map(direct.contains) == true
       }
-    }) || selected.contains(where: { $0.ratio == nil }) {
+    }
+    guard scaled.count == selected.count, !hasSelectedIssues else {
       throw RecipeComponentMergeError.unresolvedScale(revision.recipeID)
     }
-    return selected
+    return scaled
   }
 
-  func sources(in occurrences: [ResolvedRecipeComponent]) throws -> [RecipeComponentMergeSource] {
-    try occurrences.map {
-      guard let ratio = $0.ratio else { throw RecipeComponentMergeError.unavailable }
-      return RecipeComponentMergeSource(recipeID: $0.link.recipeID, revisionID: $0.link.revisionID,
-        revisionNumber: $0.revision.revisionNumber, title: $0.revision.title, source: $0.revision.source,
-        quantity: $0.link.quantity, multiplier: ratio)
+  func sources(in occurrences: [Occurrence]) -> [RecipeComponentMergeSource] {
+    occurrences.map { occurrence in
+      let component = occurrence.component
+      return RecipeComponentMergeSource(recipeID: component.link.recipeID, revisionID: component.link.revisionID,
+        revisionNumber: component.revision.revisionNumber, title: component.revision.title,
+        source: component.revision.source, quantity: component.link.quantity, multiplier: occurrence.scale.multiplier)
     }
   }
 
   func materialize(_ parent: RecipeRevision, component: Recipe.ID, revisionID: RecipeRevision.ID)
     throws -> RecipeRevision {
     let retained = try occurrences(for: component, in: parent)
-    let inserts = try retained.filter { $0.path.count == 1 }.map {
+    let inserts = try retained.filter { $0.component.path.count == 1 }.map {
       try copy($0, within: retained, seed: revisionID.rawValue)
     }
     let ingredients = parent.ingredientSections.enumerated().map { index, section in
@@ -54,36 +67,36 @@ struct RecipeComponentMergeAssembly {
       rebase(link, inserts: inserts, links: parent.components,
         ingredientCount: ingredients.count, instructionCount: instructions.count)
     }
-    var output = try parent.copyForComponentMerge(id: revisionID)
+    guard var output = parent.copyForNextRevision(id: revisionID) else {
+      throw RecipeComponentMergeError.unavailable
+    }
     output.ingredientSections = insertingIngredients(inserts, into: ingredients)
     output.instructionSections = insertingInstructions(inserts, into: instructions)
     output.equipment = equipment + inserts.flatMap(\.equipment)
     output.components = remaining
     let priorSources = try retained.flatMap { occurrence in
-      try (occurrence.revision.mergedComponentSources ?? []).map { source in
-        guard let multiplier = occurrence.ratio.flatMap({ source.multiplier.multiplied(by: $0) }) else {
-          throw RecipeComponentMergeError.unresolvedScale(occurrence.revision.recipeID)
+      let revision = occurrence.component.revision
+      return try (revision.mergedComponentSources ?? []).map { source in
+        guard let multiplier = source.multiplier.multiplied(by: occurrence.scale.multiplier) else {
+          throw RecipeComponentMergeError.unresolvedScale(revision.recipeID)
         }
         return RecipeComponentMergeSource(recipeID: source.recipeID, revisionID: source.revisionID,
           revisionNumber: source.revisionNumber, title: source.title, source: source.source,
           quantity: source.quantity, multiplier: multiplier)
       }
     }
-    output.mergedComponentSources = (parent.mergedComponentSources ?? []) + (try sources(in: retained)) + priorSources
+    output.mergedComponentSources = (parent.mergedComponentSources ?? []) + sources(in: retained) + priorSources
     return output
   }
 
-  private func copy(_ root: ResolvedRecipeComponent, within retained: [ResolvedRecipeComponent], seed: UUID)
+  private func copy(_ occurrence: Occurrence, within retained: [Occurrence], seed: UUID)
     throws -> Insert {
-    guard let ratio = root.ratio,
-          let scale = RecipeScale(baseYield: RationalQuantity(numerator: 1), workingYield: ratio) else {
-      throw RecipeComponentMergeError.unresolvedScale(root.revision.recipeID)
-    }
+    let root = occurrence.component
     let seed = derivedID(namespace: seed, kind: "component-occurrence", source: root.link.id.rawValue)
-    let children = try retained.filter { $0.path.dropLast().elementsEqual(root.path) }
+    let children = try retained.filter { $0.component.path.dropLast().elementsEqual(root.path) }
       .map { try copy($0, within: retained, seed: seed) }
     var ingredients = try root.revision.ingredientSections.map { section in
-      try copyIngredients(section, seed: seed, scale: scale, source: root.revision.recipeID)
+      try copyIngredients(section, seed: seed, scale: occurrence.scale, source: root.revision.recipeID)
     }
     var instructions = root.revision.instructionSections.map { copySteps($0, seed: seed) }
     if !ingredients.isEmpty { ingredients[0].title = ingredients[0].title ?? root.revision.title }

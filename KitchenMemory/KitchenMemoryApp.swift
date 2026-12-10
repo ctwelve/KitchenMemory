@@ -102,14 +102,15 @@ struct KitchenMemoryApp: App {
       if let failure = integrationFailure { Text(failure.message) }
     }
     .onChange(of: scenePhase) { _, phase in
-      if phase == .active, let app = startup.state.preparedApp { app.recipeSpotlight?.refresh(app.libraryModel) }
+      if phase == .active, case .unavailable = startup.state {
+        AppRuntime.retrySpotlightRetirement()
+      }
     }
     // SwiftUI reruns this view task when the shell phase changes. Maintenance
     // still checks its own eligibility; an active scene is only an opportunity.
     .task(id: AppShellPresentation(state: startup.state)) {
       if scenePhase == .active, let app = startup.state.preparedApp {
         app.recordsMaintenance.launchOpportunity()
-        app.recipeSpotlight?.refresh(app.libraryModel)
       }
     }
   }

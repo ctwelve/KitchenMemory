@@ -344,7 +344,12 @@ The actions run in the app process and require
 Find and Import can run in the background where the system permits it. A
 locked or unavailable library is not an empty result, and an unattended
 workflow does not bypass the local unlock requirement. Entity suggestions do
-not enumerate private content before the action runs. After authentication,
+not enumerate private content before the action runs. A known account change
+or failed Kitchen ownership reconciliation suspends integration access until
+the owner is revalidated. An import already waiting for a page cannot retain
+or publish that page after losing its original ownership validation. A cached
+owner may still authorize offline access when the owner remains valid.
+After authentication,
 Find results are available to the user's subsequent Shortcut steps. Kitchen
 Memory does not relay them to a service.
 
@@ -356,9 +361,18 @@ indexed, and source links are not opened by indexing. The searchable identity
 is the Recipe's stable UUID, so duplicate titles are independent and a stale
 result cannot substitute another Recipe. The index reconciles changes from
 authoring, deletion, reset, and external-store refreshes. A temporarily
-unreadable library is not treated as deleted. On iPhone and iPad the named
-index uses complete data protection. System indexing and result availability
-are asynchronous and remain subject to platform and user search settings.
+unreadable library preserves the existing projection while its owner remains
+validated. Startup, failed store ownership reconciliation, and unavailable
+account verification retire the app's Recipe search domain. The app discards
+queued snapshots and finishes any in-flight index operation before clearing
+that domain. A rebuild requires both a validated current owner and successful
+domain cleanup. The next activation or valid store refresh can retry a failed
+clear. Cloud-capable builds verify the current account for indexing, even when
+the local library remains available through a cached owner. On iPhone and
+iPad the named index uses complete data protection. System indexing and
+result availability are asynchronous and remain subject to platform and user
+search settings. The app handles an account change while it is stopped at the
+next preparation opportunity.
 
 Native acceptance should exercise a cold offline Find, an unavailable library,
 an actual locked-device invocation, opening through a draft veto, and rerunning

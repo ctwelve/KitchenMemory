@@ -198,12 +198,10 @@ final class CookingSessionDelivery {
         }
         // Navigation happens later in the report consumer. A window veto there
         // cannot roll back acceptance or put this retired identity back in the FIFO.
-        if case .accepted(let session) = resolution {
-          applyDraftAcceptance(for: pending, session: session)
-        }
+        let applied = applyAcceptanceEffects(resolution, for: pending)
         outbox.retireHead()
         persistCommands()
-        events.append(.resolved(pending, resolution))
+        events.append(.resolved(pending, applied))
       } catch let error as RecipeComponentError {
         guard case .start = pending else {
           events.append(.failed(pending, .unavailable))
@@ -220,6 +218,15 @@ final class CookingSessionDelivery {
         }
         persistCommands()
       } catch let error as CookingSessionLogicError {
+        if case .start = pending, [.recipeNotFound, .recipeRevisionNotFound].contains(error) {
+          // Retained-root lookup has already succeeded. These failures prove
+          // admission never attempted a write, even after a parked Start was retried.
+          outbox.retireHead()
+          waitingComponentStarts.append(pending)
+          persistCommands()
+          events.append(.waitingComponentStart(pending.sessionID))
+          continue
+        }
         events.append(.failed(pending, .command(error)))
         return events
       } catch {
@@ -283,16 +290,31 @@ final class CookingSessionDelivery {
   private func persistCommands() {
     store.deliveryState = .init(pendingCommands: outbox.commands, waitingComponentStarts: waitingComponentStarts)
   }
+}
 
-  private func applyDraftAcceptance(for pending: PendingCookingSessionCommand,
-                                    session: CookingSessionProjection) {
+private extension CookingSessionDelivery {
+  func applyAcceptanceEffects(_ resolution: PendingCookingSessionResolution,
+                              for pending: PendingCookingSessionCommand) -> PendingCookingSessionResolution {
+    guard case let .accepted(session) = resolution else { return resolution }
+    applyDraftAcceptance(for: pending, session: session)
+    guard case let .continueSessionWithPhotos(_, transfer) = pending else { return resolution }
+    do {
+      try completePhotoTransfer(transfer, into: session)
+      return resolution
+    } catch {
+      return .acceptedPhotoContinuationAwaitingFiles
+    }
+  }
+
+  func applyDraftAcceptance(for pending: PendingCookingSessionCommand, session: CookingSessionProjection) {
     switch pending {
     case let .submitEntry(_, sessionID, _, text, target):
       guard pending.hasAcceptedEntry(in: session),
             let draft = entryDrafts.first(where: { $0.sessionID == sessionID }),
             draft.text == text, draft.target == target else { return }
       removeDraft(for: sessionID)
-    case let .continueSession(destinationID, sourceID, _):
+    case let .continueSession(_, sourceID, _), let .continueSessionWithPhotos(sourceID, _):
+      let destinationID = pending.sessionID
       guard let draft = entryDrafts.first(where: { $0.sessionID == sourceID }) else { return }
       let target = draft.target.flatMap { sourceTarget in
         session.snapshot.continuationBaseline?.targetMappings.first {
@@ -303,7 +325,8 @@ final class CookingSessionDelivery {
       entryDrafts.append(.init(sessionID: destinationID, text: draft.text, target: target))
       store.entryDrafts = entryDrafts
     case .start, .stop, .resume, .progress, .replaceWorkingScale, .reviseEntry,
-         .retargetEntry, .withdrawEntry, .revisePhoto, .withdrawPhoto, .setOutcome, .clearOutcome, .finish,
+         .retargetEntry, .withdrawEntry, .revisePhoto, .withdrawPhoto, .resolvePhotoConflict,
+         .setOutcome, .clearOutcome, .finish,
          .delete, .restore, .resolveClosure:
       break
     }

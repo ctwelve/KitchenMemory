@@ -5,18 +5,6 @@
 import Foundation
 import UndoKit
 
-/// A provenance note for text copied into an immutable parent Revision.
-/// This is not a component link, runtime dependency, or retention pin.
-public struct RecipeComponentMergeSource: Codable, Equatable, Sendable {
-  public let recipeID: Recipe.ID
-  public let revisionID: RecipeRevision.ID
-  public let revisionNumber: Int
-  public let title: String
-  public let source: RecipeSource?
-  public let quantity: RecipeYield
-  public let multiplier: RationalQuantity
-}
-
 /// Every directly maintained parent and the exact authored component uses to be copied.
 public struct RecipeComponentMergePreview: Identifiable, Sendable {
   public struct Parent: Identifiable, Sendable {
@@ -77,12 +65,6 @@ struct RecipeComponentMergeWitness: Codable, Equatable, Sendable {
 
 func mergeRevisionID(planID: UUID, recipeID: Recipe.ID) -> RecipeRevision.ID {
   .init(rawValue: derivedID(namespace: planID, kind: "merged-parent", source: recipeID.rawValue))
-}
-
-@MainActor
-public protocol RecipeComponentMergeHistoryRepository: RecipeOrganizationHistoryRepository {
-  func previewComponentMerge(_ component: Recipe.ID, in scope: RecipeOrganizationHistoryScope)
-    throws -> RecipeComponentMergePreview
 }
 
 extension RecipeOrganizationHistoryChange {

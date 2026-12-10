@@ -265,10 +265,8 @@ struct CookingSessionView: View {
 
   private func discardPhotoWorkBeforeFinish() {
     guard canDiscardPhotoWorkBeforeFinish else { return }
-    let batches = currentPhotoBatches
     do {
-      for batch in batches { try model.delivery.photoStore?.remove(batch.id) }
-      model.delivery.reloadPhotoStaging()
+      try model.delivery.discardPhotoWork(currentPhotoBatches.map(\.id))
       if !model.delivery.photoDeliveryFailed { requestFinish() }
     } catch { model.present(.read) }
   }

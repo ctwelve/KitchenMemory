@@ -58,6 +58,13 @@ accepted attachments automatically. A transferred photo can name only the
 Continuation’s verified source Session. Recipe copies, if requested independently,
 need their own authorized media owner and do not transfer Session ownership.
 
+Choosing a Continuation freezes its identity, start time and replacement
+attachment batch identity in the staging manifest before attempting the root
+write. If the root succeeds but moving local work fails, retry and relaunch use
+that same Continuation. A stale picker callback cannot recreate staging after
+the explicit reset that invalidated its import token. A remote Finish does not
+invalidate a legitimate pending selection.
+
 For a Stopped Session, the attachment choice explicitly says **Resume and Attach
 Photos**. It resumes the same cook before accepting any attachment, then returns
 to the remaining Finish decisions. A failed or uncertain delivery retains the
@@ -69,6 +76,7 @@ remote Finish. Local Finish warns before discarding it; returning allows the
 person to Save while the Session is editable. If the photo is no longer
 editable, the window retains the exact text for Copy or explicit Discard.
 Saving an earlier submission never clears newer typing entered during delivery.
+That includes typing back to the value displayed before the submission.
 
 ## Undo and retention
 
@@ -86,6 +94,14 @@ step as an ordinary gallery addition. Undo removes that gallery membership while
 retaining the Finished Session reference and its exact bytes. Redo restores the
 same gallery photo; neither direction changes the source Session.
 
+Concurrent edits to one photo require an explicit choice of a reviewed version
+or withdrawal. Resolution records the exact competing photo frontier and refuses
+an unseen newer version. A Stopped cook must Resume before resolving. Resolution
+is outside ordinary Undo and retires the preceding chain, preserving the prior
+Facts and byte ownership. A Finish definitively refused for these conflicts is
+retired so it cannot block resolution; the person must request Finish again.
+An uncertain write remains pending.
+
 Session withdrawal, Delete and history rotation do not reclaim accepted payloads.
 There is no general asset collector in this slice. A future collector must prove
 that no retained Session, Recipe revision, draft or history reference owns the
@@ -98,5 +114,4 @@ reopened attachment, delayed payloads, partial staging, pending Continuation,
 batch replay, receipt loss and external interference. A signed native walkthrough
 still needs to exercise camera permissions, real pickers, accessibility, command
 priority and cross-device synchronization before release acceptance. Competing
-photo revisions are surfaced as conflicts, with no dedicated photo conflict
-resolution editor in this slice.
+photo revisions retain all versions until explicit conflict resolution.
