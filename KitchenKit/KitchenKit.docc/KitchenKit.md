@@ -155,6 +155,28 @@ overrides, manual-review choices, and arithmetic failures have explicit reasons
 for retaining their authored amounts. Scaling does not infer units or convert
 a textual yield into a numeric one.
 
+### Prepare working amounts for an Active Session
+
+Use ``CookingSessionProjection/workingScale(replacingAmountsWith:)`` to prepare
+a complete replacement from the immutable Execution Snapshot. Pass an absolute
+``RecipeScale`` using one of the authored numeric yield bases. For a range,
+pass the cook's selected endpoint. The accepted working yield and exact factor
+together retain that basis across reopening. For a missing or nonnumeric
+yield, use a base of one to express the factor. The resulting replacement
+contains no serving yield. Start captures the authored yield when no explicit
+scale is supplied and requires an authored numeric basis for an explicit scale.
+
+Each pinned component occurrence uses its own captured multiplier. Fixed,
+textual, and manual-review quantities keep their authored amounts. Package
+sizes, units, and cooking instructions remain in the snapshot. An arithmetic
+failure or competing ingredient choices prevents preparation of a replacement.
+
+Pass a changed proposal to ``RecipeOrganizationHistory`` when the Session has
+one agreed prior working scale. Undo and Redo restore whole values with fresh
+Facts. For a working-scale conflict, use ``CookingSessions/perform(_:)`` with the
+explicit resolution and the observed conflict IDs. Clients own editing,
+confirmation, and command delivery.
+
 ### Preparation, acceptance, and transport
 
 Recipe Save, Selection, Folder, Tag, and Cooking Session commands carry stable

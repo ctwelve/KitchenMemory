@@ -8,9 +8,6 @@ import KitchenKit
 @MainActor
 protocol CookingSessionServing {
   func history() throws -> CookingSessionHistoryRead
-  func sessions() throws -> [SessionProjectionResult]
-  func sessions(for recipeID: Recipe.ID) throws -> [SessionProjectionResult]
-  func finishedSessions(limit: Int) throws -> [SessionProjectionResult]
   func unresolvedDeletionIDs(for sessionID: CookingSession.ID) throws -> [SessionDeletion.ID]
   func acceptedHistoryDisposition(_ id: UUID, sessionID: CookingSession.ID, deleting: Bool,
                                   observedDeletionIDs: [SessionDeletion.ID]) throws -> Bool
@@ -52,12 +49,4 @@ extension CookingSessionServing {
 
   func acceptedHistoryEntrySubmission(_ id: SessionEntry.ID, sessionID: CookingSession.ID,
                                       text: String, target: SessionProgressTarget?) throws -> Bool { false }
-
-  func finishedSessions(limit: Int) throws -> [SessionProjectionResult] {
-    guard limit > 0 else { return [] }
-    return Array(try sessions().filter { result in
-      guard case let .session(session) = result else { return false }
-      return session.lifecycle == .finished
-    }.prefix(limit))
-  }
 }

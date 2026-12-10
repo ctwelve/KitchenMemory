@@ -23,7 +23,7 @@ struct RecipeSessionReferencesSection: View {
             let incorporated = draft.containsGalleryPhoto(from: photo)
             VStack(alignment: .leading, spacing: 8) {
               SessionObservationPhotoLabel(photo: photo.photo, snapshot: group.snapshot,
-                sessionID: group.source.sessionID, sessions: context.sessions, retainedJPEG: photo.jpeg)
+                sessionID: group.source.sessionID, sessions: context.sessions, retainedPhoto: photo)
               Button(.sessionObservationAddPhoto, systemImage: "photo.badge.plus") {
                 incorporate(photo, from: group.id, context: context)
               }
