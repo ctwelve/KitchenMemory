@@ -63,9 +63,10 @@ final class CookingReaderEnvironmentTests: XCTestCase {
     XCTAssertEqual(secondCollection.timers.first?.status(at: origin.addingTimeInterval(12)), .paused(50))
 
     let isolatedScopes = [
-      LocalCookingWorkScope(ownerID: .init(rawValue: "other-owner"), storeID: "primary", kitchenID: kitchen, baseURL: root),
+      LocalCookingWorkScope(ownerID: .init(rawValue: "other-owner"), storeID: "primary",
+                            kitchenID: kitchen, baseURL: root),
       LocalCookingWorkScope(ownerID: owner, storeID: "other", kitchenID: kitchen, baseURL: root),
-      LocalCookingWorkScope(ownerID: owner, storeID: "primary", kitchenID: .init(), baseURL: root)
+      LocalCookingWorkScope(ownerID: owner, storeID: "primary", kitchenID: .init(), baseURL: root),
     ]
     for scope in isolatedScopes {
       let isolated = try AppRuntime.testing(.init(library: .empty,
@@ -86,8 +87,9 @@ final class CookingReaderEnvironmentTests: XCTestCase {
       appeared.fulfill()
     }.modifier(CookingTimerHost(timers: app.cookingTimers))))
     await fulfillment(of: [appeared], timeout: 3)
-    do { return (window, try XCTUnwrap(captured)) }
-    catch {
+    do {
+      return (window, try XCTUnwrap(captured))
+    } catch {
       window.close()
       throw error
     }

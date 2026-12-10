@@ -164,11 +164,14 @@ final class CookingTimersTests: XCTestCase {
       }
 
       guard case let .session(finished)? = try app.cookingSessions.session(id: session.id) else {
-        return XCTFail("Expected the accepted Finished Session")
+        XCTFail("Expected the accepted Finished Session")
+        return
       }
       XCTAssertEqual(finished.lifecycle, .finished)
       let remaining = Set(timers.timers.map(\.id))
-      XCTAssertEqual(remaining, choice == .keepRunning ? [active, paused, elapsed, unrelated] : [paused, elapsed, unrelated])
+      var expected = Set([paused, elapsed, unrelated])
+      if choice == .keepRunning { expected.insert(active) }
+      XCTAssertEqual(remaining, expected)
     }
   }
 
