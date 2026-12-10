@@ -287,6 +287,7 @@ struct CookingSessionView: View {
     pendingTimerFinish = nil
     guard canFinish, model.currentSession?.id == session.id else { return }
     guard photoCaptions?.permitsFinish(session.id) != false else { return }
+    guard model.delivery.canBeginExclusiveWork(), currentPhotoBatches.isEmpty else { return }
     if cancelRunning, timers?.cancelRunning(sessionID: session.id.rawValue) == false { return }
     performFinish(action)
   }

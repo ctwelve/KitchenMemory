@@ -305,10 +305,10 @@ extension OrganizationHistoryRegistry {
     RecipeOrganizationHistory(repository: repository, drafts: libraryModel?.drafts,
       plannedCooks: plannedCooks, smartFolders: smartFolders?.service,
       photoStaging: sessionModel?.delivery.photoStore, sessionAdmission: { [weak self] id in
-        guard let self, let pending = try? pendingSessionHistory() else { return false }
-        return sessionModel?.pendingCommands.contains(where: { $0.sessionID == id }) != true
-          && self.sessionModel?.delivery.photoBatches.contains { $0.sessionID == id && $0.phase == .approved } != true
-          && !pending.contains { $0.key != sceneID && $0.value == id }
+        guard let self else { return false }
+        if let delivery = sessionModel?.delivery { return delivery.admitsHistory(for: id, in: sceneID) }
+        guard let pending = try? pendingSessionHistory() else { return false }
+        return !pending.contains { $0.key != sceneID && $0.value == id }
       }, ownerAdmission: ownerAdmission)
   }
 
@@ -321,13 +321,9 @@ extension OrganizationHistoryRegistry {
         $0.busy || $0.history.session?.status.phase == .busy
       }
     }
-    model.delivery.pendingHistorySessions = { [weak self] in
-      guard let self, let pending = try? self.pendingSessionHistory() else { return [] }
-      return Set(pending.values)
-    }
-    model.delivery.historyRecoveryUnavailable = { [weak self] in
-      guard let self else { return true }
-      do { _ = try self.pendingSessionHistory(); return false } catch { return true }
+    model.delivery.readPendingHistory = { [weak self] in
+      guard let self else { throw RecipeOrganizationHistoryError.invalidScope }
+      return try self.pendingSessionHistory()
     }
     model.delivery.retryRetainedHistory = { [weak self] in
       Task { await self?.recoverRetainedSessionHistory() }
@@ -344,16 +340,17 @@ extension OrganizationHistoryRegistry {
 
   /// Recovery is independent of presentation availability; disposal never revives Undo.
   func recoverRetainedSessionHistory(discardRejected: Bool = false) async {
-    guard nativeOwnerIsAdmitted, !recoveringSessionHistory else { return }
+    let recovery = ownerAdmission(for: nil)
+    guard recovery.isAdmitted, !recoveringSessionHistory, sessionModel?.delivery.historyInFlight != true else { return }
     recoveringSessionHistory = true
     defer { recoveringSessionHistory = false }
     do {
       let sceneIDs = discardRejected ? rejectedSessionScenes : Set(try pendingSessionHistory().keys)
       for sceneID in sceneIDs {
-        guard nativeOwnerIsAdmitted else { return }
+        guard recovery.isAdmitted else { return }
         try await recoverScene(sceneID, discardRejected: discardRejected)
       }
-      guard nativeOwnerIsAdmitted else { return }
+      guard recovery.isAdmitted else { return }
       refreshSessions()
       recoveringSessionHistory = false
       if try pendingSessionHistory().isEmpty { sessionModel?.retryPendingCommands() }
@@ -366,9 +363,7 @@ extension OrganizationHistoryRegistry {
     let admission = ownerAdmission(for: nil)
     await presentations[sceneID]?.disconnect()
     guard await admission.waitUntilAdmitted() else { return }
-    let history = RecipeOrganizationHistory(repository: repository, drafts: libraryModel?.drafts,
-      plannedCooks: plannedCooks, smartFolders: smartFolders?.service,
-      photoStaging: sessionModel?.delivery.photoStore, ownerAdmission: admission)
+    let history = makeSceneHistory(sceneID, ownerAdmission: admission)
     let scope = RecipeOrganizationHistoryScope(ownerID: ownerID, storeID: storeID,
       kitchenID: kitchenID, logicalSceneID: sceneID)
     let url = directory.appendingPathComponent(generation.uuidString).appendingPathComponent(sceneID.uuidString)
@@ -379,9 +374,9 @@ extension OrganizationHistoryRegistry {
       var recoveryResult: HistorySubmissionResult?
       if discardRejected { try await history.discardRejectedCompensation() } else {
         recoveryResult = try await history.retryPending()
-        if nativeOwnerIsAdmitted { recoveryResult = await history.reconcile() ?? recoveryResult }
+        if admission.isAdmitted { recoveryResult = await history.reconcile() ?? recoveryResult }
       }
-      guard nativeOwnerIsAdmitted else { await history.close(); return }
+      guard admission.isAdmitted else { await history.close(); return }
       if history.canDiscardRejectedCompensation { rejectedSessionScenes.insert(sceneID) } else {
         rejectedSessionScenes.remove(sceneID)
       }
@@ -393,7 +388,8 @@ extension OrganizationHistoryRegistry {
       let settled = history.pendingSessionID == nil && !history.hasPendingCompensation
         && history.session?.status.phase == .ready && history.session?.status.issue == nil
       await history.close()
-      if !FileManager.default.fileExists(atPath: disposed.path), let presentation = presentations[sceneID] {
+      if admission.isAdmitted, !FileManager.default.fileExists(atPath: disposed.path),
+         let presentation = presentations[sceneID] {
         switch recoveryResult {
         case nil, .accepted, .rejected:
           if settled { presentation.failed = false }
@@ -410,11 +406,19 @@ extension OrganizationHistoryRegistry {
 
   /// Read durable barriers even when their owning scene has not been opened.
   private func pendingSessionHistory() throws -> [UUID: CookingSession.ID] {
+    guard !unavailable, storeRefresh == nil || storeRefresh?.validatedOwnerEpoch != nil else {
+      throw RecipeOrganizationHistoryError.invalidScope
+    }
     let root = directory.appendingPathComponent(generation.uuidString, isDirectory: true)
-    guard FileManager.default.fileExists(atPath: root.path) else { return [:] }
+    let scenes: [URL]
+    do {
+      scenes = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil,
+                                                           options: .skipsHiddenFiles)
+    } catch let error as CocoaError where [.fileReadNoSuchFile, .fileNoSuchFile].contains(error.code) {
+      return [:]
+    }
     var result: [UUID: CookingSession.ID] = [:]
-    for scene in try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil,
-                                                            options: .skipsHiddenFiles) {
+    for scene in scenes {
       guard let id = UUID(uuidString: scene.lastPathComponent) else { continue }
       let scope = RecipeOrganizationHistoryScope(ownerID: ownerID, storeID: storeID,
         kitchenID: kitchenID, logicalSceneID: id)

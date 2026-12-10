@@ -155,9 +155,7 @@ extension CookingSessionPresentationModel {
 
   @discardableResult
   func finishDiscardingCurrentEntryDraft() -> Bool {
-    guard !hasPendingDeliveryWork, !hasCurrentPhotoDraft else { return false }
-    discardCurrentEntryDraft()
-    return finishCurrentSession()
+    finishCurrentSession(discardingDraft: true)
   }
 
   @discardableResult
@@ -169,7 +167,7 @@ extension CookingSessionPresentationModel {
 
   @discardableResult
   func copyCurrentEntryDraftAndFinish(using copy: (String) -> Bool) -> Bool {
-    guard !hasPendingDeliveryWork, !hasCurrentPhotoDraft else { return false }
+    guard delivery.canBeginExclusiveWork(), !hasCurrentPhotoDraft else { return false }
     guard let draft = currentEntryDraft, copy(draft.text) else {
       present(.clipboard)
       return false

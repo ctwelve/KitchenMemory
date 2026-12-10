@@ -31,9 +31,7 @@ extension CookingSessionPresentationModel {
 
   /// Delivery is globally ordered: another Session's unsaved work also blocks Finish.
   var hasPendingDeliveryWork: Bool {
-    !pendingCommands.isEmpty || delivery.historyInFlight || delivery.historyRecoveryUnavailable()
-      || !delivery.pendingHistorySessions().isEmpty || delivery.pendingHistoryPublication != nil
-      || delivery.otherHistoryDeliveryInFlight() || delivery.hasApprovedPhotoWork
+    !delivery.canBeginExclusiveWork()
   }
 
   var finishBlockedByEarlierWork: Bool {
@@ -61,7 +59,7 @@ extension CookingSessionPresentationModel {
   @discardableResult
   func resumeToEditCurrentEntryDraft(origin: UUID? = nil) -> Bool {
     guard let session = currentSession, session.lifecycle == .stopped,
-          !hasPendingDeliveryWork else { return false }
+          delivery.canBeginExclusiveWork() else { return false }
     return submitCommand {
       let factID = SessionFact.ID()
       self.pendingEntryComposerResumes[factID] = PendingEntryComposerResume(sessionID: session.id, origin: origin)
