@@ -5,39 +5,19 @@ recipe library and cooking companion.
 
 ## Overview
 
-Start at the source-root `KitchenMemoryApp.swift`. `Interface/` collects the
-application's callable preference, Cooking Session, and sample catalog contracts;
-`Modules/` contains the corresponding presentation and native implementation.
-`Resources/` owns bundled assets, catalogs, and platform configuration. Internal
-contracts remain internal; these folders do not create separate Swift modules.
+Follow ``KitchenMemoryApp`` through ``AppStartupCoordinator`` and ``AppRuntime``
+to ``PreparedApp``. The app owns SwiftUI presentation, platform adapters and
+composition. KitchenKit owns presentation-independent product operations.
+`Interface/` groups app contracts, `Modules/` holds implementations and
+`Resources/` contains assets, catalogs and platform configuration.
 
-
-KitchenMemory is the presentation and application-composition layer. It owns
-the SwiftUI experience, platform adapters, preferences, localized resources,
-and bundled sample content. Presentation-independent concepts and product
-operations live in the `KitchenKit` framework.
-
-For a first safari through the source, follow the runtime from
-``KitchenMemoryApp`` to ``AppStartupCoordinator``, then through ``AppRuntime``
-to ``PreparedApp``. Once preparation succeeds, ``ContentView`` presents two
-observable projections: ``RecipeLibraryModel`` for maintained recipes and
-``CookingSessionPresentationModel`` for cooking activity and history.
-Its app-owned ``CookingSessionDelivery`` owns pending command storage, ordered
-retry, and acceptance-required Entry draft effects. Presentation consumes
-results and owns navigation and dialogs.
-
-```text
-KitchenMemoryApp
-└── AppStartupCoordinator
-    └── AppRuntime
-        └── PreparedApp
-            ├── RecipeLibraryModel
-            └── CookingSessionPresentationModel
-```
-
-Views should translate these projections into native presentation. They should
-not reconstruct domain truth, coordinate persistence transactions, or infer
-Cooking Session lifecycle from process state.
+| Task | Start with |
+| --- | --- |
+| Browse Recipes or Session history | ``ContentView``, ``RecipeLibraryModel`` and ``CookingSessionPresentationModel`` |
+| Trace pending commands, ordered retry or Entry draft effects | ``CookingSessionDelivery`` |
+| Plan a cook or shop for ingredients | `PlannedCookSheet` and the `PlannedCooks` service |
+| Follow Undo and Redo in the initiating window | `OrganizationHistoryPresentation` |
+| Trace system requests or the local search index | `RecipeAppIntents.swift`, `RecipeIntegrationRuntime` and `RecipeSpotlight` |
 
 ### Where the caller lives
 
@@ -146,16 +126,12 @@ can remain recoverable even after its impossible command identity is cleared.
 
 ### Follow external changes back into values
 
-SwiftData manages storage and CloudKit transport. The app receives store-change
-and account-status signals through platform adapters. The store-change path
-reconciles Kitchen ownership, refreshes repository reads, and reloads retained
-library and Session projections on the main actor. It never passes managed
-records into views or treats a notification as proof of global convergence.
-
-To understand a refreshed screen, follow `makePersistentStoreChangeObserver`
-and `performExternalStoreRefresh` into the models' reload methods. Their
-resulting values determine presentation. The framework notification tells us
-to look again; KitchenKit's evidence classification tells us what can be shown.
+Follow `makePersistentStoreChangeObserver` into `AppStoreRefresh.perform()`.
+Owner admission and Kitchen reconciliation gate the refresh.
+`performExternalStoreRefresh` reloads the library, refreshes the Session read
+context and reloads Session presentation. The same pass refreshes Smart Folders
+and Spotlight and requests history reconciliation. A notification prompts a
+fresh read. KitchenKit classifies the evidence available on this device.
 
 ### Framework references
 

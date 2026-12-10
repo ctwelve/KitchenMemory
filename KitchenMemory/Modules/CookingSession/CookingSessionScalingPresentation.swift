@@ -89,9 +89,15 @@ struct CookingSessionScalingGuidance {
       || hasUnchangedAmount)
   }
 
+  func ingredientIsNonOriginal(_ ingredient: SessionIngredient) -> Bool {
+    isNonOriginal || session.snapshot.components.contains {
+      $0.id == ingredient.componentID && $0.relativeScale != .init(numerator: 1)
+    }
+  }
+
   func ingredientStatus(for ingredient: SessionIngredient) -> ScaledRecipeIngredient.Status {
     guard let scale = selection.scale else { return .unchangedArithmeticFailure }
-    return ingredient.value.scaled(using: scale).status
+    return session.snapshot.scaledIngredient(ingredient, using: scale).status
   }
 }
 
@@ -106,5 +112,81 @@ extension CookingSessionPresentationModel {
     var preference = readingPreference(for: session)
     preference.hasDismissedScalingExplanation = true
     saveReadingPreference(preference)
+  }
+}
+
+extension CookingSessionPresentationModel {
+  @discardableResult
+  func replaceWorkingScale(with scale: RecipeScale, history: OrganizationHistoryPresentation? = nil) -> Bool {
+    guard let session = currentSession, session.lifecycle == .active,
+          let proposed = workingScale(for: session.snapshot, scale: scale),
+          let replacement = session.workingScale(retainingChoicesWith: proposed)
+    else { return false }
+    return submitAlternativeOrScale(replacement, for: session, history: history)
+  }
+
+  @discardableResult
+  func chooseAlternative(
+    _ option: RecipeIngredient.ID?, in group: IngredientAlternative.ID,
+    history: OrganizationHistoryPresentation? = nil
+  ) -> Bool {
+    guard let session = currentSession, session.lifecycle == .active,
+          let replacement = session.workingScale(choosing: option, in: group) else { return false }
+    return submitAlternativeOrScale(replacement, for: session, history: history)
+  }
+
+  @discardableResult
+  func keepAlternativeVersion(_ candidate: SessionWorkingScale, from frontier: SessionConflict) -> Bool {
+    guard let session = currentSession, session.lifecycle == .active,
+          let replacement = session.workingScale(keeping: candidate, from: frontier) else { return false }
+    return submitAlternativeOrScale(replacement, for: session, history: nil)
+  }
+
+  private func submitAlternativeOrScale(
+    _ replacement: SessionWorkingScale, for session: CookingSessionProjection, history: OrganizationHistoryPresentation?
+  ) -> Bool {
+    guard session.workingScale != replacement else { return true }
+    // A conflict has no single invertible prior value and uses the durable command route.
+    if let history, session.workingScale != nil {
+      return delivery.submitHistoryScale(replacement, sessionID: session.id, history: history)
+    }
+    return submitIndependentCommand(.replaceWorkingScale(
+      factID: SessionFact.ID(),
+      sessionID: session.id,
+      authoredAt: now(),
+      scale: replacement,
+      observedConflict: session.workingScaleConflictIDs
+    ))
+  }
+
+  private func workingScale(
+    for snapshot: ExecutionSnapshot,
+    scale: RecipeScale
+  ) -> SessionWorkingScale? {
+    let bases = snapshot.baseYield?.scalingBases ?? []
+    if bases.isEmpty {
+      guard scale.baseYield == RationalQuantity(numerator: 1) else { return nil }
+    } else {
+      guard bases.contains(where: { $0.quantity == scale.baseYield }) else { return nil }
+    }
+    var workingYield = bases.isEmpty ? nil : snapshot.baseYield
+    workingYield?.quantity = QuantityExpression(kind: .exact, lowerBound: scale.workingYield)
+    let ingredients = snapshot.ingredientSections.flatMap(\.ingredients)
+    var quantities: [SessionIngredientQuantity] = []
+    for ingredient in ingredients where ingredient.value.quantity != nil {
+      let scaled = snapshot.scaledIngredient(ingredient, using: scale)
+      guard scaled.status != .unchangedArithmeticFailure,
+            let quantity = scaled.ingredient.quantity
+      else { return nil }
+      quantities.append(SessionIngredientQuantity(
+        ingredientID: ingredient.id,
+        quantity: quantity
+      ))
+    }
+    return SessionWorkingScale(
+      workingYield: workingYield,
+      exactScale: scale.multiplier,
+      quantities: quantities
+    )
   }
 }

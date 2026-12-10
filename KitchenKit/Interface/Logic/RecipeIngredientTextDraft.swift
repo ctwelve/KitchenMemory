@@ -171,14 +171,7 @@ public struct RecipeIngredientTextDraft: Codable, Equatable, Sendable {
       $0.id == $1.id && $0.title == $1.title && $0.ingredients.map(\.id) == $1.ingredients.map(\.id)
     }
     if sameStructure {
-      var updated = self
-      let ingredients = Dictionary(uniqueKeysWithValues: sections.flatMap(\.ingredients).map { ($0.id, $0) })
-      for index in updated.lines.indices {
-        guard let previous = updated.lines[index].ingredient, let value = ingredients[previous.id],
-              currentIngredients[previous.id] != value else { continue }
-        updated.lines[index].incorporate(value)
-      }
-      return updated
+      return incorporatingFieldAdjustments(sections, previous: currentIngredients)
     }
     var ingredientLines: [RecipeIngredient.ID: Line] = [:]
     var sectionLines: [IngredientSection.ID: Line] = [:]
@@ -199,13 +192,95 @@ public struct RecipeIngredientTextDraft: Codable, Equatable, Sendable {
         updated.lines[index] = previous
       } else if let sectionID = replacement.sectionID,
                 var previous = sectionLines[sectionID] {
-        previous.source = replacement.source
-        previous.interpretedSource = replacement.source
-        previous.sectionTitle = replacement.sectionTitle
+        if previous.sectionTitle != replacement.sectionTitle {
+          previous.source = replacement.source
+          previous.interpretedSource = replacement.source
+          previous.sectionTitle = replacement.sectionTitle
+        }
         updated.lines[index] = previous
       }
     }
+    updated.retainUnrepresentedLines(from: self, visibleIngredients: Set(currentIngredients.keys))
     return updated
+  }
+
+  private func incorporatingFieldAdjustments(
+    _ sections: [IngredientSection], previous: [RecipeIngredient.ID: RecipeIngredient]
+  ) -> Self {
+    var updated = self
+    let ingredients = Dictionary(uniqueKeysWithValues: sections.flatMap(\.ingredients).map { ($0.id, $0) })
+    for index in updated.lines.indices {
+      guard let id = updated.lines[index].ingredient?.id, let value = ingredients[id], previous[id] != value else {
+        continue
+      }
+      updated.lines[index].incorporate(value)
+    }
+    return updated
+  }
+
+  /// Blank and whitespace-only text sometimes has no structured row yet. Keep
+  /// those authored lines beside the next surviving line, or at the end.
+  private mutating func retainUnrepresentedLines(from previous: Self, visibleIngredients: Set<RecipeIngredient.ID>) {
+    guard previous.lines.count != 1 || previous.lines[0].ingredient != nil || !previous.lines[0].source.isEmpty
+    else { return }
+    let surviving = Set(lines.map(\.id))
+    var unrepresented: [UUID?: [Line]] = [:]
+    var following: UUID?
+    for line in previous.lines.reversed() {
+      if surviving.contains(line.id) {
+        following = line.id
+      } else if line.sectionID == nil, !(line.ingredient.map { visibleIngredients.contains($0.id) } ?? false) {
+        unrepresented[following, default: []].append(line)
+      }
+    }
+    guard !unrepresented.isEmpty else { return }
+    if lines.count == 1, lines[0].ingredient == nil, lines[0].sectionID == nil, lines[0].source.isEmpty {
+      lines = []
+    }
+    lines = lines.flatMap { line in Array(unrepresented[line.id, default: []].reversed()) + [line] }
+      + Array(unrepresented[nil, default: []].reversed())
+  }
+
+  /// The text line representing an ingredient with this stable identity.
+  public func ingredientLine(_ id: RecipeIngredient.ID) -> Line? {
+    lines.first { $0.sectionID == nil && $0.ingredient?.id == id }
+  }
+
+  func historyLines(for section: IngredientSection) -> [Line] {
+    let ids = Set(section.ingredients.map(\.id))
+    return lines.filter { line in
+      if let sectionID = line.sectionID { return sectionID == section.id }
+      return line.ingredient.map { ids.contains($0.id) } ?? false
+    }
+  }
+
+  mutating func restoreHistoryLines(_ retained: [Line]) {
+    for line in retained {
+      guard let index = lines.firstIndex(where: {
+        if let section = line.sectionID { return $0.sectionID == section }
+        return $0.sectionID == nil && $0.ingredient?.id == line.ingredient?.id
+      }) else { continue }
+      lines[index] = line
+    }
+  }
+
+  /// Rebases an older native snapshot onto a structured change wholly in its
+  /// unedited suffix. A different root or suffix cannot safely share its ranges.
+  func rebasingHistorySuffix(
+    _ old: ArraySlice<Line>, to new: ArraySlice<Line>, previous: Self, current: Self
+  ) -> (document: Self, prefixLength: Int)? {
+    guard rootSectionID == previous.rootSectionID, retainsRootSection == previous.retainsRootSection,
+          lines.count >= old.count, lines.suffix(old.count).elementsEqual(old) else { return nil }
+    if current.rootSectionID != rootSectionID || current.retainsRootSection != retainsRootSection {
+      guard !sections.contains(where: { $0.id == rootSectionID }),
+            !current.sections.contains(where: { $0.id == current.rootSectionID }) else { return nil }
+    }
+    let prefix = lines.dropLast(old.count)
+    var document = current
+    document.lines = Array(prefix) + Array(new)
+    guard !document.lines.isEmpty else { return nil }
+    let length = prefix.reduce(0) { $0 + $1.source.utf16.count + 1 }
+    return (document, max(0, length - 1))
   }
 
   /// Explicitly accept the parser proposal or retain all precise fields for an edited line.

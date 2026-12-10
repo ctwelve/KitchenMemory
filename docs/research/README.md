@@ -16,9 +16,7 @@ live at fixed Git commits below; recheck their evidence before renewed adoption.
 
 ## Current design inputs
 
-- Localization ([planning #192](https://github.com/ctwelve/KitchenMemory/issues/192)): [global language support evidence and staged plan](global-language-expansion.md), with its [independent model review](global-language-independent-review.md). Locale selection and delivery remain separate; the shipping inventory is unchanged.
-
-- Undo ([delivery gate #204](https://github.com/ctwelve/KitchenMemory/issues/204)): [agreed operation policy](application-undo-policy.md), [native facilities](native-undo-facilities.md), [durable storage](durable-undo-storage.md).
+- Localization — [language study and review rubric](global-language-expansion.md), [qualification](../localization-expansion-qualification.md) and [sign-off](https://github.com/ctwelve/KitchenMemory/issues/205).
 - Managed storage: [CloudKit schema evolution](cloudkit-production-schema-evolution.md), [Cooking Session reconciliation facts](managed-cloudkit-session-reconciliation.md). These retain platform constraints and uncompleted service experiments.
 - Acquisition ([planning #196](https://github.com/ctwelve/KitchenMemory/issues/196)): [photographs and scans](recipe-photo-and-scan-acquisition.md), [privacy-preserving AI assistance](privacy-preserving-ai-assistance.md).
 - Portability ([planning #194](https://github.com/ctwelve/KitchenMemory/issues/194)): [Recipe documents and Kitchen archives](recipe-and-kitchen-interchange.md).
@@ -28,6 +26,8 @@ live at fixed Git commits below; recheck their evidence before renewed adoption.
 
 | Evidence in Git history | Current owner or outcome |
 | --- | --- |
+| [Undo operation matrix](https://github.com/ctwelve/KitchenMemory/blob/b36c3f63a2a017a59bad9fc5f0007971008134fb/docs/research/application-undo-policy.md), [native facilities](https://github.com/ctwelve/KitchenMemory/blob/b36c3f63a2a017a59bad9fc5f0007971008134fb/docs/research/native-undo-facilities.md) and [durable storage](https://github.com/ctwelve/KitchenMemory/blob/b36c3f63a2a017a59bad9fc5f0007971008134fb/docs/research/durable-undo-storage.md) | [ADR 0022](../adr/0022-shared-durable-undo-framework.md) owns policy and amendments. [UndoKit integration](../undokit-integration.md) covers implementation and recovery. |
+| [Language study](https://github.com/ctwelve/KitchenMemory/blob/b36c3f63a2a017a59bad9fc5f0007971008134fb/docs/research/global-language-expansion.md) and [independent review](https://github.com/ctwelve/KitchenMemory/blob/b36c3f63a2a017a59bad9fc5f0007971008134fb/docs/research/global-language-independent-review.md) | [Localization](../localization-architecture.md) owns the development inventory. The study preserves the original evaluation corpus and later-wave proposals. |
 | [Unified native app target](https://github.com/ctwelve/KitchenMemory/blob/ed91dc532235e0bd6c1571853c0ccb78eee62b66/docs/research/unified-multiplatform-app-target.md) | [ADR 0013](../adr/0013-unified-native-multiplatform-app-target.md) and [implementation architecture](../implementation-architecture.md) own the adopted target structure. |
 | [Swift tooling ecosystem survey](https://github.com/ctwelve/KitchenMemory/blob/ed91dc532235e0bd6c1571853c0ccb78eee62b66/docs/research/swift-tooling-ecosystem-survey.md) | [ADR 0014](../adr/0014-prefer-native-capabilities-and-evidence-based-dependencies.md) owns selection policy; [the inventory](../../DEPENDENCIES.md) owns adopted packages. Refresh the dated watchlist only for a concrete new requirement. |
 | [Alamofire retrieval comparison](https://github.com/ctwelve/KitchenMemory/blob/ed91dc532235e0bd6c1571853c0ccb78eee62b66/docs/research/alamofire-for-recipe-retrieval.md) | [Web import](../web-import.md) retains the bounded native transport contract. The comparison found no reason to add a networking dependency for the existing surface. |

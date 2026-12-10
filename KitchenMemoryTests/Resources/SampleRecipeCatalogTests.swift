@@ -82,7 +82,7 @@ final class SampleRecipeCatalogTests: XCTestCase {
     func testTunaNoodleHotdishVariantsCarryObservedTimings() throws {
         let reference = try XCTUnwrap(SampleRecipeCatalog.loadManifest().recipes.first)
 
-        for localeIdentifier in ["en-US", "en-GB", "fr-CA", "es-MX", "de-DE", "it-IT"] {
+        for localeIdentifier in try LocalizationPolicyFixture.load().locales {
             let variant = try XCTUnwrap(
                 reference.variant(preferredLanguages: [localeIdentifier])
             )
@@ -101,8 +101,12 @@ final class SampleRecipeCatalogTests: XCTestCase {
             "en-GB": "Kitchen Memory contributors",
             "de-DE": "Mitwirkende von Küchengedächtnis",
             "it-IT": "Collaboratori di Memoria di cucina",
+            "es-ES": "Colaboradores de Memoria de cocina",
             "es-MX": "Colaboradores de Memoria de cocina",
             "fr-CA": "Contributeurs de Mémoire de cuisine",
+            "ja-JP": "キッチンメモリーの貢献者",
+            "pt-BR": "Colaboradores do Memória de Cozinha",
+            "fr-FR": "Contributeurs de Mémoire de cuisine",
         ]
 
         for (localeIdentifier, expectedAuthor) in expectedAuthors {
@@ -198,21 +202,66 @@ final class SampleRecipeCatalogTests: XCTestCase {
         let reference = try XCTUnwrap(SampleRecipeCatalog.loadManifest().recipes.first)
 
         XCTAssertEqual(
-            reference.variant(preferredLanguages: ["fr-FR", "es-MX"])?.localeIdentifier,
+            reference.variant(preferredLanguages: ["fr-BE", "es-MX"])?.localeIdentifier,
             "fr-CA",
             "A same-language variant should win before a later exact preference."
         )
         XCTAssertEqual(reference.variant(preferredLanguages: ["en-GB"])?.localeIdentifier, "en-GB")
         XCTAssertEqual(reference.variant(preferredLanguages: ["en-AU"])?.localeIdentifier, "en-US")
         XCTAssertEqual(reference.variant(preferredLanguages: ["es-MX"])?.localeIdentifier, "es-MX")
-        XCTAssertEqual(reference.variant(preferredLanguages: ["ja-JP"])?.localeIdentifier, "en-US")
+        XCTAssertEqual(reference.variant(preferredLanguages: ["es-ES"])?.localeIdentifier, "es-ES")
+        XCTAssertEqual(reference.variant(preferredLanguages: ["fr-FR"])?.localeIdentifier, "fr-FR")
+        XCTAssertEqual(reference.variant(preferredLanguages: ["es-AR"])?.localeIdentifier, "es-MX")
+        XCTAssertEqual(reference.variant(preferredLanguages: ["ja-JP"])?.localeIdentifier, "ja-JP")
+        XCTAssertEqual(reference.variant(preferredLanguages: ["pt-PT"])?.localeIdentifier, "pt-BR")
+        XCTAssertEqual(reference.variant(preferredLanguages: ["fy-NL"])?.localeIdentifier, "en-US")
         XCTAssertEqual(reference.variant(preferredLanguages: [])?.localeIdentifier, "en-US")
+    }
+
+    func testEditionSelectionDoesNotDependOnManifestOrderOrInventFallbacks() {
+        let editions = ["fr-FR", "es-ES", "en-GB", "pt-BR", "ja-JP", "fr-CA", "es-MX", "en-US"].map {
+            LocalizedSampleRecipeReference(
+                localeIdentifier: $0, recipeID: Recipe.ID(), dataAssetName: $0, heroImageAssetName: nil
+            )
+        }
+        let cases: [([String], String)] = [
+            (["fr_FR"], "fr-FR"),
+            (["fr-BE", "es-ES"], "fr-CA"),
+            (["es-AR", "fr-FR"], "es-MX"),
+            (["es-ES"], "es-ES"),
+            (["en-AU"], "en-US"),
+            (["pt-PT"], "pt-BR"),
+            (["ja"], "ja-JP"),
+            (["fy-NL", "en-GB"], "en-GB"),
+            (["fy-NL"], "en-US"),
+            ([], "en-US"),
+        ]
+        for variants in [editions, Array(editions.reversed())] {
+            let family = SampleRecipeReference(familyID: UUID(), variants: variants)
+            for (preferences, expected) in cases {
+                XCTAssertEqual(
+                    family.variant(preferredLanguages: preferences),
+                    editions.first { $0.localeIdentifier == expected },
+                    "\(preferences)"
+                )
+            }
+        }
+        let noDesignatedEditions = SampleRecipeReference(
+            familyID: UUID(),
+            variants: editions.filter { ["en-GB", "es-ES", "fr-FR"].contains($0.localeIdentifier) }
+        )
+        XCTAssertNil(noDesignatedEditions.variant(preferredLanguages: ["es-AR"]))
+        XCTAssertNil(noDesignatedEditions.variant(preferredLanguages: []))
+        XCTAssertEqual(
+            noDesignatedEditions.variant(preferredLanguages: ["es-AR", "fr-FR"])?.localeIdentifier,
+            "fr-FR"
+        )
     }
 
     func testLocalizedSamplesCarryMatchingAuthoredLanguageAndDistinctIdentity() throws {
         let manifest = try SampleRecipeCatalog.loadManifest()
 
-        for localeIdentifier in ["en-US", "en-GB", "fr-CA", "es-MX", "de-DE", "it-IT"] {
+        for localeIdentifier in try LocalizationPolicyFixture.load().locales {
             let references = try SampleRecipeCatalog.localizedRecipes(
                 in: manifest,
                 preferredLanguages: [localeIdentifier]

@@ -22,7 +22,11 @@ struct ContentView: View {
   @Environment(\.locale) private var locale
   @SceneStorage("recipeOrganization.logicalSceneID") private var logicalSceneID = UUID().uuidString
   @State private var organizationHistory: OrganizationHistoryPresentation?
+  @State private var smartFolderWindow = SmartFolderWindow()
+  @State private var photoCaptions = SessionPhotoCaptionDrafts()
+  @State private var captionScope: UUID?
   @State private var activeSheet: ActiveRecipeSheet?
+  @State private var planningSheet: PlannedCookSheetDestination?
   @State private var columnVisibility = LibraryNavigationPolicy.initialVisibility
   @State private var preferredCompactColumn: NavigationSplitViewColumn = .content
   @State private var temporaryOrganization = false
@@ -32,12 +36,18 @@ struct ContentView: View {
   @State private var isShowingSettings = false
 #endif
 
-  var body: some View {
+  private var libraryWithHistory: some View {
     Group {
       if let dependencies = preparedApp {
-        OrganizationHistoryNativeHost(history: organizationHistory) {
+        OrganizationHistoryNativeHost(history: organizationHistory, storeRefresh: dependencies.storeRefresh) {
           persistentRecipeLibrary(dependencies)
             .environment(\.organizationHistory, organizationHistory)
+            .environment(\.recipeSessionObservations, RecipeSessionObservationEnvironment(
+              sessions: dependencies.cookingSessions, library: dependencies.libraryModel
+            ))
+            .environment(\.plannedCookLinks, .init(service: dependencies.plannedCooks,
+              open: { openPlanning(.plan($0)) }))
+            .modifier(CookingTimerHost(timers: dependencies.cookingTimers))
         }
       } else {
         phaseContent
@@ -46,19 +56,33 @@ struct ContentView: View {
     // A view task runs when this shell appears and restarts when its phase
     // changes. Multiple windows may invoke it; the retained models' load guards
     // make initialization idempotent instead of tying data lifetime to a view.
-    .task(id: shellPresentation) {
+    .task(id: ownerIsAdmitted ? shellPresentation : nil) {
+      guard ownerIsAdmitted else { return }
       preparedApp?.libraryModel.loadIfNeeded()
       preparedApp?.sessionModel.loadIfNeeded()
     }
-    .task(id: preparedApp?.organizationHistory.generation) {
-      guard let registry = preparedApp?.organizationHistory,
+    .task(id: ownerIsAdmitted ? preparedApp?.organizationHistory.generation : nil) {
+      guard ownerIsAdmitted, let registry = preparedApp?.organizationHistory,
             let sceneID = UUID(uuidString: logicalSceneID) else { return }
       let presentation = registry.presentation(for: sceneID)
+      if captionScope != registry.generation {
+        photoCaptions.reset()
+        captionScope = registry.generation
+      }
+      presentation.photoCaptionDrafts = photoCaptions
       organizationHistory = presentation
       presentation.updateLocale(locale)
       await presentation.open()
+      presentation.resumeDraftWork()
     }
+    .onChange(of: ownerIsAdmitted) { _, _ in organizationHistory?.refreshAvailability() }
     .onChange(of: locale) { _, locale in organizationHistory?.updateLocale(locale) }
+    .onChange(of: preparedApp?.libraryModel.drafts.drafts.map(\.id)) { _, _ in
+      organizationHistory?.refreshAvailability()
+    }
+    .onChange(of: preparedApp?.libraryModel.drafts.storageIsAvailable) { _, _ in
+      organizationHistory?.refreshAvailability()
+    }
     .alert(.historyNeedsAttention, isPresented: Binding(
       get: { organizationHistory?.failed == true },
       set: { organizationHistory?.failed = $0 }
@@ -72,16 +96,33 @@ struct ContentView: View {
       Button(.actionCancel, role: .cancel) {}
     } message: { Text(organizationHistory?.failureMessage ?? .organizationUndoUnavailableMessage) }
     .tint(Color("AccentColor"))
+  }
+
+  private var libraryWithSessionPrompts: some View {
+    libraryWithHistory
+    .sheet(item: Binding(
+      get: { preparedApp?.sessionModel.componentStart },
+      set: { preparedApp?.sessionModel.componentStart = $0 }
+    )) { prompt in
+      CookingSessionComponentScaleSheet(requests: prompt.requests) { values in
+        preparedApp?.sessionModel.startWithComponentScales(prompt, scales: values)
+      }
+    }
     .alert(.sessionIssueTitle, isPresented: sessionIssueIsPresented) {
-      if preparedApp?.sessionModel.issue != .clipboard {
+      if preparedApp?.sessionModel.issue?.canRetry == true {
         Button(.actionTryAgain) { preparedApp?.sessionModel.retryCurrentIssue() }
       }
-      if preparedApp?.sessionModel.delivery.canDiscardRetainedHistory == true {
-        Button(.organizationDiscardRejected, role: .destructive) {
-          preparedApp?.sessionModel.delivery.discardRetainedHistory()
+      if case .waitingComponentStart? = preparedApp?.sessionModel.issue {
+        Button(.actionCancel, role: .destructive) { preparedApp?.sessionModel.cancelCurrentIssue() }
+        Button(.actionNotNow, role: .cancel) { preparedApp?.sessionModel.dismissIssuePresentation() }
+      } else {
+        if preparedApp?.sessionModel.delivery.canDiscardRetainedHistory == true {
+          Button(.organizationDiscardRejected, role: .destructive) {
+            preparedApp?.sessionModel.delivery.discardRetainedHistory()
+          }
         }
+        Button(.actionCancel, role: .cancel) {}
       }
-      Button(.actionCancel, role: .cancel) {}
     } message: {
       if let issue = preparedApp?.sessionModel.issue {
         Text(issue.message)
@@ -108,14 +149,21 @@ struct ContentView: View {
     .onChange(of: preparedApp?.libraryModel.navigation.destination) { _, _ in
       dismissedDetachedDraftID = nil
     }
+  }
+
+  var body: some View {
+    libraryWithSessionPrompts
     .modifier(RecipeDraftFailureAlert(model: preparedApp?.libraryModel))
     .alert(.organizationFailed, isPresented: Binding(
       get: { preparedApp?.libraryModel.organization?.failed == true },
       set: { preparedApp?.libraryModel.organization?.failed = $0 }
     )) { Button(.actionCancel, role: .cancel) {} } message: { Text(.organizationFailureMessage) }
     .modifier(LibraryMenuBridge(
-      actions: libraryActions, isAvailable: activeSheet == nil && !isShowingResetConfirmation
+      actions: libraryActions,
+      isAvailable: ownerIsAdmitted && activeSheet == nil && planningSheet == nil && !isShowingResetConfirmation
     ))
+    .environment(\.storeRefresh, preparedApp?.storeRefresh)
+    .environment(\.sessionPhotoCaptions, photoCaptions)
   }
 
   private var shellPresentation: AppShellPresentation {
@@ -123,6 +171,7 @@ struct ContentView: View {
   }
 
   private var preparedApp: PreparedApp? { startupState.preparedApp }
+  private var ownerIsAdmitted: Bool { preparedApp?.storeRefresh.nativeOwnerIsAdmitted != false }
 
   @ViewBuilder
   private var phaseContent: some View {
@@ -149,6 +198,7 @@ struct ContentView: View {
 #endif
     } content: {
       LibraryContentRouter(libraryModel: dependencies.libraryModel, sessionModel: dependencies.sessionModel,
+                           smartFolders: dependencies.smartFolders, smartFolderWindow: smartFolderWindow,
                            applyNavigationFocus: applyAcceptedNavigationFocus)
         .navigationSplitViewColumnWidth(min: 240, ideal: 300, max: 480)
 #if !os(macOS)
@@ -168,7 +218,9 @@ struct ContentView: View {
     }
 #if os(macOS)
     .toolbar { libraryToolbar }
-    .focusedSceneValue(\.resetKitchenAction) { isShowingResetConfirmation = true }
+    .focusedSceneValue(\.resetKitchenAction) {
+      if ownerIsAdmitted { isShowingResetConfirmation = true }
+    }
     .kitchenResetConfirmation(isPresented: $isShowingResetConfirmation,
                              model: dependencies.libraryModel, locale: locale)
 #endif
@@ -185,13 +237,35 @@ struct ContentView: View {
     .sheet(item: $activeSheet) { _ in
       RecipeLibrarySheetContent(model: dependencies.libraryModel, close: { activeSheet = nil })
     }
+    .sheet(item: $planningSheet) { planningContent(dependencies, destination: $0) }
 #if !os(macOS)
     .sheet(isPresented: $isShowingSettings) {
-      NavigationStack {
-        KitchenSettingsView(model: dependencies.libraryModel, cloudSyncSettings: dependencies.cloudSyncSettings)
-      }
+      kitchenSettings(dependencies)
     }
 #endif
+  }
+
+#if !os(macOS)
+  private func kitchenSettings(_ dependencies: PreparedApp) -> some View {
+    NavigationStack {
+      KitchenSettingsView(model: dependencies.libraryModel, cloudSyncSettings: dependencies.cloudSyncSettings,
+                          safariImportPreferences: dependencies.safariImportPreferences)
+    }
+  }
+#endif
+
+  private func planningContent(_ dependencies: PreparedApp, destination: PlannedCookSheetDestination) -> some View {
+    PlannedCookSheet(service: dependencies.plannedCooks, startDelivery: dependencies.plannedStartDelivery,
+      destination: destination) { id in
+      dependencies.cookingSessionRepository.refreshFromPersistentStore()
+      dependencies.sessionModel.reload(preservingNavigation: true)
+      let accepted = dependencies.sessionModel.selectSession(id) || dependencies.sessionModel.observeFinishedSession(id)
+      if accepted {
+        planningSheet = nil
+        applyAcceptedNavigationFocus()
+      }
+      return accepted
+    }
   }
 
   @ViewBuilder
@@ -211,7 +285,8 @@ struct ContentView: View {
           decline: dependencies.libraryModel.declineSampleRecipes
         )
       case .ready:
-        LibraryDetailRouter(libraryModel: dependencies.libraryModel, sessionModel: dependencies.sessionModel)
+        LibraryDetailRouter(libraryModel: dependencies.libraryModel, sessionModel: dependencies.sessionModel,
+                            planRecipe: { openPlanning(.recipe($0)) })
       }
     }
   }
@@ -230,7 +305,8 @@ private extension ContentView {
 
   var libraryActions: LibraryCommandActions? {
     preparedApp.map {
-      LibraryCommandActions(library: $0.libraryModel, sessions: $0.sessionModel,
+      LibraryCommandActions(library: $0.libraryModel, sessions: $0.sessionModel, history: organizationHistory,
+                            storeRefresh: $0.storeRefresh,
                             openImport: { activeSheet = .importURL }, focusDestination: applyNavigationFocus)
     }
   }
@@ -251,12 +327,29 @@ private extension ContentView {
       showDrafts: {
         libraryActions?.perform(.drafts)
       },
+      showPlans: { openPlanning(.plans) },
+      showShopping: { openPlanning(.shopping) },
+      smartFolders: dependencies.smartFolders,
+      smartFolderWindow: smartFolderWindow,
+      selectSmartFolder: { folder in
+        if dependencies.libraryModel.navigation.browseRecipes(changingFilter: { smartFolderWindow.select(folder) }) {
+          applyAcceptedNavigationFocus()
+        }
+      },
       browse: { change in
-        if dependencies.libraryModel.navigation.browseRecipes(changingFilter: change) {
+        if dependencies.libraryModel.navigation.browseRecipes(changingFilter: {
+          smartFolderWindow.leave()
+          change()
+        }) {
           applyAcceptedNavigationFocus()
         }
       }
     )
+  }
+
+  func openPlanning(_ destination: PlannedCookSheetDestination) {
+    guard ownerIsAdmitted, activeSheet == nil, preparedApp?.libraryModel.navigation.canLeave() == true else { return }
+    planningSheet = destination
   }
 
   func applyNavigationFocus(_ focus: RecipeLibraryNavigation.Focus) {
@@ -274,6 +367,7 @@ private extension ContentView {
         guard let model = preparedApp?.sessionModel else { return false }
         // Save recovery remains beside the readable cook. Clipboard errors and
         // failures outside a cooking destination retain the shell alert.
+        if model.issue?.isComponentStart == true { return model.isShowingIssue }
         return model.isShowingIssue && (model.currentSession == nil || model.issue == .clipboard)
       },
       set: { isPresented in
@@ -298,7 +392,7 @@ private extension ContentView {
 
   func showSettings() {
 #if !os(macOS)
-    isShowingSettings = true
+    if ownerIsAdmitted { isShowingSettings = true }
 #endif
   }
 }

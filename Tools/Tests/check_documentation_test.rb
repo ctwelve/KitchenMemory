@@ -128,7 +128,9 @@ class DocumentationContractTest < Minitest::Test
   def test_target_and_schema_changes_need_documentation
     with_topology do |root, docs|
       mutate(root, "KitchenMemory.xcodeproj/project.pbxproj") { |text| text.sub("name = KitchenKit;", "name = NewCore;") }
-      mutate(root, "KitchenKit/Interface/Persistence/KitchenMemorySchema.swift") { |text| text.sub("= KitchenMemorySchemaV7", "= KitchenMemorySchemaV8") }
+      mutate(root, "KitchenKit/Interface/Persistence/KitchenMemorySchema.swift") do |text|
+        text.sub(/= KitchenMemorySchemaV\d+/, "= KitchenMemorySchemaV999")
+      end
       errors = Contract.topology_errors(root, docs)
       assert errors.any? { |error| error.start_with?("target inventory") }
       assert_includes errors, "current schema differs from implementation guide"
@@ -139,7 +141,7 @@ class DocumentationContractTest < Minitest::Test
     with_topology do |root, docs|
       mutate(root, "Configurations/LocalizationContract.json") do |text|
         value = JSON.parse(text)
-        value["locales"] << "ja-JP"
+        value["locales"] << "nl-NL"
         JSON.generate(value)
       end
       FileUtils.mkdir_p(File.join(root, "KitchenKit/Modules/NewBoundary"))

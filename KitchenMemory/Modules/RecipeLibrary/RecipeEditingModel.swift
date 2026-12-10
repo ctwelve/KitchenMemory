@@ -17,6 +17,8 @@ import SwiftUI
 @Observable
 final class RecipeEditingModel: Identifiable {
   let draft: RecipeEditingDraft
+  @ObservationIgnored private(set) lazy var componentImportProposals: [RecipeComponentImportProposal] =
+    draft.reconciliation == nil ? draft.session.importedComponentProposals : []
   var usesAdvancedEditor = false
   var confirmsDiscard = false
   var id: UUID { draft.id }
@@ -33,6 +35,11 @@ final class RecipeEditingModel: Identifiable {
 
   init(draft: RecipeEditingDraft) { self.draft = draft }
 
+  func perform(_ command: RecipeDraftHistoryCommand, history: OrganizationHistoryPresentation?) {
+    guard let history else { return }
+    history.enqueueDraftEdit(id, command: command)
+  }
+
   func setAdvancedEditor(_ advanced: Bool, locale: Locale) {
     draft.finishIngredientText(locale: locale)
     usesAdvancedEditor = advanced
@@ -48,6 +55,45 @@ final class RecipeEditingModel: Identifiable {
       get: { self.session.ingredientSections.lazy.flatMap(\.ingredients)
         .first(where: { $0.id == ingredient.id }) ?? ingredient },
       set: { self.draft.updateIngredient($0) }
+    )
+  }
+
+  func instructionSectionBinding(_ section: InstructionSection) -> Binding<InstructionSection> {
+    Binding(
+      get: { self.session.instructionSections.first(where: { $0.id == section.id }) ?? section },
+      set: { value in
+        guard let index = self.session.instructionSections.firstIndex(where: { $0.id == section.id }) else { return }
+        self.session.instructionSections[index] = value
+      }
+    )
+  }
+
+  func instructionStepBinding(_ step: InstructionStep,
+                              in sectionID: InstructionSection.ID) -> Binding<InstructionStep> {
+    Binding(
+      get: {
+        self.session.instructionSections.first(where: { $0.id == sectionID })?.steps
+          .first(where: { $0.id == step.id }) ?? step
+      },
+      set: { value in
+        var updated = self.session
+        guard let section = updated.instructionSections.firstIndex(where: { $0.id == sectionID }),
+              let index = updated.instructionSections[section].steps.firstIndex(where: { $0.id == step.id }) else {
+          return
+        }
+        updated.instructionSections[section].steps[index] = value
+        self.session = updated
+      }
+    )
+  }
+
+  func equipmentBinding(_ item: EquipmentItem) -> Binding<EquipmentItem> {
+    Binding(
+      get: { self.session.equipment?.first(where: { $0.id == item.id }) ?? item },
+      set: { value in
+        guard let index = self.session.equipment?.firstIndex(where: { $0.id == item.id }) else { return }
+        self.session.equipment?[index] = value
+      }
     )
   }
 }
@@ -96,9 +142,32 @@ extension RecipeLibraryModel {
   @discardableResult
   func saveEditor() -> Bool {
     guard let editor, let publication = drafts.save(editor.id) else { return false }
-    navigation.reconcileRecipeSelection(publication.recipeID)
-    reload()
-    if publication.removedDraft { navigation.move(to: .recipe) }
+    return finishPublication(publication, draftID: editor.id)
+  }
+
+  @discardableResult
+  func requestEditorSave(history: OrganizationHistoryPresentation?) -> Bool {
+    guard let history else { return saveEditor() }
+    guard let editor, editor.canSaveRevision, !isSavingEditor else { return false }
+    let draftID = editor.id
+    isSavingEditor = true
+    Task {
+      defer { isSavingEditor = false; history.refreshAvailability() }
+      if let publication = await history.publishDraft(draftID, drafts: drafts) {
+        _ = finishPublication(publication, draftID: draftID)
+      }
+    }
+    return true
+  }
+
+  private func finishPublication(_ publication: RecipeDrafts.Publication, draftID: UUID) -> Bool {
+    if navigation.destination == .editor(draftID) {
+      navigation.reconcileRecipeSelection(publication.recipeID)
+      reload()
+      if publication.removedDraft { navigation.move(to: .recipe) }
+    } else {
+      reload()
+    }
     return publication.removedDraft
   }
 }

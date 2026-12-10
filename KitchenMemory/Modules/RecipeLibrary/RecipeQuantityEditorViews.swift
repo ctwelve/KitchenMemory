@@ -9,15 +9,18 @@ import SwiftUI
 struct IngredientQuantityEditor: View {
   @Binding var quantity: QuantityExpression?
   @Binding var package: PackageDescription?
+  let edit: (RecipeDraftIngredientChoice) -> Void
   @State private var showsPreciseEntry: Bool
   @Environment(\.locale) private var locale
 
   init(
     quantity: Binding<QuantityExpression?>,
-    package: Binding<PackageDescription?>
+    package: Binding<PackageDescription?>,
+    edit: @escaping (RecipeDraftIngredientChoice) -> Void
   ) {
     _quantity = quantity
     _package = package
+    self.edit = edit
     _showsPreciseEntry = State(
       initialValue: quantity.wrappedValue.map { $0.kind != .text } ?? false
     )
@@ -67,18 +70,13 @@ struct IngredientQuantityEditor: View {
       QuantityExpressionEditor(
         quantity: $quantity,
         availableKinds: [.none, .exact, .range, .approximate, .text],
-        accessibilityIdentifier: nil
+        accessibilityIdentifier: nil,
+        edit: { edit(.quantity($0)) }
       )
 
       if package == nil {
         Button(.recipeEditorPackageActionAdd, systemImage: "shippingbox") {
-          package = PackageDescription(
-            quantity: QuantityExpression(
-              kind: .exact,
-              lowerBound: RationalQuantity(numerator: 1)
-            ),
-            unitText: ""
-          )
+          edit(.addPackage)
         }
       } else {
         GroupBox(LocalizedStringResource.recipeEditorPackageGroup) {
@@ -86,7 +84,8 @@ struct IngredientQuantityEditor: View {
             QuantityExpressionEditor(
               quantity: packageQuantityBinding,
               availableKinds: [.exact, .range, .approximate, .text],
-              accessibilityIdentifier: nil
+              accessibilityIdentifier: nil,
+              edit: { edit(.packageQuantity($0)) }
             )
             EditorTextField(
               .recipeEditorPackageUnitField,
@@ -94,7 +93,7 @@ struct IngredientQuantityEditor: View {
               prompt: .recipeEditorPackageUnitPrompt
             )
             Button(.recipeEditorPackageActionRemove, role: .destructive) {
-              package = nil
+              edit(.removePackage)
             }
           }
         }
@@ -172,6 +171,7 @@ struct QuantityExpressionEditor: View {
   @Binding var quantity: QuantityExpression?
   let availableKinds: [QuantityExpression.Kind]
   let accessibilityIdentifier: String?
+  let edit: (RecipeDraftQuantityChoice) -> Void
 
   var body: some View {
     Picker(selection: kindBinding) {
@@ -191,24 +191,28 @@ struct QuantityExpressionEditor: View {
       RationalQuantityEditor(
         .recipeEditorQuantityExactField,
         quantity: lowerBoundBinding,
-        accessibilityIdentifier: accessibilityIdentifier.map { "\($0)-lower" }
+        accessibilityIdentifier: accessibilityIdentifier.map { "\($0)-lower" },
+        adjust: { edit(.adjust(bound: .lower, by: $0)) }
       )
     case .range:
       RationalQuantityEditor(
         .recipeEditorQuantityRangeLowerField,
         quantity: lowerBoundBinding,
-        accessibilityIdentifier: accessibilityIdentifier.map { "\($0)-lower" }
+        accessibilityIdentifier: accessibilityIdentifier.map { "\($0)-lower" },
+        adjust: { edit(.adjust(bound: .lower, by: $0)) }
       )
       RationalQuantityEditor(
         .recipeEditorQuantityRangeUpperField,
         quantity: upperBoundBinding,
-        accessibilityIdentifier: accessibilityIdentifier.map { "\($0)-upper" }
+        accessibilityIdentifier: accessibilityIdentifier.map { "\($0)-upper" },
+        adjust: { edit(.adjust(bound: .upper, by: $0)) }
       )
     case .approximate:
       RationalQuantityEditor(
         .recipeEditorQuantityApproximateField,
         quantity: lowerBoundBinding,
-        accessibilityIdentifier: accessibilityIdentifier.map { "\($0)-lower" }
+        accessibilityIdentifier: accessibilityIdentifier.map { "\($0)-lower" },
+        adjust: { edit(.adjust(bound: .lower, by: $0)) }
       )
     case .text:
       EditorTextField(
@@ -222,34 +226,7 @@ struct QuantityExpressionEditor: View {
   private var kindBinding: Binding<QuantityExpression.Kind> {
     Binding(
       get: { quantity?.kind ?? .none },
-      set: { newKind in
-        let previousText = quantity?.text
-        switch newKind {
-        case .none:
-          if availableKinds.contains(.none) { quantity = nil }
-        case .exact:
-          quantity = QuantityExpression(
-            kind: .exact,
-            lowerBound: quantity?.lowerBound ?? RationalQuantity(numerator: 1),
-            text: previousText
-          )
-        case .range:
-          quantity = QuantityExpression(
-            kind: .range,
-            lowerBound: quantity?.lowerBound ?? RationalQuantity(numerator: 1),
-            upperBound: quantity?.upperBound ?? RationalQuantity(numerator: 2),
-            text: previousText
-          )
-        case .approximate:
-          quantity = QuantityExpression(
-            kind: .approximate,
-            lowerBound: quantity?.lowerBound ?? RationalQuantity(numerator: 1),
-            text: previousText
-          )
-        case .text:
-          quantity = QuantityExpression(kind: .text, text: previousText ?? "")
-        }
-      }
+      set: { edit(.kind($0)) }
     )
   }
 
@@ -282,23 +259,26 @@ struct RationalQuantityEditor: View {
   let label: LocalizedStringResource
   @Binding var quantity: RationalQuantity
   let accessibilityIdentifier: String?
+  let adjust: ((Int) -> Void)?
   @Environment(\.locale) private var locale
 
   init(
     _ label: LocalizedStringResource,
     quantity: Binding<RationalQuantity>,
-    accessibilityIdentifier: String?
+    accessibilityIdentifier: String?,
+    adjust: ((Int) -> Void)? = nil
   ) {
     self.label = label
     _quantity = quantity
     self.accessibilityIdentifier = accessibilityIdentifier
+    self.adjust = adjust
   }
 
   var body: some View {
     LabeledContent {
       HStack(spacing: 6) {
         Button {
-          quantity.numerator = max(0, quantity.numerator - 1)
+          if let adjust { adjust(-1) } else { quantity.numerator = max(0, quantity.numerator - 1) }
         } label: {
           Image(systemName: "minus")
         }
@@ -329,8 +309,12 @@ struct RationalQuantityEditor: View {
           .identified(accessibilityIdentifier.map { "\($0)-denominator" })
 
         Button {
-          let (numerator, overflow) = quantity.numerator.addingReportingOverflow(1)
-          if !overflow { quantity.numerator = numerator }
+          if let adjust {
+            adjust(1)
+          } else {
+            let (numerator, overflow) = quantity.numerator.addingReportingOverflow(1)
+            if !overflow { quantity.numerator = numerator }
+          }
         } label: {
           Image(systemName: "plus")
         }

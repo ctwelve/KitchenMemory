@@ -115,6 +115,14 @@ public struct RecipeScale: Equatable, Sendable {
     /// The exact working-to-base ratio, reduced without floating-point rounding.
     public let multiplier: RationalQuantity
 
+    static let identity = RecipeScale()
+
+    private init() {
+        baseYield = RationalQuantity(numerator: 1)
+        workingYield = baseYield
+        multiplier = baseYield
+    }
+
     /// Creates an exact scale only for valid positive yields and representable arithmetic.
     ///
     /// Returns nil for zero, negative, invalid-denominator, or overflowing values.

@@ -78,12 +78,12 @@ final class RecipeDraftCompatibilityTests: XCTestCase {
     let original = try library.create(from: RecipeDraft(title: "Soup"))
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: directory) }
-    let store = FileRecipeEditingStore(url: directory.appendingPathComponent("drafts.json"))
     let record = RecipeEditingRecord(id: UUID(), original: original, concerns: [],
                                     session: RecipeEditSession(draft: RecipeDraft()), observedSelectionIDs: [])
     let other = RecipeEditingRecord(id: UUID(), original: original, concerns: [],
                                    session: record.session, observedSelectionIDs: [])
-    for records in [[record, record], [record, other]] {
+    for (index, records) in [[record, record], [record, other]].enumerated() {
+      let store = FileRecipeEditingStore(url: directory.appendingPathComponent("drafts-\(index).json"))
       try store.save(records)
       let bytes = try Data(contentsOf: store.url)
       let drafts = RecipeDrafts(library: library, store: store)
@@ -91,6 +91,7 @@ final class RecipeDraftCompatibilityTests: XCTestCase {
       XCTAssertFalse(drafts.persist())
       XCTAssertEqual(try Data(contentsOf: store.url), bytes)
     }
+    let store = FileRecipeEditingStore(url: directory.appendingPathComponent("legacy.json"))
     try Data(#"{"version":2,"drafts":[]}"#.utf8).write(to: store.url)
     XCTAssertThrowsError(try store.load())
   }

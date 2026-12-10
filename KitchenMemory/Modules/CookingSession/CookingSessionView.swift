@@ -38,9 +38,17 @@ struct CookingSessionView: View {
 
   @State private var isShowingFinishConfirmation = false
   @State private var isShowingDraftFinishOptions = false
+  @State private var isShowingPhotoFinishOptions = false
   @State private var isShowingDeleteConfirmation = false
+  @State private var pendingTimerFinish: FinishAction?
+  @State private var isShowingTimerFinishOptions = false
   @State private var composerOrigin = UUID()
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @Environment(\.cookingTimers) private var timers
+  @Environment(\.organizationHistory) private var history
+  @Environment(\.sessionPhotoCaptions) private var photoCaptions
+
+  private enum FinishAction { case finish, submitDraft, copyDraft, discardDraft }
 
   init(
     model: CookingSessionPresentationModel,
@@ -63,6 +71,8 @@ struct CookingSessionView: View {
         )
         VStack(spacing: 0) {
           CookingSessionReadingSurface(model: model, session: session, layoutMode: layoutMode) {
+            OriginalPlannedCookLink(sessionID: session.id)
+            CookingTimerStartButton(sessionID: session.id.rawValue, name: session.snapshot.title)
             if model.currentSessionNeedsStaleNudge {
               CookingSessionStaleNudge(model: model, session: session)
             }
@@ -91,6 +101,27 @@ struct CookingSessionView: View {
       } message: {
         Text(.sessionFinishConfirmationMessage)
       }
+      .confirmationDialog(.sessionPhotosFinishTitle, isPresented: $isShowingPhotoFinishOptions,
+                          titleVisibility: .visible) {
+        Button(photoCompletionTitle) {
+          completePhotoWorkBeforeFinish()
+        }
+        if canDiscardPhotoWorkBeforeFinish {
+          Button(.sessionPhotosDiscard, role: .destructive) { discardPhotoWorkBeforeFinish() }
+        }
+        Button(.actionCancel, role: .cancel) {}
+      } message: { Text(.sessionPhotosFinishMessage) }
+      .alert(.sessionPhotosCaptionUnsavedTitle, isPresented: Binding(
+        get: { photoCaptions?.finishWarning == session.id },
+        set: { if !$0 { photoCaptions?.finishWarning = nil } }
+      )) {
+        Button(.actionCancel, role: .cancel) { photoCaptions?.finishWarning = nil }
+        Button(.sessionPhotosCaptionDiscardAndFinish, role: .destructive) {
+          photoCaptions?.discardAll(in: session.id)
+          history?.refreshAvailability()
+          requestFinish()
+        }
+      } message: { Text(.sessionPhotosCaptionUnsavedMessage) }
       .confirmationDialog(
         .sessionFinishDraftTitle,
         isPresented: $isShowingDraftFinishOptions,
@@ -99,18 +130,20 @@ struct CookingSessionView: View {
         if session.lifecycle == .stopped {
           Button(.sessionFinishDraftResume) { model.resumeToEditCurrentEntryDraft(origin: composerOrigin) }
         } else {
-          Button(.sessionFinishDraftSubmit) { model.submitCurrentEntryDraftAndFinish() }
+          Button(.sessionFinishDraftSubmit) { confirmTimerFinish(.submitDraft) }
         }
-        Button(.sessionFinishDraftCopy) {
-          copyDraftThenFinish()
-        }
-        Button(.sessionFinishDraftDiscard, role: .destructive) {
-          model.finishDiscardingCurrentEntryDraft()
-        }
+        Button(.sessionFinishDraftCopy) { confirmTimerFinish(.copyDraft) }
+        Button(.sessionFinishDraftDiscard, role: .destructive) { confirmTimerFinish(.discardDraft) }
         Button(.actionCancel, role: .cancel) {}
       } message: {
         Text(.sessionFinishDraftMessage)
       }
+      .confirmationDialog(.sessionTimerFinishTitle, isPresented: $isShowingTimerFinishOptions,
+                          titleVisibility: .visible) {
+        Button(.sessionTimerFinishKeep) { finishWithTimerChoice(cancelRunning: false) }
+        Button(.sessionTimerFinishCancel, role: .destructive) { finishWithTimerChoice(cancelRunning: true) }
+        Button(.actionCancel, role: .cancel) { pendingTimerFinish = nil }
+      } message: { Text(.sessionTimerFinishMessage) }
       .sheet(isPresented: entryComposerIsPresented) {
         CookingSessionEntryComposer(model: model, session: session,
           close: { entryComposerIsPresented.wrappedValue = false })
@@ -196,20 +229,76 @@ struct CookingSessionView: View {
   }
 
   private var canFinish: Bool {
-    session.lifecycle != .finished && !model.hasPendingDeliveryWork
+    session.lifecycle != .finished && model.delivery.photoImportTokens[session.id] == nil
+      && (!model.hasPendingDeliveryWork || !currentPhotoBatches.isEmpty)
+  }
+
+  private var currentPhotoBatches: [StagedSessionPhotoBatch] {
+    model.delivery.photoBatches.filter { $0.sessionID == session.id }
   }
 
   private func requestFinish() {
     guard canFinish else { return }
-    if model.currentEntryDraft?.isMeaningful == true {
+    guard photoCaptions?.permitsFinish(session.id) != false else { return }
+    if !currentPhotoBatches.isEmpty {
+      isShowingPhotoFinishOptions = true
+    } else if model.currentEntryDraft?.isMeaningful == true {
       isShowingDraftFinishOptions = true
     } else {
-      model.finishCurrentSession()
+      confirmTimerFinish(.finish)
     }
   }
 
-  private func copyDraftThenFinish() {
-    model.copyCurrentEntryDraftAndFinish(using: CookingSessionClipboard.copy)
+  private var photoCompletionTitle: LocalizedStringResource {
+    session.lifecycle == .stopped ? .sessionPhotosFinishResumeAttach : .sessionPhotosFinishAttach
+  }
+
+  private func completePhotoWorkBeforeFinish() {
+    model.completePendingPhotoWork(sessionID: session.id, history: history) { completed in
+      if completed { requestFinish() } else { model.present(.read) }
+    }
+  }
+
+  private var canDiscardPhotoWorkBeforeFinish: Bool {
+    !model.hasPendingDeliveryWork && currentPhotoBatches.allSatisfy { $0.phase != .approved }
+  }
+
+  private func discardPhotoWorkBeforeFinish() {
+    guard canDiscardPhotoWorkBeforeFinish else { return }
+    do {
+      try model.delivery.discardPhotoWork(currentPhotoBatches.map(\.id))
+      if !model.delivery.photoDeliveryFailed { requestFinish() }
+    } catch { model.present(.read) }
+  }
+
+  private func confirmTimerFinish(_ action: FinishAction) {
+    guard canFinish, model.currentSession?.id == session.id else { return }
+    guard photoCaptions?.permitsFinish(session.id) != false else { return }
+    if timers?.runningIDs(sessionID: session.id.rawValue).isEmpty == false {
+      pendingTimerFinish = action
+      isShowingTimerFinishOptions = true
+    } else {
+      performFinish(action)
+    }
+  }
+
+  private func finishWithTimerChoice(cancelRunning: Bool) {
+    guard let action = pendingTimerFinish else { return }
+    pendingTimerFinish = nil
+    guard canFinish, model.currentSession?.id == session.id else { return }
+    guard photoCaptions?.permitsFinish(session.id) != false else { return }
+    if cancelRunning, timers?.cancelRunning(sessionID: session.id.rawValue) == false { return }
+    performFinish(action)
+  }
+
+  private func performFinish(_ action: FinishAction) {
+    guard photoCaptions?.permitsFinish(session.id) != false else { return }
+    switch action {
+    case .finish: model.finishCurrentSession()
+    case .submitDraft: model.submitCurrentEntryDraftAndFinish()
+    case .copyDraft: model.copyCurrentEntryDraftAndFinish(using: CookingSessionClipboard.copy)
+    case .discardDraft: model.finishDiscardingCurrentEntryDraft()
+    }
   }
 }
 

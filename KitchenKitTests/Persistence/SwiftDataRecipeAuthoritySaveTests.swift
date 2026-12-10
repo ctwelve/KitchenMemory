@@ -560,7 +560,7 @@ final class SwiftDataRecipeAuthoritySaveTests: XCTestCase {
   }
 
   private func readOnlyContainer(storeURL: URL) throws -> ModelContainer {
-    let schema = Schema(versionedSchema: KitchenMemorySchemaV7.self)
+    let schema = Schema(versionedSchema: CurrentKitchenMemorySchema.self)
     let configuration = ModelConfiguration(
       "KitchenMemoryAuthorityReadOnly",
       schema: schema,

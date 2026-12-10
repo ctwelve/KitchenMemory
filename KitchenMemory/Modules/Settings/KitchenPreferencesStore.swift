@@ -38,9 +38,11 @@ final class DefaultsKitchenPreferencesStore: NSObject, KitchenPreferencesStoring
   static let sampleRecipeOnboardingResponseKey = "sampleRecipesConsent"
   static let personalCloudSynchronizationEnabledKey =
     "personalCloudSynchronizationEnabled"
+  static let safariImportDestinationKey = "safariImportDestination"
 
   private let sampleRecipeOnboardingKey: Defaults.Key<StoredSampleRecipeOnboardingResponse>
   private let cloudSynchronizationKey: Defaults.Key<Bool>
+  private let safariImportKey: Defaults.Key<String>
   private let defaults: UserDefaults
   private let notificationCenter: NotificationCenter
   private var sampleRecipeObservation: (any Defaults.Observation)?
@@ -59,11 +61,18 @@ final class DefaultsKitchenPreferencesStore: NSObject, KitchenPreferencesStoring
     )
     self.defaults = defaults
     self.cloudSynchronizationKey = cloudSynchronizationKey
+    let syncPersonalPreferences = permitsPersonalPreferencesICloud && Defaults[cloudSynchronizationKey]
     sampleRecipeOnboardingKey = Defaults.Key(
       Self.sampleRecipeOnboardingResponseKey,
       default: .undecided,
       suite: defaults,
-      iCloud: permitsPersonalPreferencesICloud && Defaults[cloudSynchronizationKey]
+      iCloud: syncPersonalPreferences
+    )
+    safariImportKey = Defaults.Key(
+      Self.safariImportDestinationKey,
+      default: SafariImportPreference.suggested.storedValue,
+      suite: defaults,
+      iCloud: syncPersonalPreferences
     )
     self.notificationCenter = notificationCenter
     super.init()
@@ -87,6 +96,11 @@ final class DefaultsKitchenPreferencesStore: NSObject, KitchenPreferencesStoring
   var personalCloudSynchronizationEnabled: Bool {
     get { Defaults[cloudSynchronizationKey] }
     set { Defaults[cloudSynchronizationKey] = newValue }
+  }
+
+  var safariImportPreference: SafariImportPreference {
+    get { SafariImportPreference(storedValue: Defaults[safariImportKey]) }
+    set { Defaults[safariImportKey] = newValue.storedValue }
   }
 
   func startObservingSampleRecipeOnboardingResponse(
@@ -123,6 +137,7 @@ final class DefaultsKitchenPreferencesStore: NSObject, KitchenPreferencesStoring
     // this product-specific account boundary remains ours.
     let wasUndecided = sampleRecipeOnboardingResponse == .undecided
     sampleRecipeOnboardingResponse = .undecided
+    safariImportPreference = .suggested
     if wasUndecided {
       onSampleRecipeChange?(.undecided)
     }
@@ -134,6 +149,7 @@ final class DefaultsKitchenPreferencesStore: NSObject, KitchenPreferencesStoring
 final class VolatileKitchenPreferencesStore: KitchenPreferencesStoring {
   var sampleRecipeOnboardingResponse: SampleRecipeOnboardingResponse
   var personalCloudSynchronizationEnabled: Bool
+  var safariImportPreference = SafariImportPreference.suggested
   private let organizationVisibility = VolatileOrganizationVisibility()
   private var organizationScopes: [String: VolatileOrganizationPreferences] = [:]
 

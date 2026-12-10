@@ -11,6 +11,9 @@ final class RecipeIngredientTextEditingTests: XCTestCase {
   func testOpeningNativeEditorAfterSaveCannotInitializeOrMutateFrozenContents() throws {
     let fixture = try IngredientTextEditingFixture()
     XCTAssertNil(fixture.draft.session.ingredientText)
+    var edited = fixture.draft.session
+    edited.title = "A deliberate new revision"
+    XCTAssertTrue(fixture.draft.updateRecipeDetails(from: edited))
     XCTAssertTrue(try XCTUnwrap(fixture.drafts.save(fixture.draft.id)).removedDraft)
     let before = fixture.draft.session
     let input = fixture.draft.beginIngredientTextEditing()

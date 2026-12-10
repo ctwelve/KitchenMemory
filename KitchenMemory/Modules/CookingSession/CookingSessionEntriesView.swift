@@ -10,11 +10,11 @@ struct CookingSessionEntriesView: View {
   let model: CookingSessionPresentationModel
   let session: CookingSessionProjection
 
-  @State private var editingEntryID: SessionEntry.ID?
-  @State private var editingText = ""
-  @State private var editingTarget: SessionProgressTarget?
+  @State private var inlineEdit: CookingSessionInlineEntryEdit?
+  @State private var publishedEditGuardID: SessionEntry.ID?
   @Environment(\.locale) private var locale
   @Environment(\.cookingSessionComposerOrigin) private var composerOrigin
+  @Environment(\.organizationHistory) private var history
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
@@ -43,30 +43,27 @@ struct CookingSessionEntriesView: View {
     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("session-entries")
+    .onDisappear { clearHistoryEligibility() }
   }
 
   @ViewBuilder
   private func entryRow(_ entry: SessionEntry) -> some View {
     VStack(alignment: .leading, spacing: 8) {
-      if editingEntryID == entry.id {
-        TextField(.sessionEntryDraftPlaceholder, text: $editingText, axis: .vertical)
+      if let inlineEdit, inlineEdit.entryID == entry.id {
+        TextField(.sessionEntryDraftPlaceholder, text: textBinding(for: entry), axis: .vertical)
           .disabled(session.lifecycle != .active || model.currentSessionHasPendingFinish)
           .lineLimit(2...6)
           .padding(6)
           .background(.background, in: RoundedRectangle(cornerRadius: 8))
-        targetPicker(selection: $editingTarget)
+        targetPicker(selection: targetBinding(for: entry))
           .disabled(session.lifecycle != .active || model.currentSessionHasPendingFinish)
         HStack {
-          Button(.actionCancel) { editingEntryID = nil }
+          Button(.actionCancel) { endEditing() }
           Spacer()
-          Button(.sessionEntryActionSave) {
-            if model.reviseEntry(entry.id, text: editingText, target: editingTarget) {
-              editingEntryID = nil
-            }
-          }
+          Button(.sessionEntryActionSave) { save() }
           .buttonStyle(.borderedProminent)
-          .disabled(session.lifecycle != .active || model.currentSessionHasPendingFinish
-            || !CookingSessionEntryDraft.isMeaningful(editingText))
+          .disabled(session.lifecycle != .active || model.hasPendingDeliveryWork
+            || !CookingSessionEntryDraft.isMeaningful(inlineEdit.displayed(over: entry).text))
         }
       } else {
         Text(entry.text)
@@ -79,14 +76,13 @@ struct CookingSessionEntriesView: View {
         }
         HStack {
           Button(.sessionEntryActionEdit) {
-            editingEntryID = entry.id
-            editingText = entry.text
-            editingTarget = entry.target
+            clearHistoryEligibility()
+            inlineEdit = CookingSessionInlineEntryEdit(entryID: entry.id)
           }
           targetMenu(entryID: entry.id)
           Spacer()
           Button(.sessionEntryActionWithdraw, role: .destructive) {
-            model.withdrawEntry(entry.id)
+            model.withdrawEntry(entry.id, history: history)
           }
         }
         .buttonStyle(.borderless)
@@ -95,6 +91,72 @@ struct CookingSessionEntriesView: View {
     }
     .padding(12)
     .background(.background.opacity(0.7), in: RoundedRectangle(cornerRadius: 10))
+  }
+
+  private func textBinding(for entry: SessionEntry) -> Binding<String> {
+    Binding(get: {
+      let current = currentValue(for: entry)
+      return inlineEdit?.displayed(over: current).text ?? current.text
+    }, set: { text in
+      guard inlineEdit?.entryID == entry.id else { return }
+      let current = currentValue(for: entry)
+      inlineEdit?.updateText(text, comparedTo: current)
+      updateHistoryEligibility()
+    })
+  }
+
+  private func targetBinding(for entry: SessionEntry) -> Binding<SessionProgressTarget?> {
+    Binding(get: {
+      let current = currentValue(for: entry)
+      guard let inlineEdit else { return current.target }
+      return inlineEdit.displayed(over: current).target
+    }, set: { target in
+      guard inlineEdit?.entryID == entry.id else { return }
+      let current = currentValue(for: entry)
+      inlineEdit?.updateTarget(target, comparedTo: current)
+      updateHistoryEligibility()
+    })
+  }
+
+  private func currentValue(for entry: SessionEntry) -> SessionEntry {
+    guard let current = model.currentSession, current.id == session.id else { return entry }
+    return current.entries.first { $0.id == entry.id } ?? entry
+  }
+
+  private func save() {
+    guard let submitted = inlineEdit?.beginSave() else { return }
+    let started = model.saveInlineEntry(submitted, history: history) { accepted in
+      guard history != nil || accepted || !model.hasPendingDeliveryWork else { return }
+      if inlineEdit?.completeSave(of: submitted, accepted: accepted) == true { endEditing() }
+    }
+    if !started, !model.hasPendingDeliveryWork {
+      _ = inlineEdit?.completeSave(of: submitted, accepted: false)
+    }
+  }
+
+  private func endEditing() {
+    inlineEdit = nil
+    clearHistoryEligibility()
+  }
+
+  private func updateHistoryEligibility() {
+    guard let history, let inlineEdit, inlineEdit.hasChanges else {
+      clearHistoryEligibility()
+      return
+    }
+    publishedEditGuardID = inlineEdit.entryID
+    history.editingEntrySessionID = session.id
+    history.editingEntryID = inlineEdit.entryID
+    history.refreshAvailability()
+  }
+
+  private func clearHistoryEligibility() {
+    guard let id = publishedEditGuardID else { return }
+    publishedEditGuardID = nil
+    guard let history, history.editingEntrySessionID == session.id, history.editingEntryID == id else { return }
+    history.editingEntrySessionID = nil
+    history.editingEntryID = nil
+    history.refreshAvailability()
   }
 
   private func targetPicker(selection: Binding<SessionProgressTarget?>) -> some View {
@@ -110,9 +172,9 @@ struct CookingSessionEntriesView: View {
 
   private func targetMenu(entryID: SessionEntry.ID) -> some View {
     Menu(.sessionEntryActionRetarget) {
-      Button(.sessionEntryTargetNone) { model.retargetEntry(entryID, to: nil) }
+      Button(.sessionEntryTargetNone) { model.retargetEntry(entryID, to: nil, history: history) }
       ForEach(targetPresentation.options) { option in
-        Button(option.label) { model.retargetEntry(entryID, to: option.target) }
+        Button(option.label) { model.retargetEntry(entryID, to: option.target, history: history) }
       }
     }
   }

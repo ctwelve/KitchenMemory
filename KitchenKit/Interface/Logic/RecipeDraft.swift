@@ -20,8 +20,12 @@ public struct RecipeDraft: Codable, Equatable, Sendable {
   public var source: RecipeSource?
   /// Retained source evidence; editing attribution does not rewrite the capture.
   public var sourceCapture: RecipeSourceCapture?
+  /// Provenance of a Recipe deliberately copied from a Finished Session.
+  public var sessionSource: RecipeSessionSource?
   /// Authored yield and any structured quantity available for scaling.
   public var recipeYield: RecipeYield?
+  /// Optional attributed statements. No claims are inferred when absent.
+  public var attributedClaims: [RecipeClaim]?
   /// Optional authored preparation duration.
   public var prepDuration: RecipeDuration?
   /// Optional authored cooking duration.
@@ -42,6 +46,14 @@ public struct RecipeDraft: Codable, Equatable, Sendable {
   public var ingredientSections: [IngredientSection]
   /// Ordered authored instruction sections and steps.
   public var instructionSections: [InstructionSection]
+  /// Provenance retained when editing a previously merged Recipe.
+  public var mergedComponentSources: [RecipeComponentMergeSource]?
+  private var componentLinks: [RecipeComponentLink]?
+  /// Authored pins retained in the draft; attachment is always explicit.
+  public var components: [RecipeComponentLink] {
+    get { componentLinks ?? [] }
+    set { componentLinks = newValue.isEmpty ? nil : newValue }
+  }
 
   /// Creates an editable value without validation, normalization, or persistence.
   public init(
@@ -51,7 +63,9 @@ public struct RecipeDraft: Codable, Equatable, Sendable {
     contentLanguage: RecipeContentLanguage? = nil,
     source: RecipeSource? = nil,
     sourceCapture: RecipeSourceCapture? = nil,
+    sessionSource: RecipeSessionSource? = nil,
     recipeYield: RecipeYield? = nil,
+    attributedClaims: [RecipeClaim]? = nil,
     prepDuration: RecipeDuration? = nil,
     cookDuration: RecipeDuration? = nil,
     totalDuration: RecipeDuration? = nil,
@@ -61,7 +75,9 @@ public struct RecipeDraft: Codable, Equatable, Sendable {
     media: [RecipeMedia]? = nil,
     equipment: [EquipmentItem]? = nil,
     ingredientSections: [IngredientSection] = [],
-    instructionSections: [InstructionSection] = []
+    instructionSections: [InstructionSection] = [],
+    components: [RecipeComponentLink] = [],
+    mergedComponentSources: [RecipeComponentMergeSource]? = nil
   ) {
     self.title = title
     self.summary = summary
@@ -69,7 +85,9 @@ public struct RecipeDraft: Codable, Equatable, Sendable {
     self.contentLanguage = contentLanguage
     self.source = source
     self.sourceCapture = sourceCapture
+    self.sessionSource = sessionSource
     self.recipeYield = recipeYield
+    self.attributedClaims = attributedClaims
     self.prepDuration = prepDuration
     self.cookDuration = cookDuration
     self.totalDuration = totalDuration
@@ -80,6 +98,8 @@ public struct RecipeDraft: Codable, Equatable, Sendable {
     self.equipment = equipment
     self.ingredientSections = ingredientSections
     self.instructionSections = instructionSections
+    self.components = components
+    self.mergedComponentSources = mergedComponentSources
   }
 
   /// Convenience for callers that collect a simple, unsectioned recipe.
@@ -116,7 +136,9 @@ public struct RecipeDraft: Codable, Equatable, Sendable {
       contentLanguage: revision.contentLanguage,
       source: revision.source,
       sourceCapture: revision.sourceCapture,
+      sessionSource: revision.sessionSource,
       recipeYield: revision.recipeYield,
+      attributedClaims: revision.attributedClaims,
       prepDuration: revision.prepDuration,
       cookDuration: revision.cookDuration,
       totalDuration: revision.totalDuration,
@@ -126,7 +148,8 @@ public struct RecipeDraft: Codable, Equatable, Sendable {
       media: revision.media,
       equipment: revision.equipment,
       ingredientSections: revision.ingredientSections,
-      instructionSections: revision.instructionSections
+      instructionSections: revision.instructionSections, components: revision.components,
+      mergedComponentSources: revision.mergedComponentSources
     )
   }
 }

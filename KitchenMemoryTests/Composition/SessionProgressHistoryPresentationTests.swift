@@ -5,6 +5,7 @@
 import Foundation
 import KitchenKit
 @testable import KitchenMemory
+import Observation
 import XCTest
 
 @MainActor
@@ -107,6 +108,63 @@ final class SessionProgressHistoryPresentationTests: XCTestCase {
     XCTAssertFalse(model.pendingCommands.isEmpty)
     XCTAssertFalse(try XCTUnwrap(history.nativeUndoManager).canUndo)
     XCTAssertFalse(try XCTUnwrap(history.nativeUndoManager).canRedo)
+    await history.disconnect()
+  }
+
+  func testOwnerRecoveryHoldsQueuedDraftEditUntilIndependentSessionDeliverySettles() async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString,
+      directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let preferences = try makeTestUserDefaults(suiteNamePrefix: "OwnerSessionDeliveryQueue").defaults
+    let firstOwner = KitchenOwner.ID(rawValue: "cloudkit:iCloud.owner-queue-tests:first")
+    let secondOwner = KitchenOwner.ID(rawValue: "cloudkit:iCloud.owner-queue-tests:second")
+    var observedOwner = firstOwner
+    let identity = try await KitchenOwnerIdentity.resolveCloudOwner(
+      containerIdentifier: "iCloud.owner-queue-tests", preferences: preferences,
+      eligibilityStore: CloudOwnerEligibilityStore(directory: directory), ownerID: { observedOwner }
+    )
+    let app = try AppRuntime.testing(.init(kitchenOwner: identity))
+    app.libraryModel.loadIfNeeded()
+    let recipe = try XCTUnwrap(app.libraryModel.recipes.first)
+    app.libraryModel.beginEditing()
+    let editor = try XCTUnwrap(app.libraryModel.editor)
+    let model = app.sessionModel
+    model.loadIfNeeded()
+    XCTAssertTrue(model.start(from: recipe))
+    let session = try XCTUnwrap(model.currentSession)
+    let instruction = try XCTUnwrap(session.snapshot.instructionSections.first?.steps.first)
+    let history = app.organizationHistory.presentation(for: UUID())
+    await history.open()
+    XCTAssertTrue(model.setInstruction(instruction.id, to: .completed, history: history))
+    await model.delivery.waitForHistoryDelivery()
+    XCTAssertTrue(try XCTUnwrap(history.nativeUndoManager).canUndo)
+    let pending = PendingCookingSessionCommand.progress(factID: .init(), sessionID: session.id,
+      authoredAt: Date(), progress: SessionProgress(target: .ingredient(.init()), state: .ingredient(.accounted)))
+    XCTAssertFalse(model.submitIndependentCommand(pending))
+    XCTAssertEqual(model.pendingCommands, [pending])
+
+    observedOwner = secondOwner
+    await app.storeRefresh.revalidateOwner()
+    XCTAssertFalse(app.storeRefresh.nativeOwnerIsAdmitted)
+    history.enqueueDraftEdit(editor.id, command: .addInstructionSection)
+    observedOwner = firstOwner
+    await app.storeRefresh.revalidateOwner()
+    XCTAssertTrue(app.storeRefresh.nativeOwnerIsAdmitted)
+    await history.waitForDraftCommands()
+    XCTAssertEqual(model.pendingCommands, [pending])
+    XCTAssertTrue(editor.session.instructionSections.isEmpty)
+
+    let applied = expectation(description: "Session delivery settlement resumes the retained draft edit")
+    withObservationTracking {
+      _ = editor.session.instructionSections
+    } onChange: { applied.fulfill() }
+    _ = try app.cookingSessions.perform(.finish(.init(closureID: .init(), sessionID: session.id,
+      finishedAt: Date(), hasMeaningfulDraft: false)))
+    model.retryPendingCommands()
+    XCTAssertTrue(model.pendingCommands.isEmpty)
+    await fulfillment(of: [applied], timeout: 2)
+
+    XCTAssertEqual(editor.session.instructionSections.count, 1)
     await history.disconnect()
   }
 

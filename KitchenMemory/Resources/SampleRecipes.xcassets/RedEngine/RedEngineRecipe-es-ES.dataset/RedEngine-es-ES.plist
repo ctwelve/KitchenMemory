@@ -1,0 +1,821 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>formatVersion</key>
+	<integer>1</integer>
+	<key>recipeID</key>
+	<string>0F05B11C-D22E-5348-947F-CB77272E4D74</string>
+	<key>revision</key>
+	<dict>
+		<key>authorName</key>
+		<string>cTwelve</string>
+		<key>categories</key>
+		<array>
+			<string>Cena</string>
+			<string>Pasta</string>
+			<string>Cocina de despensa</string>
+		</array>
+		<key>contentLanguage</key>
+		<string>es-ES</string>
+		<key>cuisines</key>
+		<array>
+			<string>Fusión italoestadounidense</string>
+		</array>
+		<key>equipment</key>
+		<array>
+			<dict>
+				<key>id</key>
+				<string>CDCD847E-CBA3-5C2A-865D-EF9D0B942975</string>
+				<key>isOptional</key>
+				<false/>
+				<key>name</key>
+				<string>sartén grande y ancha o cacerola para salsas</string>
+				<key>originalText</key>
+				<string>Una sartén grande y ancha o una cacerola para salsas</string>
+				<key>quantity</key>
+				<dict>
+					<key>kind</key>
+					<string>exact</string>
+					<key>lowerBound</key>
+					<dict>
+						<key>denominator</key>
+						<integer>1</integer>
+						<key>numerator</key>
+						<integer>1</integer>
+					</dict>
+				</dict>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>E0109878-F30F-5AD6-B7EF-3EFFE425CC0B</string>
+				<key>isOptional</key>
+				<false/>
+				<key>name</key>
+				<string>olla grande para pasta</string>
+				<key>originalText</key>
+				<string>Una olla grande para los rigatoni</string>
+				<key>quantity</key>
+				<dict>
+					<key>kind</key>
+					<string>exact</string>
+					<key>lowerBound</key>
+					<dict>
+						<key>denominator</key>
+						<integer>1</integer>
+						<key>numerator</key>
+						<integer>1</integer>
+					</dict>
+				</dict>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>3B9E4789-3A88-5013-B87C-3FC6D3EB0434</string>
+				<key>isOptional</key>
+				<false/>
+				<key>name</key>
+				<string>cuchillo y tabla de cortar</string>
+				<key>originalText</key>
+				<string>Cuchillo y tabla de cortar</string>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>37872289-44FB-5350-9132-5D54E69C545D</string>
+				<key>isOptional</key>
+				<true/>
+				<key>name</key>
+				<string>molinillo de especias o mortero con mano</string>
+				<key>originalText</key>
+				<string>Molinillo para pimienta larga o mortero con mano</string>
+			</dict>
+		</array>
+		<key>id</key>
+		<string>30C121A1-2CCB-573B-A89C-8E78607AB427</string>
+		<key>ingredientSections</key>
+		<array>
+			<dict>
+				<key>id</key>
+				<string>3D6CF934-8C84-55CA-AABA-CA284993F6AC</string>
+				<key>ingredients</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>5D8C3292-8004-5DD8-A028-2943F4755523</string>
+						<key>ingredientText</key>
+						<string>rigatoni</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>1 lb de rigatoni</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>libra</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>79DE9587-B422-54C9-A07D-3C688BF08259</string>
+						<key>ingredientText</key>
+						<string>salchicha de vacuno</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>1 lb de salchicha de vacuno, cortada en rodajas</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>preparation</key>
+						<string>cortada en rodajas</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>libra</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>1ABAC1D0-D73E-5B8D-9FA7-BDFF598C0948</string>
+						<key>ingredientText</key>
+						<string>cebolla</string>
+						<key>isOptional</key>
+						<false/>
+						<key>note</key>
+						<string>Dos cebollas medianas equivalen a una de ese tamaño.</string>
+						<key>originalText</key>
+						<string>1 cebolla de un tamaño ridículo, cortada en dados (o 2 medianas)</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>preparation</key>
+						<string>en dados</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>cómicamente grande</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>E1359DAE-F4C5-52FD-86CD-AA000B150983</string>
+						<key>ingredientText</key>
+						<string>mantequilla</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>2 cucharadas de mantequilla (¼ de una barrita)</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>2</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>cucharadas</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>184E04FE-D1E2-5A2B-B2BC-DA6F5697E0E7</string>
+						<key>ingredientText</key>
+						<string>condimento Montreal para carne</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>Condimento Montreal para carne, con moderación</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>con moderación</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>9B813E8D-117B-5F54-969A-7BAC2B5B521E</string>
+						<key>ingredientText</key>
+						<string>sal</string>
+						<key>isOptional</key>
+						<false/>
+						<key>note</key>
+						<string>La cebolla necesita sal aunque el condimento Montreal también lleve.</string>
+						<key>originalText</key>
+						<string>Sal, especialmente si la mantequilla no tiene sal</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>al gusto</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>B374BB65-81CF-5B93-89E9-77049FE9EE55</string>
+						<key>ingredientText</key>
+						<string>concentrado de tomate</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>1 lata pequeña de concentrado de tomate</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>lata pequeña</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>6AF90461-3679-5DCB-AADD-C0E323554B85</string>
+						<key>ingredientText</key>
+						<string>vodka</string>
+						<key>isOptional</key>
+						<true/>
+						<key>originalText</key>
+						<string>Un chorrito pequeño de vodka</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>un chorrito pequeño</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>2D7180B5-24EE-59BB-9991-7A64517622F9</string>
+						<key>ingredientText</key>
+						<string>tomates Ro-Tel con chiles verdes</string>
+						<key>isOptional</key>
+						<false/>
+						<key>note</key>
+						<string>En la receta original se usó la variedad con chile Hatch.</string>
+						<key>originalText</key>
+						<string>1 lata de tomates en dados Ro-Tel con chiles verdes, incluido el líquido</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>lata</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>1D43686D-57DF-590E-8D45-447461179D63</string>
+						<key>ingredientText</key>
+						<string>salsa preparada con carne para pasta</string>
+						<key>isOptional</key>
+						<false/>
+						<key>note</key>
+						<string>Usa una salsa preparada para pasta a base de tomate, no una salsa de tomate sin más.</string>
+						<key>originalText</key>
+						<string>2 latas de salsa Hunt’s con carne preparada para pasta</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>2</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>latas</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>B26AE4A8-7F58-5C6F-AF2A-6BF77ECB9797</string>
+						<key>ingredientText</key>
+						<string>ajo</string>
+						<key>isOptional</key>
+						<false/>
+						<key>note</key>
+						<string>Si Keen tiene la cuchara, renuncia al control de esta variable.</string>
+						<key>originalText</key>
+						<string>Ajo, muchísimo, fresco o de bote</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>muchísimo</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+				</array>
+				<key>title</key>
+				<string>Rigatoni y Motor Rojo</string>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>08E9C7F5-DB08-5EC8-9A62-AC3613877512</string>
+				<key>ingredients</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>1A0CC8FE-F4E8-557A-AC15-0F9161294F02</string>
+						<key>ingredientText</key>
+						<string>pecorino romano</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>Pecorino romano, rallado generosamente</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>preparation</key>
+						<string>rallado</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>generosamente</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>E544FA37-36B0-5C6B-B83D-09A9A78CFDED</string>
+						<key>ingredientText</key>
+						<string>hoja de laurel</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>1 hoja de laurel</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>fixed</string>
+						<key>unitText</key>
+						<string>hoja</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>D5486BC5-02DA-5A91-848A-FE7F357F5293</string>
+						<key>ingredientText</key>
+						<string>orégano seco</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>Orégano seco, al gusto</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>al gusto</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>4D6EC678-D05F-52B7-8EC8-2EB110A39AA3</string>
+						<key>ingredientText</key>
+						<string>albahaca liofilizada</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>Albahaca liofilizada, al gusto</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>al gusto</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>01BDA5E7-E2A8-5B11-A882-3145E0395A11</string>
+						<key>ingredientText</key>
+						<string>copos de guindilla roja triturada</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>Copos de guindilla roja triturada, al gusto</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>al gusto</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>18A56754-8630-5EA1-BCD2-40E5E9C258E6</string>
+						<key>ingredientText</key>
+						<string>pimienta larga</string>
+						<key>isOptional</key>
+						<true/>
+						<key>originalText</key>
+						<string>Aproximadamente ½ espiga de pimienta larga, recién molida</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>preparation</key>
+						<string>recién molida</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>approximate</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>2</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+						<key>unitText</key>
+						<string>espiga</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>0550CFFB-A251-5DC4-AF41-CF671B0C687A</string>
+						<key>ingredientText</key>
+						<string>clavo molido</string>
+						<key>isOptional</key>
+						<true/>
+						<key>note</key>
+						<string>Si alguien distingue el sabor del clavo, has puesto demasiado.</string>
+						<key>originalText</key>
+						<string>Una pizca minúscula de clavo molido</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>una pizca minúscula</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>5A4164BC-A7DA-5B92-B955-FDA84955EA7E</string>
+						<key>ingredientText</key>
+						<string>azúcar</string>
+						<key>isOptional</key>
+						<true/>
+						<key>note</key>
+						<string>Añádela solo si al final aún destaca el sabor vivo del tomate. No endulces la salsa.</string>
+						<key>originalText</key>
+						<string>Aproximadamente 1 cucharadita de azúcar, solo si la salsa lo pide</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>approximate</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+						<key>unitText</key>
+						<string>cucharadita</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>47A133FC-179F-58E9-AC49-099B04529699</string>
+						<key>ingredientText</key>
+						<string>salsa Worcestershire</string>
+						<key>isOptional</key>
+						<true/>
+						<key>originalText</key>
+						<string>Unas gotas de salsa Worcestershire</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>unas gotas</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>A9AB15DE-7D20-57EF-80EC-42BA97F180C7</string>
+						<key>ingredientText</key>
+						<string>pimienta negra</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>Pimienta negra, según sea necesario</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>según sea necesario</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+				</array>
+				<key>title</key>
+				<string>Sazonado y acabado</string>
+			</dict>
+		</array>
+		<key>instructionSections</key>
+		<array>
+			<dict>
+				<key>id</key>
+				<string>9F962C84-8618-50CD-B22A-57EF808F16FE</string>
+				<key>steps</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>D844CD67-C9ED-5818-B3DF-D4EAC1381BB2</string>
+						<key>name</key>
+						<string>Logra ONYO</string>
+						<key>text</key>
+						<string>Derrite la mantequilla en una sartén grande y ancha a fuego medio. Añade la cebolla en dados, sal y un poco de condimento Montreal. Cocina con paciencia hasta que la cebolla quede completamente tierna, translúcida y dulce. Sigue hasta que aparezcan bordes dorados y algún trocito crujiente. Prueba un «onyo». Si la respuesta es «sí, muy sí», continúa.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>16A4A46F-FFD9-5212-944A-8E753F6EDD4D</string>
+						<key>name</key>
+						<string>Despliega la SOSIG</string>
+						<key>text</key>
+						<string>Añade las rodajas de salchicha. Extiende todo lo que puedas y déjalo quieto a ratos para que se doren bien algunas caras. Remueve y redistribuye de vez en cuando para que la salchicha suelte grasa y queden restos dorados en el fondo sin estropear la cebolla.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>A2E6469C-12C6-5BDD-88C5-B95C534A3438</string>
+						<key>name</key>
+						<string>Cocina a fondo el concentrado de tomate</string>
+						<key>text</key>
+						<string>Incorpora bien el concentrado de tomate a la grasa y cocínalo hasta que pase de un rojo vivo a un rojo ladrillo oscuro o anaranjado. Deja que parte toque directamente la sartén. Añade el chorrito de vodka, raspa los restos dorados del fondo y cocina hasta que casi desaparezca el olor a alcohol.</string>
+					</dict>
+				</array>
+				<key>title</key>
+				<string>Construye los cimientos</string>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>0394FD5A-3A15-5D96-92E5-036BC691CB31</string>
+				<key>steps</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>BFEB083D-8BF5-55C6-ADC0-B36CEFF04982</string>
+						<key>name</key>
+						<string>Prepara la salsa</string>
+						<key>text</key>
+						<string>Añade el Ro-Tel, incluido el líquido, y raspa bien el fondo de la sartén. Cocínalo unos minutos con el concentrado de tomate. Añade el ajo, las dos latas de salsa Hunt’s con carne, el laurel, el orégano, la albahaca, los copos de guindilla roja, la pimienta larga y la pizca más pequeña imaginable de clavo. Deja que empiece a hervir muy suavemente.</string>
+					</dict>
+					<dict>
+						<key>duration</key>
+						<dict>
+							<key>seconds</key>
+							<integer>1800</integer>
+						</dict>
+						<key>id</key>
+						<string>69E425BB-0D6D-52A8-8B4B-DF883C29C328</string>
+						<key>name</key>
+						<string>Deja de toquetear la salsa</string>
+						<key>text</key>
+						<string>Deja en paz el armario de las especias y cocina a fuego lento al menos 30 minutos, mejor más, removiendo y raspando el fondo de vez en cuando. Prueba. Si está equilibrada pero aún destaca el sabor vivo del tomate, añade aproximadamente 1 cucharadita de azúcar a toda la tanda. Casi al final, añade unas gotas de salsa Worcestershire para darle profundidad sin que se note. Ajusta solo lo que de verdad pida la salsa y retira el laurel.</string>
+					</dict>
+				</array>
+				<key>title</key>
+				<string>Construye el Motor Rojo</string>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>075744A0-C766-57E8-ACC9-4EF2736D2C31</string>
+				<key>steps</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>823734D0-385D-56F0-8A4E-F7D8F345C371</string>
+						<key>name</key>
+						<string>Rigatoni</string>
+						<key>text</key>
+						<string>Cuece los rigatoni en agua bien salada hasta que estén justo al dente. Reserva un poco del agua de cocción antes de escurrirlos. Mezcla la pasta con la salsa y añade suficiente pecorino rallado para que se integre en la salsa, no solo para espolvorearlo por encima. Si hace falta, aligera la salsa con agua de cocción. Debe adherirse bien a las estrías y meterse en los tubos, sin encharcarse debajo.</string>
+					</dict>
+				</array>
+				<key>title</key>
+				<string>Termina la pasta</string>
+			</dict>
+		</array>
+		<key>keywords</key>
+		<array>
+			<string>rigatoni</string>
+			<string>salchicha de vacuno</string>
+			<string>salsa de tomate</string>
+			<string>pimienta larga</string>
+			<string>tanda grande</string>
+			<string>asalto a la despensa</string>
+		</array>
+		<key>media</key>
+		<array>
+			<dict>
+				<key>accessibilityLabel</key>
+				<string>Un plato de rigatoni cubierto con salsa roja oscura de salchicha y tomate, con brócoli al lado</string>
+				<key>assetName</key>
+				<string>RedEngineGallery0</string>
+				<key>id</key>
+				<string>AF03274D-28E2-52F4-B030-9A401A757A20</string>
+				<key>role</key>
+				<string>gallery</string>
+			</dict>
+		</array>
+		<key>recipeID</key>
+		<string>0F05B11C-D22E-5348-947F-CB77272E4D74</string>
+		<key>recipeYield</key>
+		<dict>
+			<key>originalText</key>
+			<string>Sale una tanda muy grande y sobran varias raciones</string>
+		</dict>
+		<key>revisionNumber</key>
+		<integer>1</integer>
+		<key>source</key>
+		<dict>
+			<key>authorName</key>
+			<string>cTwelve</string>
+			<key>kind</key>
+			<string>webpage</string>
+			<key>publisherName</key>
+			<string>ChatGPT</string>
+			<key>title</key>
+			<string>El Motor Rojo, reconstruido de Forensic Pantry Cuisine y Red Sauce Concoction</string>
+		</dict>
+		<key>summary</key>
+		<string>Rigatoni con salchicha de vacuno bien dorada, tomate muy cocinado, pimienta larga y pecorino romano. Aquí manda el paladar.</string>
+		<key>title</key>
+		<string>El Motor Rojo</string>
+	</dict>
+</dict>
+</plist>

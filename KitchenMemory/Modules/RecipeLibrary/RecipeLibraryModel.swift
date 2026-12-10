@@ -30,6 +30,10 @@ final class RecipeLibraryModel {
   let editingStore: any RecipeEditingStoring
   let drafts: RecipeDrafts
   let navigation: RecipeLibraryNavigation
+  var isSavingEditor = false
+  @ObservationIgnored private var pendingDispositionHistory: OrganizationHistoryPresentation?
+  @ObservationIgnored private var deliveringDisposition = false
+  @ObservationIgnored private var compensatedHiddenRecipeID: Recipe.ID?
   @ObservationIgnored var editingPresentations: [UUID: RecipeEditingModel] = [:]
   var editingStorageFailed: Bool {
     get { drafts.storageFailed }
@@ -71,6 +75,7 @@ final class RecipeLibraryModel {
   private(set) var pendingSamplePack: SamplePackCommand?
   private(set) var samplePresence: SampleRecipePresence = .unavailable
   var synchronizationEvidenceIsStale = false
+  @ObservationIgnored var authoringOwnerEpoch: @MainActor () -> UInt64? = { 0 }
   private(set) var personalCloudStatus: PersonalCloudStatus = .notConfigured
 
   init(
@@ -121,7 +126,18 @@ final class RecipeLibraryModel {
   }
 
   func reload() {
-    _ = reload(selecting: selectedRecipeID)
+    _ = reload(selecting: selectedRecipeID, preserveDeletedSelection: compensatedHiddenRecipeID == selectedRecipeID)
+  }
+
+  /// Refreshes the displayed Recipe without choosing a new destination after compensation.
+  func reloadAfterRecipeCompensation() {
+    guard hasLoaded else { return }
+    _ = reload(selecting: selectedRecipeID, preserveDeletedSelection: true)
+    compensatedHiddenRecipeID = displayedDeletedRecipe?.id
+  }
+
+  var displayedDeletedRecipe: DeletedRecipe? {
+    deletedRecipes.first { $0.id == selectedRecipeID }
   }
 
   /// Refreshes visible state after persistence imports changes from elsewhere.
@@ -164,7 +180,11 @@ final class RecipeLibraryModel {
     if pendingSamplePack != nil {
       _ = performPendingSamplePack()
     } else if pendingDisposition != nil {
-      performPendingDisposition()
+      if let history = pendingDispositionHistory {
+        requestPendingDisposition(history: history)
+      } else {
+        performPendingDisposition()
+      }
     } else if issue == .samples {
       acceptSampleRecipes()
     } else {
@@ -173,7 +193,7 @@ final class RecipeLibraryModel {
   }
 
   @discardableResult
-  private func reload(selecting preferredRecipeID: Recipe.ID?) -> Bool {
+  private func reload(selecting preferredRecipeID: Recipe.ID?, preserveDeletedSelection: Bool = false) -> Bool {
     organization?.refresh()
     do {
       let contents = try library.load()
@@ -184,7 +204,8 @@ final class RecipeLibraryModel {
       samplePresence = contents.samplePresence
       samplePackStatus = try? library.samplePackStatus()
       if let preferredRecipeID,
-         recipes.contains(where: { $0.recipe.id == preferredRecipeID }) {
+         recipes.contains(where: { $0.recipe.id == preferredRecipeID })
+           || (preserveDeletedSelection && deletedRecipes.contains { $0.id == preferredRecipeID }) {
         navigation.reconcileRecipeSelection(preferredRecipeID)
       } else if !recipes.contains(where: { $0.recipe.id == selectedRecipeID }) {
         navigation.reconcileRecipeSelection(recipes.first?.recipe.id)
@@ -206,31 +227,6 @@ final class RecipeLibraryModel {
     }
   }
 
-  func deleteRecipe(_ command: RecipeDeleteCommand) {
-    pendingDisposition = .delete(command)
-    performPendingDisposition()
-  }
-
-  func restoreRecipe(_ command: RecipeRestoreCommand) {
-    pendingDisposition = .restore(command)
-    performPendingDisposition()
-  }
-
-  private func performPendingDisposition() {
-    guard let pendingDisposition else { return }
-    do {
-      switch pendingDisposition {
-      case let .delete(command): try library.delete(command)
-      case let .restore(command): try library.restore(command)
-      }
-      self.pendingDisposition = nil
-      reload()
-      navigation.move(to: .deletedItems)
-    } catch {
-      issue = .disposition
-    }
-  }
-
   private func receiveSampleOnboardingResponse(_ response: SampleRecipeOnboardingResponse) {
     sampleOnboardingResponse = response
     if hasLoaded { reconcileStartupState() }
@@ -245,14 +241,17 @@ final class RecipeLibraryModel {
   }
 
   func importRecipe(from url: URL) async throws -> [RecipeImportOption] {
+    guard let owner = authoringOwnerEpoch() else { throw RecipeIntegrationFailure.libraryUnavailable }
     let options = try await library.importRecipe(from: url)
     try Task.checkCancellation()
+    guard authoringOwnerEpoch() == owner else { throw RecipeIntegrationFailure.libraryUnavailable }
     try stageImports(options)
     return options
   }
 
   @discardableResult
   func resetKitchen() -> Bool {
+    guard authoringOwnerEpoch() != nil else { return false }
     do {
       try prepareForReset()
       // Only this explicitly confirmed destructive action may replace a document
@@ -283,6 +282,56 @@ final class RecipeLibraryModel {
       return true
     } catch {
       return false
+    }
+  }
+}
+
+extension RecipeLibraryModel {
+  func deleteRecipe(_ command: RecipeDeleteCommand, history: OrganizationHistoryPresentation? = nil) {
+    startDisposition(.delete(command), history: history)
+  }
+
+  func restoreRecipe(_ command: RecipeRestoreCommand, history: OrganizationHistoryPresentation? = nil) {
+    startDisposition(.restore(command), history: history)
+  }
+
+  private func startDisposition(_ request: RecipeDispositionRequest, history: OrganizationHistoryPresentation?) {
+    guard !deliveringDisposition, pendingDisposition == nil else { return }
+    pendingDisposition = request
+    pendingDispositionHistory = history
+    if let history { requestPendingDisposition(history: history) } else { performPendingDisposition() }
+  }
+
+  private func requestPendingDisposition(history: OrganizationHistoryPresentation) {
+    guard !deliveringDisposition, let pendingDisposition else { return }
+    deliveringDisposition = true
+    Task {
+      defer { deliveringDisposition = false }
+      if await history.submitDisposition(pendingDisposition, library: library) {
+        finishDisposition()
+      } else {
+        issue = .disposition
+      }
+    }
+  }
+
+  private func finishDisposition() {
+    pendingDisposition = nil
+    pendingDispositionHistory = nil
+    reload()
+    navigation.move(to: .deletedItems)
+  }
+
+  private func performPendingDisposition() {
+    guard let pendingDisposition else { return }
+    do {
+      switch pendingDisposition {
+      case let .delete(command): try library.delete(command)
+      case let .restore(command): try library.restore(command)
+      }
+      finishDisposition()
+    } catch {
+      issue = .disposition
     }
   }
 }

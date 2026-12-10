@@ -205,7 +205,7 @@
           "referenceLocator": "undokit"
         }
       ],
-      "comment": "Resolved source package for Kitchen Memory issue #236 qualification only. The manifest declares a dynamic product, macOS 14 and iOS 17 minimums, Core Data model and privacy manifest resources, and a ScaleProbe executable target. No external package dependencies, plugins, or binary targets. No Kitchen Memory history integration is implemented; package resolution does not establish product linkage, runtime qualification, signing, or shipped product contents."
+      "comment": "The manifest declares a dynamic product, macOS 14 and iOS 17 minimums, Core Data model and privacy manifest resources, and a ScaleProbe executable target. No external package dependencies, plugins, or binary targets. Inspect the signed product separately for the embedded framework and resources."
     },
     {
       "name": "SwiftLintPlugins",
@@ -326,7 +326,7 @@
       "spdxElementId": "SPDXRef-Package-KitchenMemory",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-UndoKit",
-      "comment": "Resolved source package for issue #236 qualification only; application history integration is not implemented. This relationship does not establish product linkage or runtime qualification."
+      "comment": "KitchenKit and KitchenMemory use UndoKit for device-local Recipe, organization, planning and Cooking Session history."
     },
     {
       "spdxElementId": "SPDXRef-Package-KitchenMemory",

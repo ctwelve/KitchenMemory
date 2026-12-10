@@ -23,6 +23,10 @@ nonisolated struct RecipeInstructionAccessibilityFormatter {
         LocalizedStringResource.recipeInstructionDuration(duration: formatted).localized(for: locale)
       )
     }
+    if let temperature = step.temperature.flatMap(RecipePresentationFormatter(locale: locale).temperature) {
+      let message = LocalizedStringResource.recipeInstructionTemperature(temperature: temperature)
+      parts.append(message.localized(for: locale))
+    }
     return parts.joined(separator: " ")
   }
 

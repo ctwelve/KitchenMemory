@@ -117,6 +117,46 @@ public struct RecipeOrganization: Equatable, Sendable {
                                      folders: [folder], tags: commands)
   }
 
+  func prepareImport(_ destination: RecipeImportDestination, for command: RecipeSaveCommand)
+    throws -> (RecipeOrganizationCommand?, RecipeImportPlacement) {
+    switch destination {
+    case .unfiled:
+      return (nil, .unfiled)
+    case .folder(let id):
+      guard let canonical = folders.canonicalFolderID(for: id) else { return (nil, .destinationUnavailable) }
+      return try prepareImportAssignment(to: canonical, for: command)
+    case .suggestedFolder(let displayName):
+      let name = try OrganizationName(displayName)
+      let matches = folders.folders.filter {
+        $0.parentID == nil && OrganizationName.comparisonKey($0.name) == name.key
+      }
+      guard matches.count <= 1 else { return (nil, .destinationUnavailable) }
+      if let existing = matches.first { return try prepareImportAssignment(to: existing.id, for: command) }
+      return try prepareSuggestedImportFolder(name.value, for: command)
+    }
+  }
+
+  private func prepareImportAssignment(to folderID: Folder.ID, for command: RecipeSaveCommand)
+    throws -> (RecipeOrganizationCommand, RecipeImportPlacement) {
+    let batch = try prepare(.init(folderID: folderID), for: command.recipe.id,
+      id: command.id.rawValue, at: command.savedAt)
+    return (batch, .folder(folderID))
+  }
+
+  private func prepareSuggestedImportFolder(_ name: String, for command: RecipeSaveCommand)
+    throws -> (RecipeOrganizationCommand, RecipeImportPlacement) {
+    let root = command.id.rawValue
+    let folderID = Folder.ID()
+    let create = try folders.prepare(.create(id: folderID, name: name, parentID: nil),
+      id: childID(root, "initial-import-folder", folderID.rawValue), at: command.savedAt)
+    let assign = FolderCommand(kitchenID: folders.kitchenID, action: OrganizationAction(
+      id: childID(root, "initial-folder", command.recipe.id.rawValue), authoredAt: command.savedAt,
+      observed: [create.id], payload: .assign(recipeID: command.recipe.id, folderID: folderID)))
+    let batch = RecipeOrganizationCommand(id: root, kitchenID: folders.kitchenID,
+      authoredAt: command.savedAt, folders: [create, assign], tags: [])
+    return (batch, .folder(folderID))
+  }
+
   private func ordered(_ ids: Set<Recipe.ID>) -> [Recipe.ID] {
     ids.sorted { $0.rawValue.uuidString < $1.rawValue.uuidString }
   }

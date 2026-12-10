@@ -22,13 +22,18 @@ struct CookingSessionSnapshotContext: View {
           value: RecipeScalingState(recipeYield: yield).displayedYield(locale: locale))
       }
       source
-      if !snapshot.equipment.isEmpty {
+      if !snapshot.equipment.isEmpty || snapshot.components.contains(where: { !$0.equipment.isEmpty }) {
         CookingSessionCard(title: .recipeDetailEquipmentSection, symbol: "frying.pan") {
           ForEach(snapshot.equipment) { item in
-            Text(item.originalText.isEmpty
-              ? [RecipePresentationFormatter(locale: locale).quantity(item.quantity), item.name]
-                .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
-              : item.originalText)
+            RecipeEquipmentReading(item: item)
+          }
+          ForEach(snapshot.components) { component in
+            if !component.equipment.isEmpty {
+              Text(component.title).font(.headline).accessibilityHeading(.h3)
+              ForEach(component.equipment) { item in
+                RecipeEquipmentReading(item: item)
+              }
+            }
           }
         }
       }

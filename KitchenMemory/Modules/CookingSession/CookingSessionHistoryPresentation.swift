@@ -177,6 +177,7 @@ extension CookingSessionPresentationModel {
   }
 
   func reload(preservingNavigation: Bool = false) {
+    delivery.reloadPhotoStaging()
     do {
       let read = try service.history()
       let classified = SessionHistoryClassification(read.sessions)
@@ -184,6 +185,8 @@ extension CookingSessionPresentationModel {
       historySessionIDsByRecipe = read.sessionIDsByRecipe
       sidebarSessionIDsByRecipe = read.sessionIDsByRecipe
       apply(classified: classified, finished: finished, preservingNavigation: preservingNavigation)
+      applyAcceptedHistoryPublication()
+      refreshDetachedEntryDraft()
       refreshRecipeHistory()
     } catch {
       present(.read)
@@ -226,13 +229,15 @@ extension CookingSessionPresentationModel {
     unavailableSessionCount = classified.waiting.count + classified.waitingDeleted.count
     recoverySessionCount = classified.recovery.count
     finishedSessionIDs = finishedIDs
-    refreshDetachedEntryDraft()
     if !preservingNavigation, let currentSessionID, finishedIDs.contains(currentSessionID) {
       navigation.move(to: .finished(currentSessionID, history: historyScope))
     }
-    if !preservingNavigation, let observedFinishedSessionID, !finishedIDs.contains(observedFinishedSessionID) {
+    if !preservingNavigation, let observedFinishedSessionID, !finishedIDs.contains(observedFinishedSessionID),
+       !deletedSessions.contains(where: { $0.id == observedFinishedSessionID }) {
       dismissObservedFinishedSession()
     }
+    if case .waitingComponentStart? = issue { return }
+    if issue == .photoMetadataConsentChanged, isShowingIssue { return }
     if pendingCommands.isEmpty {
       issue = nil
       isShowingIssue = false

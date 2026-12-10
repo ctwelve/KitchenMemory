@@ -293,6 +293,8 @@ public struct RecipeIngredient: Codable, Equatable, Identifiable, Sendable {
     public var scalingBehavior: ScalingBehavior
     /// The provenance of this row’s structured interpretation.
     public var parseState: ParseState
+    /// Explicit membership, independent of row text, quantities and optionality.
+    public var alternative: IngredientAlternative?
 
     /// Retains wording, presentation, and structure without requiring parsing to succeed.
     ///
@@ -310,7 +312,8 @@ public struct RecipeIngredient: Codable, Equatable, Identifiable, Sendable {
         note: String? = nil,
         isOptional: Bool = false,
         scalingBehavior: ScalingBehavior = .linear,
-        parseState: ParseState = .unparsed
+        parseState: ParseState = .unparsed,
+        alternative: IngredientAlternative? = nil
     ) {
         self.id = id
         self.originalText = originalText
@@ -325,6 +328,7 @@ public struct RecipeIngredient: Codable, Equatable, Identifiable, Sendable {
         self.isOptional = isOptional
         self.scalingBehavior = scalingBehavior
         self.parseState = parseState
+        self.alternative = alternative
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -341,6 +345,7 @@ public struct RecipeIngredient: Codable, Equatable, Identifiable, Sendable {
         case isOptional
         case scalingBehavior
         case parseState
+        case alternative
     }
 
     /// Decodes retained ingredient content with compatibility defaults for older documents.
@@ -360,6 +365,7 @@ public struct RecipeIngredient: Codable, Equatable, Identifiable, Sendable {
         note = try container.decodeIfPresent(String.self, forKey: .note)
         isOptional = try container.decodeIfPresent(Bool.self, forKey: .isOptional) ?? false
         scalingBehavior = try container.decodeIfPresent(ScalingBehavior.self, forKey: .scalingBehavior) ?? .linear
+        alternative = try container.decodeIfPresent(IngredientAlternative.self, forKey: .alternative)
         parseState = try container.decodeIfPresent(ParseState.self, forKey: .parseState) ?? .unparsed
 
         if let mode = try container.decodeIfPresent(PresentationMode.self, forKey: .presentationMode) {
@@ -386,6 +392,7 @@ public struct RecipeIngredient: Codable, Equatable, Identifiable, Sendable {
         try container.encodeIfPresent(note, forKey: .note)
         try container.encode(isOptional, forKey: .isOptional)
         try container.encode(scalingBehavior, forKey: .scalingBehavior)
+        try container.encodeIfPresent(alternative, forKey: .alternative)
         try container.encode(parseState, forKey: .parseState)
     }
 
@@ -484,6 +491,14 @@ public struct RecipeTemperature: Codable, Equatable, Sendable {
     public init(value: RationalQuantity, unit: Unit) {
         self.value = value
         self.unit = unit
+    }
+
+    /// Reads an explicit signed integer, decimal in the supplied locale, or exact simple fraction.
+    /// Does not round the authored amount, infer a scale, or convert between scales.
+    public init?(authoredAmount: String, unit: Unit, locale: Locale) {
+        guard let value = AuthoredRecipeNumber.ratio(authoredAmount, decimalSeparator: locale.decimalSeparator ?? ".")
+        else { return nil }
+        self.init(value: value, unit: unit)
     }
 }
 

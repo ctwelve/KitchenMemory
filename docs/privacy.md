@@ -6,48 +6,23 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
-- Status: Accepted direction
-- Date: 2026-08-23
+[PRIVACY.md](../PRIVACY.md) owns the public commitment and support policy.
+The [app manifest](../KitchenMemory/Resources/PrivacyInfo.xcprivacy) declares
+no tracking or collected data. Its required-reason API is `UserDefaults`
+(`CA92.1`) for app-owned preferences and recoverable local state.
 
-Kitchen Memory is not interested in learning about the person using it. Recipe
-content exists to serve that person's kitchen, not to produce analytics,
-advertising profiles, engagement measurements, or saleable data.
+## Data boundaries
 
-The shipped privacy manifest must describe the code in the current release. The
-application declares no tracking and no collected data. Its only declared
-required-reason API is `UserDefaults`, used for the sample-recipe onboarding
-answer, the device-local iCloud synchronization choice, local organization/display
-preferences, and recoverable Cooking Session presentation state. The latter
-includes the current Session, ordered pending commands, Session Entry Drafts,
-local visits, and reading preferences. These presentation values remain on the
-device; accepted cooking evidence has its separate persistence and synchronization
-contract. Only the onboarding answer uses iCloud key-value storage; the
-synchronization choice and other local presentation preferences must not travel
-through that preference transport. Private iCloud
-synchronization is a person-directed product function, not telemetry, and must
-never be repurposed as an analytics channel.
-
-UndoKit 0.2.2 is linked for [consumer qualification](undokit-integration.md).
-Production Recipe undo remains unimplemented. A Testing-only demonstrator stores
-synthetic collection values, receipts and a separate local Core Data history
-under a UUID-scoped test directory; it never opens a production Kitchen or
-synchronizes that history. The reviewed package source includes a privacy
-manifest declaring no tracking or collected data and required-reason use of file
-timestamps (C617.1, 3B52.1) and disk space (E174.1). Source inspection does not
-establish distribution packaging; release review must inspect the actual signed
-product and its privacy manifests. Future production history retains the agreed
-host-owned location, scope and local-only storage policy.
-
-Cooking Session Delete is reversible. The app retains the Session's
-authoritative evidence, deletion markers, and later Restore evidence in the
-person's local store and, when private iCloud synchronization is enabled, their
-private iCloud database. That retention is necessary to prevent a disconnected
-device from silently resurrecting deleted work and to keep Recovery honest.
-Session evidence has no automatic expiry, pruning, or Empty Deleted Items
-action. Recipe payload and organization maintenance follow their separate
-[retention contracts](records-maintenance.md).
-The feature adds no analytics, telemetry, diagnostic upload, or third-party
-data recipient and does not change the no-collected-data privacy declaration.
+- [Personal iCloud](personal-icloud-synchronization.md) owns private transport,
+  preference scope and the owner lock. [Records maintenance](records-maintenance.md)
+  describes retention after deletion.
+- [Import and discovery](web-import.md#shortcuts-and-spotlight) covers authenticated
+  Shortcuts results and the private Spotlight index. [Web retrieval](web-import.md#security-and-privacy)
+  limits requests, redirects and retained source material.
+- [Drafts](recipe-draft-history.md), [UndoKit history](undokit-integration.md),
+  [staged photos](cooking-session-photos.md#pending-photos) and [timers](cooking-session-timers.md)
+  remain local. [Recipe images](recipe-media.md) and accepted Session attachments
+  use separate private payloads.
 
 ## Diagnostic boundary
 
@@ -72,19 +47,9 @@ Debug logs intended to remain on the person's device follow the same content
 rules. A convenient log statement is not sufficient reason to expose kitchen
 data or account details.
 
-When a person deliberately supplies a private artifact for support, the project
-may inspect only what is necessary to answer that report. Any private data
-exposed during debugging is temporary: delete it when the immediate diagnostic
-need ends, and do not retain it as a fixture, regression corpus, issue
-attachment, or institutional memory. Derive the smallest non-private regression
-case that still proves the defect.
-
-Private debugging material must never appear in a public issue, commit, pull
-request, documentation page, presentation, model-training corpus, or other
-public context. This includes recipe JSON, preserved source evidence, family
-recipes, photographs, account details, identifiers, and logs that contain any
-of them. Explaining a defect never requires publishing Aunt Matilda's secret
-artichoke dip recipe.
+Follow the [support rules](../PRIVACY.md#debugging-and-support) for private
+artifacts. Derive synthetic regressions and delete private material when
+diagnosis ends.
 
 ## Release review
 
@@ -94,9 +59,6 @@ or other data-transmitting dependency is a privacy change even when it arrives
 as a transitive package. A manifest copied from an earlier release is not
 evidence that the current binary has the same behavior.
 
-Swift Collections, Swift Algorithms, and the transitive Swift Numerics package
-contain no privacy manifest, tracking, data collection, networking, plugins,
-executables, or binary artifacts at the reviewed revisions. They perform
-in-process collection and sequence operations only. Their absence from the
-application privacy manifest is deliberate, but the signed product must still
-be inspected for every embedded framework and privacy manifest before release.
+The [dependency inventory](../DEPENDENCIES.md#03-source-review) records the
+reviewed manifests, including Defaults and UndoKit. Recheck the actual signed
+product and its embedded resources before distribution.

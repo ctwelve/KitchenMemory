@@ -14,14 +14,38 @@ enum CookingSessionHistoryScope: Hashable {
 enum CookingSessionPresentationIssue: Equatable {
   case read
   case clipboard
+  case photoMetadataConsentChanged
   case command(CookingSessionLogicError)
+  case componentStart(RecipeComponentError)
+  case waitingComponentStart(CookingSession.ID)
   case attention(CookingSessionAttention)
+
+  var canRetry: Bool {
+    switch self {
+    case .clipboard, .photoMetadataConsentChanged, .componentStart, .attention(.workingScaleConsentChanged),
+         .attention(.photoConflictConsentChanged), .attention(.conflicts): false
+    default: true
+    }
+  }
+
+  var isComponentStart: Bool {
+    switch self {
+    case .componentStart, .waitingComponentStart: true
+    default: false
+    }
+  }
 
   var message: LocalizedStringResource {
     switch self {
     case .read: .sessionIssueRead
     case .clipboard: .sessionIssueClipboard
+    case .photoMetadataConsentChanged: .sessionPhotosEditChanged
     case .command: .sessionIssueCommand
+    case let .componentStart(error): error.sessionStartMessage
+    case .waitingComponentStart: .sessionComponentStartWaiting
+    case .attention(.competingDeletions): .sessionHistoryRestoreConsentChanged
+    case .attention(.workingScaleConsentChanged): .ingredientChoiceVersionChanged
+    case .attention(.photoConflictConsentChanged): .sessionPhotosConflictChanged
     case .attention: .sessionIssueAttention
     }
   }
@@ -58,6 +82,7 @@ final class CookingSessionPresentationModel {
   var recoverySessionCount = 0
   var issue: CookingSessionPresentationIssue?
   var isShowingIssue = false
+  var componentStart: CookingSessionComponentStartPrompt?
   var isShowingEntryComposer = false
   var entryComposerOrigin: UUID?
   @ObservationIgnored var pendingEntryComposerResumes: [SessionFact.ID: PendingEntryComposerResume] = [:]
@@ -82,16 +107,18 @@ final class CookingSessionPresentationModel {
     sessions: any CookingSessionServing,
     store: any CookingSessionPresentationStoring,
     now: @escaping () -> Date = Date.init,
-    navigation: RecipeLibraryNavigation = RecipeLibraryNavigation()
+    navigation: RecipeLibraryNavigation = RecipeLibraryNavigation(),
+    photoStore: SessionPhotoStagingStore? = nil
   ) {
     service = sessions
     self.store = store
     self.now = now
     self.navigation = navigation
     navigation.installSessionStore(store)
-    delivery = CookingSessionDelivery(service: sessions, store: store)
+    delivery = CookingSessionDelivery(service: sessions, store: store, photoStore: photoStore)
     sessionVisits = store.sessionVisits
     readingPreferences = store.readingPreferences
+    delivery.photoDeliveryDidChange = { [weak self] in self?.reload(preservingNavigation: true) }
   }
 
   var currentSession: CookingSessionProjection? {
@@ -115,10 +142,13 @@ final class CookingSessionPresentationModel {
   /// turning relaunch into new cooking evidence.
   func loadIfNeeded() {
     guard !hasLoaded else { return }
-    if !pendingCommands.isEmpty {
+    if !pendingCommands.isEmpty || delivery.hasApprovedPhotoWork {
       retryPendingCommands()
     }
     reload()
+    if issue == nil, let waiting = delivery.waitingComponentStarts.last {
+      present(.waitingComponentStart(waiting.sessionID))
+    }
     if let currentSession { prepareReadingPreference(for: currentSession) }
     hasLoaded = true
   }
@@ -130,7 +160,7 @@ final class CookingSessionPresentationModel {
   /// that must remain pending.
   func reloadAfterExternalStoreChange() {
     guard hasLoaded else { return }
-    if !pendingCommands.isEmpty {
+    if !pendingCommands.isEmpty || delivery.hasApprovedPhotoWork {
       retryPendingCommands()
     }
     reload()
@@ -143,6 +173,7 @@ final class CookingSessionPresentationModel {
     pendingEntryComposerResumes = [:]
     isShowingEntryComposer = false
     entryComposerOrigin = nil
+    componentStart = nil
     sessions = []
     finishedSessions = []
     deletedSessions = []
@@ -167,11 +198,21 @@ final class CookingSessionPresentationModel {
   }
 
   func retryCurrentIssue() {
-    if !pendingCommands.isEmpty {
+    if case let .waitingComponentStart(id)? = issue {
+      submitCommand { delivery.waitingComponentStarts.first { $0.sessionID == id } }
+    } else if !pendingCommands.isEmpty {
       retryPendingCommands()
     } else {
       reload()
     }
+  }
+
+  func cancelCurrentIssue() {
+    if case let .waitingComponentStart(id)? = issue {
+      delivery.cancelWaitingComponentStart(id)
+      issue = nil
+    }
+    dismissIssuePresentation()
   }
 
   func dismissIssuePresentation() {

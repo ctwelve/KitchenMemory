@@ -16,6 +16,8 @@ public struct StartCookingSessionIntention: Equatable, Sendable {
   public let startedAt: Date
   /// Optional initial scale to capture; nil uses the snapshot's ordinary initial scale.
   public let workingScale: RecipeScale?
+  public let alternativeSelections: [IngredientAlternativeSelection]?
+  public let componentWorkingRatios: [RecipeComponentWorkingRatio]?
 
   /// Creates a Start request with caller-retained identity, revision provenance, time, and initial scale.
   /// Preparing this value does not read or persist a Session.
@@ -24,13 +26,19 @@ public struct StartCookingSessionIntention: Equatable, Sendable {
     recipeID: Recipe.ID,
     recipeRevisionID: RecipeRevision.ID,
     startedAt: Date,
-    workingScale: RecipeScale? = nil
+    workingScale: RecipeScale? = nil,
+    alternativeSelections: [IngredientAlternativeSelection]? = nil,
+    componentWorkingRatios: [RecipeComponentWorkingRatio]? = nil
   ) {
     self.sessionID = sessionID
     self.recipeID = recipeID
     self.recipeRevisionID = recipeRevisionID
     self.startedAt = startedAt
     self.workingScale = workingScale
+    self.componentWorkingRatios = RecipeComponentWorkingRatio.ordered(componentWorkingRatios)
+    self.alternativeSelections = alternativeSelections?.sorted {
+      $0.groupID.rawValue.uuidString < $1.groupID.rawValue.uuidString
+    }
   }
 }
 
@@ -42,12 +50,18 @@ public struct SessionFactIntention: Equatable, Sendable {
   public let sessionID: CookingSession.ID
   /// Descriptive authored time retained unchanged on retry; causal evidence establishes ordering.
   public let authoredAt: Date
+  /// Observed competing working-scale facts when replacing a scale. An empty observation means no conflict was seen.
+  public let observedWorkingScaleConflict: [SessionFact.ID]?
 
   /// Freezes Fact identity, Session scope, and authored time for one command and its retries.
-  public init(id: SessionFact.ID, sessionID: CookingSession.ID, authoredAt: Date) {
+  public init(
+    id: SessionFact.ID, sessionID: CookingSession.ID, authoredAt: Date,
+    observedWorkingScaleConflict: [SessionFact.ID]? = nil
+  ) {
     self.id = id
     self.sessionID = sessionID
     self.authoredAt = authoredAt
+    self.observedWorkingScaleConflict = observedWorkingScaleConflict
   }
 }
 
@@ -218,6 +232,8 @@ public enum CookingSessionIntention: Equatable, Sendable {
   )
   /// Withdraws an Entry from current projection while retaining its earlier authored evidence.
   case withdrawEntry(SessionFactIntention, entryID: SessionEntry.ID)
+  /// Applies an explicit photo choice only to the competition frontier the person observed.
+  case resolvePhotoConflict(SessionFactIntention, SessionPhotoConflictResolution)
   /// Records an optional coarse assessment while the Session is Active.
   case setOutcome(SessionFactIntention, SessionOutcome)
   /// Explicitly removes the current Outcome through retained immutable evidence.
@@ -256,6 +272,10 @@ public enum CookingSessionAttention: Equatable, Sendable {
   case conflicts([SessionConflict])
   /// The current unresolved deletion set differs from the Restore frontier the person observed.
   case competingDeletions([SessionDeletion.ID])
+  /// The working-scale conflict differs from the versions the person inspected before replacement.
+  case workingScaleConsentChanged
+  /// The photo conflict differs from the versions the person inspected before resolution.
+  case photoConflictConsentChanged
   /// Finish is blocked by meaningful unconfirmed local Entry text.
   case meaningfulDraft
   /// The reconstructed Session has no unresolved deletion requiring restoration.

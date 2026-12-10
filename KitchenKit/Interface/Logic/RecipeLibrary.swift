@@ -143,6 +143,40 @@ public struct RecipeLibrary {
                            observedSelectionIDs: observedSelectionIDs)
   }
 
+  func editingAuthorityWitness(for recipeID: Recipe.ID) throws -> Data? {
+    try (repository as? any RecipeEditingAuthorityWitnessing)?.editingAuthorityWitness(for: recipeID, in: kitchenID)
+  }
+
+  enum EditingBase {
+    case current
+    case changed
+    case deleted
+  }
+
+  func editingBase(_ original: StoredRecipe, heads: [RecipeSelectionCommand.ID], witness: Data?) throws -> EditingBase {
+    guard original.recipe.kitchenID == kitchenID,
+          let authority = try repository.recipeAuthority(id: original.id) else { throw RecipeEditorError.missingRecipe }
+    switch authority {
+    case let .deleted(value):
+      guard value.recipe.kitchenID == kitchenID else { throw RecipeEditorError.missingRecipe }
+      return .deleted
+    case let .available(value):
+      guard value.recipe.kitchenID == kitchenID else { throw RecipeEditorError.missingRecipe }
+      guard value.recipe.currentRevisionID == original.revision.id,
+            Set(try repository.selectionHeads(for: original.id)) == Set(heads),
+            try witness == nil || editingAuthorityWitness(for: original.id) == witness else { return .changed }
+      return .current
+    case .recovery(.competingSelections): return .changed
+    case .unavailable, .recovery, .pruned: throw RecipeEditorError.missingRecipe
+    }
+  }
+
+  func prepareEditingSave(from draft: RecipeDraft, original: StoredRecipe,
+                          observedSelectionIDs: [RecipeSelectionCommand.ID]) throws -> RecipeSaveCommand {
+    try editor.prepareSave(in: kitchenID, from: draft, original: original,
+      observedSelectionIDs: observedSelectionIDs, preserveAuthoredValues: true)
+  }
+
   /// Accepts an exact frozen Save for this Kitchen through the repository.
   /// Wrong-Kitchen commands throw; success proves local acceptance, and retry must use
   /// the same command rather than prepare another revision.
@@ -164,6 +198,21 @@ public struct RecipeLibrary {
     }
     return try organization.load(in: kitchenID).prepare(pending, for: command.recipe.id,
                                                        id: command.id.rawValue, at: command.savedAt)
+  }
+
+  func prepareImportOrganization(_ destination: RecipeImportDestination, for command: RecipeSaveCommand)
+    throws -> (RecipeOrganizationCommand?, RecipeImportPlacement) {
+    if case .unfiled = destination { return (nil, .unfiled) }
+    guard let organization else { return (nil, .destinationUnavailable) }
+    return try organization.load(in: kitchenID).prepareImport(destination, for: command)
+  }
+
+  /// Resolves a retained placement against current aliases or a later deletion.
+  /// A transient read failure does not invalidate an already accepted Save.
+  public func currentImportPlacement(_ placement: RecipeImportPlacement?) -> RecipeImportPlacement? {
+    guard case let .folder(id)? = placement,
+          let folders = try? organization?.load(in: kitchenID).folders else { return placement }
+    return folders.canonicalFolderID(for: id).map(RecipeImportPlacement.folder) ?? .destinationUnavailable
   }
 
   /// Accepts a frozen first Save and organization batch in the adapter's shared local transaction.
@@ -191,6 +240,29 @@ public struct RecipeLibrary {
       throw RecipeDispositionError.unavailable
     }
     return editor.copyForRecovery(revision)
+  }
+
+  /// Whether a readable Recipe is already hidden, without submitting another deletion.
+  public func deletionAlreadyTookEffect(_ command: RecipeDeleteCommand) throws -> Bool {
+    guard command.kitchenID == kitchenID,
+          case let .deleted(value) = try repository.recipeAuthority(id: command.recipeID) else { return false }
+    return value.recipe.kitchenID == kitchenID
+  }
+
+  /// Whether the readable Recipe no longer has any of the named unresolved deletions.
+  public func restorationAlreadyTookEffect(_ command: RecipeRestoreCommand) throws -> Bool {
+    guard command.kitchenID == kitchenID,
+          let authority = try repository.recipeAuthority(id: command.recipeID) else { return false }
+    switch authority {
+    case let .available(value):
+      return value.recipe.kitchenID == kitchenID
+    case let .deleted(value):
+      guard value.recipe.kitchenID == kitchenID,
+            let deleted = try repository.deletedRecipes(in: kitchenID).first(where: { $0.id == command.recipeID })
+      else { return false }
+      return Set(command.observedDeletionIDs).isDisjoint(with: deleted.observedDeletionIDs)
+    case .unavailable, .recovery, .pruned: return false
+    }
   }
 
   /// Creates a stable explicit deletion command for this Kitchen without writing evidence.
@@ -259,5 +331,56 @@ public struct RecipeLibrary {
     // Read accepted intent without requiring bundled content to be available.
     let installSamples = try samplePack?.status(in: kitchenID, samples: []).isEnabled ?? true
     try resetter.reset(kitchenID: kitchenID, installSamples: installSamples)
+  }
+}
+
+extension RecipeLibrary {
+  func ownsSessionKitchen(_ id: Kitchen.ID) -> Bool { kitchenID == id }
+
+  func authorityForSessionRecipe(_ id: Recipe.ID) throws -> RecipeAuthorityProjection? {
+    switch try repository.recipeAuthority(id: id) {
+    case let .available(authority) where authority.recipe.kitchenID == kitchenID: .available(authority)
+    case let .deleted(authority) where authority.recipe.kitchenID == kitchenID: .deleted(authority)
+    default: nil
+    }
+  }
+
+  func copySessionRecipe(_ revision: RecipeRevision, source: RecipeSessionSource) -> RecipeDraft {
+    var content = editor.copyForRecovery(revision)
+    content.sessionSource = source
+    content.media = content.media?.map { media in
+      var owned = RecipeMedia(
+        role: media.role, assetName: media.assetName, accessibilityLabel: media.accessibilityLabel
+      )
+      owned.imageData = media.imageData
+      return owned
+    }
+    return content
+  }
+
+  func prepareSessionCopySave(_ authored: RecipeDraft) throws -> RecipeSaveCommand {
+    try editor.prepareSave(in: kitchenID, from: authored, original: nil,
+      observedSelectionIDs: [], preserveAuthoredValues: true)
+  }
+
+}
+
+public extension RecipeLibrary {
+  /// Available pinned groups and their unresolved component issues for ordinary Recipe reading.
+  func resolveComponents(in revision: RecipeRevision, rootRatio: RationalQuantity = .init(numerator: 1))
+    -> RecipeComponentResolution {
+    RecipeComponentResolver(kitchenID: kitchenID, repository: repository).resolve(revision, rootRatio: rootRatio)
+  }
+
+  /// Current maintained parents, for preflight presentation. The repository rechecks at actual Delete.
+  func componentDependents(of recipeID: Recipe.ID) throws -> [StoredRecipe] {
+    let current = try repository.recipes(in: kitchenID)
+    guard let dependencies = repository as? any RecipeComponentDependencyReading else {
+      return current.filter { $0.revision.components.contains { $0.recipeID == recipeID } }
+    }
+    let ids = try dependencies.currentComponentDependents(of: recipeID, in: kitchenID)
+    let names = current.filter { ids.contains($0.id) }
+    guard names.count == ids.count else { throw RecipeComponentError.dependencyEvidenceUnavailable }
+    return names
   }
 }

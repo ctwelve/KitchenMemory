@@ -185,10 +185,8 @@ public struct CookingSessions {
       return try classifiedResult(id: intention.sessionID)
     }
     let revision = try recipeRevision(for: intention)
-    let root = try snapshotFactory.root(
-      for: intention,
-      kitchenID: kitchenID,
-      revision: revision
+    let root = try snapshotFactory.admitRoot(
+      for: intention, kitchenID: kitchenID, revision: revision, repository: recipeRepository
     )
     do {
       try sessionRepository.append(.start(root))
@@ -284,6 +282,9 @@ public struct CookingSessions {
             formatVersion: root.snapshotFormatVersion,
             data: root.snapshotData
           )
+    else { return false }
+    guard snapshot.initialWorkingScale?.alternativeSelections == intention.alternativeSelections,
+          snapshot.componentWorkingRatios == intention.componentWorkingRatios
     else { return false }
     guard let scale = intention.workingScale else {
       return snapshot.initialWorkingScale?.exactScale == RationalQuantity(numerator: 1)

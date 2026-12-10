@@ -95,10 +95,14 @@ struct CookingSessionSaveStatus: View {
         if let issue = model.issue, model.isShowingIssue {
           Text(issue.message).font(.callout).foregroundStyle(.secondary)
         }
-        Button(.sessionSaveRetry) {
-          if model.hasPendingDeliveryWork { model.retryPendingCommands() } else { model.retryCurrentIssue() }
-        }
+        if model.issue == .photoMetadataConsentChanged && !model.hasPendingDeliveryWork {
+          Button(.actionDone) { model.dismissIssuePresentation() }
+        } else {
+          Button(.sessionSaveRetry) {
+            if model.hasPendingDeliveryWork { model.retryPendingCommands() } else { model.retryCurrentIssue() }
+          }
           .accessibilityIdentifier("retry-session-save")
+        }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .accessibilityElement(children: .contain)

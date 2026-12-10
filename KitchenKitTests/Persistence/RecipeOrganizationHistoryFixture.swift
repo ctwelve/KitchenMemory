@@ -53,14 +53,17 @@ struct HistoryFixture {
 /// The public repository is the fault boundary. Every accepted effect still uses
 /// the real SwiftData transaction; failures model a proved refusal or lost reply.
 @MainActor
-final class ControlledHistoryRepository: RecipeOrganizationHistoryRepository {
+final class ControlledHistoryRepository: SessionHistoryRepository {
   let base: SwiftDataRecipeOrganizationRepository
   var rejectNextAcceptance = false
   var failNextAcceptance = false
   var failNextEligibilityRead = false
   var rejectNextScope = false
   var loseNextReply = false
+  var loseReplyAfterAcceptances: Int?
   var withholdReceipts = false
+  var beforeNextAcceptance: (() throws -> Void)?
+  var afterNextMovePreparation: (() -> Void)?
   var deliveries: [RecipeOrganizationHistoryDelivery] = []
   init(_ base: SwiftDataRecipeOrganizationRepository) { self.base = base }
   func historySessionIDs(in scope: RecipeOrganizationHistoryScope, generation: UUID) throws -> Set<CookingSession.ID> {
@@ -78,6 +81,23 @@ final class ControlledHistoryRepository: RecipeOrganizationHistoryRepository {
                              in scope: RecipeOrganizationHistoryScope) throws -> RecipeOrganizationHistoryChange? {
     try base.prepareHistoryOutcome(sessionID, to: outcome, in: scope)
   }
+  func prepareHistoryDisposition(
+    _ sessionID: CookingSession.ID, deleting: Bool, intentionID: UUID,
+    observedDeletionIDs: [SessionDeletion.ID], in scope: RecipeOrganizationHistoryScope
+  ) throws -> RecipeOrganizationHistoryChange? {
+    try base.prepareHistoryDisposition(sessionID, deleting: deleting, intentionID: intentionID,
+      observedDeletionIDs: observedDeletionIDs, in: scope)
+  }
+  func historyHasAdoptedDisposition(
+    _ receipt: RecipeOrganizationHistoryReceipt, generation: UUID, in scope: RecipeOrganizationHistoryScope
+  ) throws -> Bool {
+    try base.historyHasAdoptedDisposition(receipt, generation: generation, in: scope)
+  }
+  func prepareHistoryEntry(
+    _ sessionID: CookingSession.ID, operation: SessionEntryHistoryOperation, in scope: RecipeOrganizationHistoryScope
+  ) throws -> RecipeOrganizationHistoryChange? {
+    try base.prepareHistoryEntry(sessionID, operation: operation, in: scope)
+  }
   func load(in kitchenID: Kitchen.ID) throws -> RecipeOrganization { try base.load(in: kitchenID) }
   func accept(_ command: RecipeOrganizationCommand, firstSave: RecipeSaveCommand?) throws {
     try base.accept(command, firstSave: firstSave)
@@ -86,7 +106,13 @@ final class ControlledHistoryRepository: RecipeOrganizationHistoryRepository {
     throws -> RecipeOrganizationHistoryChange? { try base.prepareHistoryMove(recipeID, to: folderID, in: scope) }
   func prepareHistoryMove(_ recipeIDs: Set<Recipe.ID>, to folderID: Folder.ID?,
                           in scope: RecipeOrganizationHistoryScope)
-    throws -> RecipeOrganizationHistoryChange? { try base.prepareHistoryMove(recipeIDs, to: folderID, in: scope) }
+    throws -> RecipeOrganizationHistoryChange? {
+    let change = try base.prepareHistoryMove(recipeIDs, to: folderID, in: scope)
+    let prepared = afterNextMovePreparation
+    afterNextMovePreparation = nil
+    prepared?()
+    return change
+  }
   func prepareHistoryTags(_ recipeIDs: Set<Recipe.ID>, tagID: Tag.ID, adding: Bool,
                           in scope: RecipeOrganizationHistoryScope) throws -> RecipeOrganizationHistoryChange? {
     try base.prepareHistoryTags(recipeIDs, tagID: tagID, adding: adding, in: scope)
@@ -95,15 +121,41 @@ final class ControlledHistoryRepository: RecipeOrganizationHistoryRepository {
                               in scope: RecipeOrganizationHistoryScope) throws -> RecipeOrganizationHistoryDelivery {
     try base.prepareHistoryDelivery(change, memberID: memberID, token: token, in: scope)
   }
+  func prepareHistoryDelete(_ command: RecipeDeleteCommand, in scope: RecipeOrganizationHistoryScope)
+    throws -> RecipeOrganizationHistoryChange? {
+    try base.prepareHistoryDelete(command, in: scope)
+  }
+  func prepareHistoryRestore(_ command: RecipeRestoreCommand, in scope: RecipeOrganizationHistoryScope)
+    throws -> RecipeOrganizationHistoryChange? {
+    try base.prepareHistoryRestore(command, in: scope)
+  }
+  func prepareHistorySave(_ command: RecipeSaveCommand, in scope: RecipeOrganizationHistoryScope)
+    throws -> RecipeOrganizationHistoryChange {
+    try base.prepareHistorySave(command, in: scope)
+  }
+  func historySaveWasAccepted(_ command: RecipeSaveCommand, in scope: RecipeOrganizationHistoryScope) throws -> Bool {
+    try base.historySaveWasAccepted(command, in: scope)
+  }
   func acceptHistory(_ delivery: RecipeOrganizationHistoryDelivery) throws -> RecipeOrganizationHistoryReceipt {
+    try acceptHistory(delivery, save: nil)
+  }
+  func acceptHistory(_ delivery: RecipeOrganizationHistoryDelivery, save: RecipeSaveCommand?)
+    throws -> RecipeOrganizationHistoryReceipt {
     deliveries.append(delivery)
+    let beforeAcceptance = beforeNextAcceptance
+    beforeNextAcceptance = nil
+    try beforeAcceptance?()
     if failNextAcceptance { failNextAcceptance = false; throw LostReply() }
     if rejectNextScope { rejectNextScope = false; throw RecipeOrganizationHistoryError.invalidScope }
     if rejectNextAcceptance {
       rejectNextAcceptance = false
       throw RecipeOrganizationHistoryError.ineligible
     }
-    let receipt = try base.acceptHistory(delivery)
+    let receipt = try base.acceptHistory(delivery, save: save)
+    if let remaining = loseReplyAfterAcceptances {
+      loseReplyAfterAcceptances = remaining == 1 ? nil : remaining - 1
+      if remaining == 1 { withholdReceipts = true; throw LostReply() }
+    }
     if loseNextReply { loseNextReply = false; throw LostReply() }
     return receipt
   }

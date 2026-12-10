@@ -72,6 +72,7 @@ extension ProjectionBuilder {
                 progress: closed.progress,
                 workingScale: closed.workingScale,
                 entries: closed.entries,
+                photos: closed.photos,
                 outcome: closed.outcome,
                 conflicts: [],
                 selectedClosureID: closure.id,
@@ -173,7 +174,8 @@ extension ProjectionBuilder {
             guard closed.conflicts.isEmpty else {
                 return .failure(recovery(.inconsistentClosure))
             }
-            guard closure.projectionFormatVersion == ClosedSessionProjectionCodec.formatVersion else {
+            guard closure.projectionFormatVersion == ClosedSessionProjectionCodec.formatVersion
+                || closure.projectionFormatVersion == ClosedSessionProjectionCodec.photoFormatVersion else {
                 return .failure(
                     unavailable(.unsupportedProjectionFormat(closure.projectionFormatVersion))
                 )
@@ -182,7 +184,8 @@ extension ProjectionBuilder {
             // failure here is a programmer invariant violation, not retained evidence.
             // swiftlint:disable:next force_try
             let encoded = try! ClosedSessionProjectionCodec.encode(ClosedSessionProjection(closed))
-            guard encoded.digest == closure.projectionDigest else {
+            guard encoded.formatVersion == closure.projectionFormatVersion,
+                  encoded.digest == closure.projectionDigest else {
                 return .failure(recovery(.inconsistentClosure))
             }
             switch closureOutcome(closure) {

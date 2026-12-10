@@ -1,0 +1,821 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>formatVersion</key>
+	<integer>1</integer>
+	<key>recipeID</key>
+	<string>C61CD4DE-F0AB-5B74-A498-D3CEDAE3922F</string>
+	<key>revision</key>
+	<dict>
+		<key>authorName</key>
+		<string>cTwelve</string>
+		<key>categories</key>
+		<array>
+			<string>Dîner</string>
+			<string>Pâtes</string>
+			<string>Cuisine de garde-manger</string>
+		</array>
+		<key>contentLanguage</key>
+		<string>fr-FR</string>
+		<key>cuisines</key>
+		<array>
+			<string>Fusion italo-américaine</string>
+		</array>
+		<key>equipment</key>
+		<array>
+			<dict>
+				<key>id</key>
+				<string>95012B67-5396-585C-A9E4-3A84454C3872</string>
+				<key>isOptional</key>
+				<false/>
+				<key>name</key>
+				<string>grande poêle à large fond ou sauteuse</string>
+				<key>originalText</key>
+				<string>Une grande poêle à large fond ou une sauteuse</string>
+				<key>quantity</key>
+				<dict>
+					<key>kind</key>
+					<string>exact</string>
+					<key>lowerBound</key>
+					<dict>
+						<key>denominator</key>
+						<integer>1</integer>
+						<key>numerator</key>
+						<integer>1</integer>
+					</dict>
+				</dict>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>F0A6C80C-8B93-5CF0-950A-F68A4F23CC98</string>
+				<key>isOptional</key>
+				<false/>
+				<key>name</key>
+				<string>grande marmite à pâtes</string>
+				<key>originalText</key>
+				<string>Une grande marmite pour les rigatoni</string>
+				<key>quantity</key>
+				<dict>
+					<key>kind</key>
+					<string>exact</string>
+					<key>lowerBound</key>
+					<dict>
+						<key>denominator</key>
+						<integer>1</integer>
+						<key>numerator</key>
+						<integer>1</integer>
+					</dict>
+				</dict>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>92A3D6AC-7FE8-5850-9E2C-0A9940148283</string>
+				<key>isOptional</key>
+				<false/>
+				<key>name</key>
+				<string>couteau et planche à découper</string>
+				<key>originalText</key>
+				<string>Couteau et planche à découper</string>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>9B5ADD17-85B5-58AF-831C-F0D5DBC048B0</string>
+				<key>isOptional</key>
+				<true/>
+				<key>name</key>
+				<string>moulin à épices ou mortier et pilon</string>
+				<key>originalText</key>
+				<string>Moulin à poivre long ou mortier et pilon</string>
+			</dict>
+		</array>
+		<key>id</key>
+		<string>1D4685DF-5921-5E67-9BAA-93DCEEBF0F5C</string>
+		<key>ingredientSections</key>
+		<array>
+			<dict>
+				<key>id</key>
+				<string>358B6206-0283-5C6E-AB51-3F929D5331A1</string>
+				<key>ingredients</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>B75EEEDE-B40C-59B3-8E7F-E479B2BC217B</string>
+						<key>ingredientText</key>
+						<string>rigatoni</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>1 lb de rigatoni</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>livre</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>1DDF0C3E-E58C-5B9D-878B-E6A582D0C0E2</string>
+						<key>ingredientText</key>
+						<string>saucisse de bœuf</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>1 lb de saucisse de bœuf, coupée en rondelles</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>preparation</key>
+						<string>coupée en rondelles</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>livre</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>8D475A99-EF5D-57F4-B9C8-07E417E70B5E</string>
+						<key>ingredientText</key>
+						<string>oignon</string>
+						<key>isOptional</key>
+						<false/>
+						<key>note</key>
+						<string>Deux oignons moyens conviennent aussi.</string>
+						<key>originalText</key>
+						<string>1 oignon ridiculement gros, coupé en dés (ou 2 oignons moyens)</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>preparation</key>
+						<string>en dés</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>ridiculement gros</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>E765F906-A609-53CA-9619-A880277DE576</string>
+						<key>ingredientText</key>
+						<string>beurre</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>2 c. à soupe de beurre (¼ de bâtonnet)</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>2</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>cuillères à soupe</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>4281A457-7289-56C3-A368-E4A4C773F1CA</string>
+						<key>ingredientText</key>
+						<string>épices pour steak façon Montréal</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>Épices pour steak façon Montréal, avec modération</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>avec modération</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>0DEF9401-579B-5A2D-9766-70429759948C</string>
+						<key>ingredientText</key>
+						<string>sel</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>Sel, surtout si le beurre n’est pas salé</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>au goût</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+						<key>note</key>
+						<string>Les oignons ont besoin de sel, même si le mélange d’épices pour steak façon Montréal en contient déjà.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>96D316F6-91A6-5E88-9F03-CAC507F1EB91</string>
+						<key>ingredientText</key>
+						<string>concentré de tomates</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>1 petite boîte de concentré de tomates</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>petite boîte</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>380B4816-EC8C-52D2-B079-31F214CAA430</string>
+						<key>ingredientText</key>
+						<string>vodka</string>
+						<key>isOptional</key>
+						<true/>
+						<key>originalText</key>
+						<string>Un petit trait de vodka</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>un petit trait</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>2B24E828-7B67-5937-9388-E9D568A5C1EA</string>
+						<key>ingredientText</key>
+						<string>tomates en dés Ro-Tel aux piments verts</string>
+						<key>isOptional</key>
+						<false/>
+						<key>note</key>
+						<string>La recette originale utilisait la variété aux piments Hatch.</string>
+						<key>originalText</key>
+						<string>1 boîte de tomates en dés Ro-Tel aux piments verts, avec leur jus</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>boîte</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>D25CBC46-E255-5542-8163-9B71417F17CA</string>
+						<key>ingredientText</key>
+						<string>sauce préparée Hunt’s à la viande pour pâtes</string>
+						<key>isOptional</key>
+						<false/>
+						<key>note</key>
+						<string>Utiliser une sauce préparée à base de tomate pour pâtes, pas une simple sauce tomate.</string>
+						<key>originalText</key>
+						<string>2 boîtes de sauce préparée Hunt’s à la viande pour pâtes</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>2</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>unitText</key>
+						<string>boîtes</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>A443B917-5106-5F15-8A1F-BB9EFDC16293</string>
+						<key>ingredientText</key>
+						<string>ail</string>
+						<key>isOptional</key>
+						<false/>
+						<key>note</key>
+						<string>Si Keen tient la cuillère, abandonner le contrôle de cette variable.</string>
+						<key>originalText</key>
+						<string>Beaucoup d’ail, frais ou en pot</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>beaucoup</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+				</array>
+				<key>title</key>
+				<string>Rigatoni et moteur rouge</string>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>4DD9D6FB-CED8-5AEC-8CB6-5A483728F8BD</string>
+				<key>ingredients</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>EDB183E5-2EFF-5D17-82C3-0E6981F90352</string>
+						<key>ingredientText</key>
+						<string>pecorino romano</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>Pecorino romano, généreusement râpé</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>preparation</key>
+						<string>râpé</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>généreusement</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>F4D0D0B6-E4B3-5A3A-97FC-10013A9CF6EF</string>
+						<key>ingredientText</key>
+						<string>feuille de laurier</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>1 feuille de laurier</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>fixed</string>
+						<key>unitText</key>
+						<string>feuille</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>FC6C2A79-8FF8-5F0A-BA54-D01C62CAC179</string>
+						<key>ingredientText</key>
+						<string>origan séché</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>Origan séché, au goût</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>au goût</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>92424263-15A6-526C-851E-2A11D29C089A</string>
+						<key>ingredientText</key>
+						<string>basilic lyophilisé</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>Basilic lyophilisé, au goût</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>au goût</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>EC0C9C22-6273-5C61-B3B7-AD8A2C00F350</string>
+						<key>ingredientText</key>
+						<string>piment rouge concassé en flocons</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>Piment rouge concassé en flocons, selon votre goût</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>au goût</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>5614AC77-3CA6-50FF-B11F-56A765894608</string>
+						<key>ingredientText</key>
+						<string>poivre long</string>
+						<key>isOptional</key>
+						<true/>
+						<key>originalText</key>
+						<string>Environ ½ chaton de poivre long, fraîchement moulu</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>preparation</key>
+						<string>fraîchement moulu</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>approximate</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>2</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+						<key>unitText</key>
+						<string>chaton</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>1433EBDF-B32D-59C6-B4FC-7E4B61F74152</string>
+						<key>ingredientText</key>
+						<string>clou de girofle moulu</string>
+						<key>isOptional</key>
+						<true/>
+						<key>note</key>
+						<string>Si quelqu’un peut identifier le clou de girofle, il y en a trop.</string>
+						<key>originalText</key>
+						<string>Une minuscule pincée de clou de girofle moulu</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>une minuscule pincée</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>CF9FE685-95B4-54F4-B7DA-FB4792BE14AE</string>
+						<key>ingredientText</key>
+						<string>sucre</string>
+						<key>isOptional</key>
+						<true/>
+						<key>note</key>
+						<string>N’en ajouter que si le goût vif de la tomate ressort encore nettement en fin de cuisson. Il ne faut pas rendre la sauce sucrée.</string>
+						<key>originalText</key>
+						<string>Environ 1 c. à café de sucre, seulement si la sauce le demande</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>approximate</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>denominator</key>
+								<integer>1</integer>
+								<key>numerator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+						<key>unitText</key>
+						<string>cuillère à café</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>FA3D9175-5E27-5F98-A1E2-825A0E0EAA70</string>
+						<key>ingredientText</key>
+						<string>sauce Worcestershire</string>
+						<key>isOptional</key>
+						<true/>
+						<key>originalText</key>
+						<string>Quelques gouttes de sauce Worcestershire</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>quelques gouttes</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>4F09CA46-8D96-5898-B6A9-1C652F335953</string>
+						<key>ingredientText</key>
+						<string>poivre noir</string>
+						<key>isOptional</key>
+						<false/>
+						<key>originalText</key>
+						<string>Poivre noir, au besoin</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>au besoin</string>
+						</dict>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+					</dict>
+				</array>
+				<key>title</key>
+				<string>Assaisonnement et finition</string>
+			</dict>
+		</array>
+		<key>instructionSections</key>
+		<array>
+			<dict>
+				<key>id</key>
+				<string>2476339B-C23E-5F70-A85A-D672EC95A1CD</string>
+				<key>steps</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>AEADAE0C-16E8-5E4F-B65D-8C2CDBC63F56</string>
+						<key>name</key>
+						<string>Atteindre ONYO</string>
+						<key>text</key>
+						<string>Faire fondre le beurre à feu moyen dans une grande poêle à large fond. Ajouter l’oignon en dés, du sel et un peu d’épices pour steak façon Montréal. Cuire patiemment jusqu’à ce que l’oignon soit tout à fait tendre, translucide et doux, puis continuer jusqu’à voir apparaître des bords bien dorés et, par endroits, quelques morceaux croustillants. Goûter un onyo. Si la réponse est « oui, très oui », poursuivre.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>300083A9-080D-5EF7-A575-15740EC5CB11</string>
+						<key>name</key>
+						<string>Déployer SOSIG</string>
+						<key>text</key>
+						<string>Ajouter les rondelles de saucisse. Bien étaler le tout et laisser cuire sans remuer par moments, pour que certaines faces dorent franchement. Remuer et répartir de temps à autre, en laissant le gras fondre et les sucs se former sans sacrifier les oignons.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>E694A14C-2F86-5EA9-9DF3-949A84C20ADE</string>
+						<key>name</key>
+						<string>Bien faire revenir le concentré de tomates</string>
+						<key>text</key>
+						<string>Bien incorporer le concentré de tomates dans le gras. Le faire revenir jusqu’à ce qu’il passe du rouge vif à un rouge brique profond ou à l’orangé. Laisser une partie du concentré toucher directement la poêle. Ajouter le petit trait de vodka, racler pour décoller les sucs et poursuivre la cuisson jusqu’à ce que l’odeur d’alcool se soit presque dissipée.</string>
+					</dict>
+				</array>
+				<key>title</key>
+				<string>Préparer la base</string>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>8E948E44-2D52-5FA8-AC98-0E00A0C8D8EB</string>
+				<key>steps</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>42871FA3-E9F4-5F48-BB34-2B21873C0327</string>
+						<key>name</key>
+						<string>Assembler la sauce</string>
+						<key>text</key>
+						<string>Ajouter le Ro-Tel avec tout son jus et racler la poêle. Le laisser cuire quelques minutes dans le mélange au concentré de tomates. Ajouter l’ail, les deux boîtes de sauce Hunt’s à la viande pour pâtes, le laurier, l’origan, le basilic, les flocons de piment rouge, le poivre long et la plus petite pincée imaginable de clou de girofle. Porter à un léger frémissement.</string>
+					</dict>
+					<dict>
+						<key>duration</key>
+						<dict>
+							<key>seconds</key>
+							<integer>1800</integer>
+						</dict>
+						<key>id</key>
+						<string>92E91948-1AD6-5DB2-B414-10803A8A3747</string>
+						<key>name</key>
+						<string>Arrêter de bricoler la sauce</string>
+						<key>text</key>
+						<string>Ne plus toucher aux épices. Laisser mijoter doucement au moins 30 minutes, de préférence plus longtemps, en remuant et en raclant de temps à autre. Goûter. Si la sauce est équilibrée mais que le goût vif de la tomate ressort encore, ajouter environ 1 cuillère à café de sucre pour toute la préparation. Vers la fin, ajouter quelques gouttes de sauce Worcestershire pour donner du relief sans que son goût se distingue. Ne corriger que ce que réclame la sauce, puis retirer le laurier.</string>
+					</dict>
+				</array>
+				<key>title</key>
+				<string>Construire le moteur rouge</string>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>57FCBF64-A46A-532E-AD2C-977C97257FFD</string>
+				<key>steps</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>CD139FDF-4BF8-58BE-86A2-90169B28E273</string>
+						<key>name</key>
+						<string>Rigatoni</string>
+						<key>text</key>
+						<string>Cuire les rigatoni dans de l’eau bien salée jusqu’à ce qu’ils soient juste al dente. Réserver un peu d’eau de cuisson avant de les égoutter. Mélanger les pâtes et la sauce, puis incorporer assez de pecorino râpé pour qu’il fasse partie de la sauce, et pas seulement de la garniture. Détendre avec l’eau de cuisson si nécessaire. La sauce doit bien accrocher aux stries et pénétrer dans les tubes, sans former de flaque au fond.</string>
+					</dict>
+				</array>
+				<key>title</key>
+				<string>Terminer les pâtes</string>
+			</dict>
+		</array>
+		<key>keywords</key>
+		<array>
+			<string>rigatoni</string>
+			<string>saucisse de bœuf</string>
+			<string>sauce tomate</string>
+			<string>poivre long</string>
+			<string>grosse quantité</string>
+			<string>cuisine des fonds de placard</string>
+		</array>
+		<key>media</key>
+		<array>
+			<dict>
+				<key>accessibilityLabel</key>
+				<string>Une assiette de rigatoni enrobés d’une sauce rouge foncé à la saucisse et à la tomate, avec du brocoli à côté</string>
+				<key>assetName</key>
+				<string>RedEngineGallery0</string>
+				<key>id</key>
+				<string>15C9853E-FB31-5BB9-B265-FC83132A63D1</string>
+				<key>role</key>
+				<string>gallery</string>
+			</dict>
+		</array>
+		<key>recipeID</key>
+		<string>C61CD4DE-F0AB-5B74-A498-D3CEDAE3922F</string>
+		<key>recipeYield</key>
+		<dict>
+			<key>originalText</key>
+			<string>Une très grande quantité, avec beaucoup de restes</string>
+		</dict>
+		<key>revisionNumber</key>
+		<integer>1</integer>
+		<key>source</key>
+		<dict>
+			<key>authorName</key>
+			<string>cTwelve</string>
+			<key>kind</key>
+			<string>webpage</string>
+			<key>publisherName</key>
+			<string>ChatGPT</string>
+			<key>title</key>
+			<string>Le moteur rouge, reconstitué à partir de Forensic Pantry Cuisine et Red Sauce Concoction</string>
+		</dict>
+		<key>summary</key>
+		<string>Des rigatoni avec de la saucisse de bœuf bien dorée, de la tomate longuement cuite, du poivre long et du pecorino romano. La règle qui commande tout le reste : c’est le palais qui décide.</string>
+		<key>title</key>
+		<string>Le moteur rouge</string>
+	</dict>
+</dict>
+</plist>

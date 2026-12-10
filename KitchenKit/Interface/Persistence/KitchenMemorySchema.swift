@@ -6,7 +6,7 @@ import Foundation
 import SwiftData
 
 /// One current model selection for ordinary stores and explicit schema administration.
-typealias CurrentKitchenMemorySchema = KitchenMemorySchemaV7
+typealias CurrentKitchenMemorySchema = KitchenMemorySchemaV10
 
 /// Selects whether a durable Kitchen Memory store participates in personal sync.
 ///

@@ -20,7 +20,7 @@ final class RecipeReconciliationTests: XCTestCase {
       kitchenID: Kitchen.ID(), revisions: [first, second], observedSelectionIDs: []
     )
     XCTAssertNil(comparison.draft)
-    XCTAssertEqual(RecipeComparisonField.allCases.map(\.id).count, 16)
+    XCTAssertEqual(RecipeComparisonField.allCases.map(\.id).count, 18)
     XCTAssertEqual(Set(try comparison.differences(between: first.id, and: second.id)),
                    [.title, .summary, .ingredients, .media])
     try comparison.chooseRevision(first.id)

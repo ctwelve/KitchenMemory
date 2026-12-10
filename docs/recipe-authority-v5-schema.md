@@ -11,17 +11,10 @@ SPDX-License-Identifier: MIT
 - Scope: Additive SwiftData and managed-CloudKit authority for Recipe creation,
   revision ancestry, current selection, deletion, restoration, and pruning
 
-This document freezes the smallest additive authority model selected by
-[issue #104](https://github.com/ctwelve/KitchenMemory/issues/104). Issue #136
-registers the physical records and V5 schema so runtime code matches the
-Development container. During alpha, adopting this schema permits a destructive
-local and CloudKit reset under ADR 0016 rather than promising preservation of
-earlier stores. That registration does not implement
-authority commands, projection, backfill, Production deployment, or physical
-pruning. The throwaway
-[prototype branch](https://github.com/ctwelve/KitchenMemory/tree/e04dbaf)
-did not falsify the representation and is intentionally absent from the
-production branch.
+[Issue #104](https://github.com/ctwelve/KitchenMemory/issues/104) selected this
+model. The [repository](../KitchenKit/Interface/Persistence/SwiftDataRecipeRepository.swift)
+implements authority commands, projection and backfill. See [reconciliation](recipe-reconciliation.md),
+[disposition](recipe-disposition.md) and [retention](recipe-retention.md) for current behavior.
 
 The contract applies the domain/persistence boundary in
 [ADR 0003](adr/0003-domain-persistence-boundary.md), the additive CloudKit
@@ -200,9 +193,9 @@ V5 implementation in #105; changing a frozen layout requires a new format
 version, never an in-place reinterpretation.
 
 `revisionDigest` is SHA-256 of a canonical, persistence-independent encoding of
-the complete `RecipeRevision` value. The encoding includes authored order and
-all optional-value presence. It excludes storage-row identity, CloudKit
-metadata, and the descriptive `savedAt` value.
+authored Revision content, including order and [media references](recipe-media.md).
+Local image bytes, storage-row identity, CloudKit metadata and the descriptive
+`savedAt` value do not participate.
 
 ## Identity and duplicate rules
 
@@ -285,23 +278,21 @@ to `RecipeDeletionResolutionRecord`. Alpha installations may reset their local
 and CloudKit data when adopting this shape; #136 does not promise that a store
 created by an earlier alpha model will migrate in place.
 
-If preserving a legacy graph becomes necessary after the beta stabilization
-boundary, the application-owned backfill is:
+For a readable legacy graph without Save, Selection or Prune evidence, the
+[authority writer](../KitchenKit/Modules/Persistence/RecipeAuthorityWriter.swift)
+performs the following backfill in an isolated transaction.
 
-For each valid legacy Recipe graph, backfill:
-
-1. writes one deterministic `RecipeSaveRecord` per legacy Revision, using that
+1. Write one deterministic `RecipeSaveRecord` per legacy Revision, using that
    Revision identity as the Save identity and an empty parent set because legacy
-   data does not prove ancestry;
-2. builds that Save's manifest and digest from the existing complete payload;
-3. writes root Selection evidence using the selected Revision identity as the
+   data does not prove ancestry.
+2. Build that Save's manifest and digest from the existing complete payload.
+3. Write root Selection evidence using the selected Revision identity as the
    Selection identity for every distinct valid `currentRevisionID` found among
    physical Recipe rows, preserving competing pointers as concurrency rather
-   than choosing by arrival order;
-4. fills the owning Kitchen identity on legacy
+   than choosing by arrival order.
+4. Fill the owning Kitchen identity on legacy
    `RecipeDeletionResolutionRecord` rows while leaving unknown deletion and
-   restoration dates absent; and
-5. marks the backfill complete only after all records for that Kitchen commit.
+   restoration dates absent.
 
 Two devices backfilling the same valid legacy graph therefore produce exact
 logical duplicates. A disagreement beneath an existing domain identity becomes
@@ -314,46 +305,8 @@ Execution Snapshot and its Recipe and Revision provenance remain readable
 without V5 authority evidence. Alpha reset freedom from ADR 0016 does not
 weaken these ownership or recovery rules once new V5 data exists.
 
-## Falsification result
-
-The throwaway logic prototype compared the three shapes above and exercised
-eight guided scenarios: first birth and exact retry, concurrent edits, choosing
-an existing Revision, delete/restore with a concurrent delete, prune followed
-by late payload, scrambled delivery, legacy migration, and logical identity
-collision. It also exposed every retained authority row and accepted arbitrary
-delivery permutations.
-
-All scenarios preserved their expected classification. In particular:
-
-- retry did not create a second Recipe or Revision;
-- concurrent branches survived and a later multi-parent Save reconciled them;
-- selection changed currentness without copying payload;
-- an unobserved concurrent Deletion remained unresolved;
-- late payload behind a Prune entered recovery rather than ordinary display;
-- permutation did not change the final projection;
-- legacy payload and snapshot identities remained intact; and
-- conflicting command reuse entered recovery.
-
-A second, deliberately small physical probe extended the signed Development
-harness with the exact candidate fields. On Xcode 26.6 (17F113), macOS 26.6.2,
-and the macOS/iOS 26.5 SDKs, generated-schema inspection found the three new
-entities and the two extended V2 entities with the declared attributes, zero
-relationships, zero indexes, and zero uniqueness constraints. Binary attributes
-were not marked for external storage.
-
-One in-memory V5 transaction saved and read one row from every authority family
-while retaining a representative V4 Recipe, Recipe Revision, and self-contained
-Cooking Session snapshot. The resettable
-`iCloud.net.ctwelve.dev.KitchenMemory` Development schema then initialized
-successfully with the additive shape. Production was neither initialized nor
-deployed. This smoke proves generated shape and basic persistence only; it does
-not claim multi-device transport or beta-grade migration coverage.
-
-The selected shape would have been falsified if any result depended on a
-timestamp, device, arrival order, revision number, mutable pointer, or partially
-delivered edge set. None did. #105 must still implement the frozen codecs,
-repository commands and projection, application backfill, and production tests
-before V5 authority behavior is shipped.
+The [original prototype and Development smoke](https://github.com/ctwelve/KitchenMemory/blob/b36c3f63a2a017a59bad9fc5f0007971008134fb/docs/recipe-authority-v5-schema.md#falsification-result)
+record the tested shapes and their limits.
 
 ## Implementation seam
 

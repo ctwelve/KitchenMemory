@@ -5,22 +5,22 @@
       "comment" : "The localized product name shown by the system.",
       "extractionState" : "manual",
       "localizations" : {
-        "it-IT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Memoria di cucina"
+        "it-IT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memoria di cucina"
           }
         },
-        "de-DE": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Küchengedächtnis"
+        "de-DE" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Küchengedächtnis"
           }
         },
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kitchen Memory"
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kitchen Memory"
           }
         },
         "en-US" : {
@@ -39,6 +39,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mémoire de cuisine"
+          }
+        },
+        "fr-FR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mémoire de cuisine"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memoria de cocina"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memória de Cozinha"
+          }
+        },
+        "ja-JP" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キッチンメモリー"
           }
         }
       }
@@ -47,22 +71,22 @@
       "comment" : "The localized short product name shown by the system.",
       "extractionState" : "manual",
       "localizations" : {
-        "it-IT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Memoria di cucina"
+        "it-IT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memoria di cucina"
           }
         },
-        "de-DE": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Küchengedächtnis"
+        "de-DE" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Küchengedächtnis"
           }
         },
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kitchen Memory"
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kitchen Memory"
           }
         },
         "en-US" : {
@@ -82,6 +106,30 @@
             "state" : "translated",
             "value" : "Mémoire de cuisine"
           }
+        },
+        "fr-FR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mémoire de cuisine"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memoria de cocina"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memória de Cozinha"
+          }
+        },
+        "ja-JP" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キッチンメモリー"
+          }
         }
       }
     },
@@ -89,22 +137,22 @@
       "comment" : "The localized copyright shown by the system.",
       "extractionState" : "manual",
       "localizations" : {
-        "it-IT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copyright © 2026 collaboratori del progetto Memoria di cucina."
+        "it-IT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copyright © 2026 collaboratori del progetto Memoria di cucina."
           }
         },
-        "de-DE": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copyright © 2026 Mitwirkende am Projekt Küchengedächtnis."
+        "de-DE" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copyright © 2026 Mitwirkende am Projekt Küchengedächtnis."
           }
         },
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copyright © 2026 Kitchen Memory Project contributors."
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copyright © 2026 Kitchen Memory Project contributors."
           }
         },
         "en-US" : {
@@ -123,6 +171,96 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copyright © 2026 Équipe du projet Mémoire de cuisine."
+          }
+        },
+        "fr-FR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copyright © 2026 Équipe du projet Mémoire de cuisine."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copyright © 2026 colaboradores del proyecto Memoria de cocina."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copyright © 2026 colaboradores do projeto Memória de Cozinha."
+          }
+        },
+        "ja-JP" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "© 2026 キッチンメモリープロジェクトの貢献者。"
+          }
+        }
+      }
+    },
+    "NSCameraUsageDescription" : {
+      "comment" : "iOS camera permission when the cook chooses to take a Session photo.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take a photo to attach to your cooking session."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take a photo to attach to your cooking session."
+          }
+        },
+        "es-MX" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toma una foto para adjuntarla a tu sesión de cocina."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prenez une photo à joindre à votre séance de cuisine."
+          }
+        },
+        "de-DE" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nimm ein Foto auf, um es deiner Kochsitzung anzuhängen."
+          }
+        },
+        "fr-FR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prenez une photo à joindre à votre session de cuisine."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz una foto para adjuntarla a tu sesión de cocina."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tire uma foto para anexar à sua sessão de cozinha."
+          }
+        },
+        "ja-JP" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "調理セッションに添付する写真を撮影します。"
+          }
+        },
+        "it-IT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scatta una foto da allegare alla tua sessione di cucina."
           }
         }
       }

@@ -30,6 +30,10 @@ extension RecipeMedia {
   }
 
   private static func privateReference(for data: Data) -> String {
-    "private-image:sha256:" + SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    privateReference(forDigest: SHA256.hash(data: data))
+  }
+
+  static func privateReference(forDigest digest: some Sequence<UInt8>) -> String {
+    "private-image:sha256:" + digest.map { String(format: "%02x", $0) }.joined()
   }
 }

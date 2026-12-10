@@ -128,19 +128,12 @@ path without weakening tag protection or claiming absent actions passed.
 
 ## Automated Cloud artifact collection
 
-The release collector is being introduced on `release-eng/cloud-release-handoff`.
-On 2026-09-24, the dedicated Apple API key and GitHub environment were configured,
-and the collector downloaded and passed every artifact check against historical
-Cloud build 429 (`release/0.3.1`, commit `ebc64869fdd8059e7455cdb79a2838675d573966`).
-This was a local collection proof; it did not modify that published release or
-repeat install/launch acceptance. The first tag-triggered GitHub collection and
-draft upload remain pending integration and the next release. GitHub protection
-and Cloud routing are recorded in the [CI contract](continuous-integration.md#github-enforcement-boundary).
+[CI policy](continuous-integration.md#github-enforcement-boundary) defines
+GitHub protection and Cloud routing.
 
 `.github/workflows/release.yml` starts collection when Xcode Cloud posts a
 successful `KitchenMemory | Tag to release/` commit status. GitHub supports this
 through its [status event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#status).
-The workflow must be merged into the default branch before this trigger is active.
 No tag-triggered polling runner or external webhook relay is required.
 
 The completion event supplies a source SHA and Cloud build ID. The resolver
@@ -161,7 +154,7 @@ of repository files, logs, and release evidence.
 Only Apple's `STAPLED_NOTARIZED_ARCHIVE` artifact is eligible. The collector
 requires an unambiguous artifact and checks the actual app's bundle identity,
 version, Developer ID team, Hardened Runtime, sandbox and Production CloudKit
-entitlements, both Mac architectures, signature, notarization ticket, and
+entitlements, an [Apple silicon executable](adr/0021-adopt-platform-27-during-alpha.md), signature, notarization ticket, and
 Gatekeeper assessment. It retains the original download bytes and creates a
 SHA-256 checksum and a provenance record identifying the exact Cloud run and
 artifact. Unexpected packaging fails for inspection rather than guessing.
@@ -184,7 +177,3 @@ that published state distinct from the working version and last-submitted
 `RELEASE` marker. Add the release and its evidence to [history](history.md), and
 retire completed candidate instructions to commit-pinned links. Failed tags
 remain immutable historical candidates; they are not pending publication work.
-
-The published [0.3.5 alpha](https://github.com/ctwelve/KitchenMemory/releases/tag/release/0.3.5)
-and the earlier 0.3.4/0.3.5 preparation records are linked from the
-[release history](history.md#platform-27-and-release-validation).

@@ -24,7 +24,19 @@ extension RecipeOrganizationHistoryChange {
   }
 
   var sessionID: CookingSession.ID? {
-    sessionProgress?.sessionID ?? sessionScale?.sessionID ?? sessionOutcome?.sessionID
+    sessionDisposition?.sessionID ?? sessionEntry?.sessionID ?? sessionPhoto?.sessionID
+      ?? sessionProgress?.sessionID ?? sessionScale?.sessionID ?? sessionOutcome?.sessionID
   }
-  var sessionBaseline: Data? { sessionProgress?.baseline ?? sessionScale?.baseline ?? sessionOutcome?.baseline }
+
+  var sessionBaseline: Data? {
+    sessionDisposition?.baseline ?? sessionEntry?.baseline ?? sessionPhoto?.baseline
+      ?? sessionProgress?.baseline ?? sessionScale?.baseline ?? sessionOutcome?.baseline
+  }
+
+  var replay: Self {
+    if let sessionDisposition { return .init(sessionDisposition: sessionDisposition.replay) }
+    if let sessionEntry { return .init(sessionEntry: sessionEntry.replay) }
+    if let sessionPhoto { return .init(sessionPhoto: sessionPhoto.replay) }
+    return self
+  }
 }

@@ -14,7 +14,7 @@ enum SchemaOrgRecipeDraftNormalizer {
         let ordinaryFields = [
             "name", "description", "author", "publisher", "url", "mainEntityOfPage",
             "recipeYield", "prepTime", "cookTime", "totalTime", "inLanguage", "recipeCuisine",
-            "recipeCategory", "keywords", "image",
+            "recipeCategory", "keywords", "image", "tool", "nutrition", "suitableForDiet",
         ]
         for key in ordinaryFields {
             guard ConsumedFieldPreflight.isWithinLimits(
@@ -71,7 +71,7 @@ enum SchemaOrgRecipeDraftNormalizer {
             remaining: &remainingTaxonomyItems
         )
 
-        let draft = RecipeImportDraft(
+        var draft = RecipeImportDraft(
             title: SchemaOrgValue.cleanText(title),
             summary: SchemaOrgValue.text(object["description"]).map(SchemaOrgValue.cleanText),
             authorName: author,
@@ -95,6 +95,7 @@ enum SchemaOrgRecipeDraftNormalizer {
                 relativeTo: documentURL,
                 maximum: limits.maximumImageURLs
             ),
+            equipment: SchemaOrgRecipeFidelity.equipment(object["tool"]),
             ingredientSections: try SchemaOrgRecipeContentNormalizer.ingredientSections(
                 object["recipeIngredient"],
                 maximum: limits.maximumIngredients,
@@ -106,6 +107,7 @@ enum SchemaOrgRecipeDraftNormalizer {
                 maximumItems: limits.maximumInstructionItems
             )
         )
+        draft.attributedClaims = SchemaOrgRecipeClaims.read(from: object, into: draft)
         return draft
     }
 

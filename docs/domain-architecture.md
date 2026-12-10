@@ -6,7 +6,6 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
-
 - Status: Accepted direction
 - Date: 2026-08-10
 
@@ -54,7 +53,7 @@ Kitchen
 │   └── PantryItem
 │       └── PantryHolding[]
 ├── PlannedCook[]
-│   └── IngredientDecision[]
+│   └── PlannedCookOperation[]
 ├── CookingSession[]
 │   ├── ExecutionSnapshot
 │   ├── SessionFact[]
@@ -62,17 +61,13 @@ Kitchen
 ├── SourceCapture[]
 ├── MediaAsset[]
 ├── Folder[]
+├── SmartFolder[]
 └── Tag[]
 ```
 
-Kitchen, Recipe, RecipeRevision, Cooking Session evidence and persistence,
-Folder and Tag organization, source capture, and private Recipe media are
-implemented. Membership, pantry, and planned-cook branches remain future
-ownership direction; the diagram is not a list of current storage tables.
-
-`KitchenMember` represents product-level attribution and household behavior.
-CloudKit share participation and permission remain authoritative in the sync
-layer; the domain must not copy framework participants indiscriminately.
+This is a conceptual model. Shared membership, normalized Ingredients and pantry
+holdings remain future work. The [store inventory](implementation-architecture.md#persistence)
+lists implemented record families.
 
 ## Aggregate boundaries
 
@@ -83,11 +78,12 @@ layer; the domain must not copy framework participants indiscriminately.
 | `RecipeRevision` | One intended recipe representation: metadata, yield, ingredients, instructions, and attachments |
 | `Ingredient` | Kitchen-scoped normalized ingredient concept and aliases |
 | `PantryItem` | Kitchen knowledge about one ingredient and its holdings |
-| `PlannedCook` | One intention, scale, readiness decisions, and advance preparation |
+| `PlannedCook` | Pinned Revision, yield, readiness, purchases and Session links |
 | `CookingSession` | One actual performance, immutable context, accepted activity, and optional outcome |
 | `SourceCapture` | Preserved source evidence and provenance |
 | `MediaAsset` | Stable media identity and managed content |
-| `Folder` and `Tag` | Recipe-library organization |
+| `Folder` and `Tag` | Primary placement and classification |
+| Smart Folder | Saved live query over Recipes and organization |
 
 References across aggregates use stable domain identifiers. Child values that
 only make sense within one parent, such as an instruction step or pantry
@@ -151,44 +147,18 @@ not synthesize a plausible partial Session.
 
 ## Persistence boundary
 
-The first persistence implementation uses SwiftData records such as
-`KitchenRecord`, `RecipeRecord`, and `RecipeRevisionRecord`. A repository maps
-between those records and domain values.
+SwiftData adapters map record families to domain values, preserving product
+invariants even when managed storage cannot enforce uniqueness or requires
+optional fields. The [implementation guide](implementation-architecture.md#persistence)
+owns schema versions and source layout.
 
-Persistence records may differ structurally from the domain when required for
-queries, migrations, performance, or CloudKit compatibility. In particular,
-domain invariants should not be weakened merely because a storage framework
-requires optional relationships or cannot enforce uniqueness.
+## Synchronization and portability
 
-Recipe Save and Selection evidence now owns authority; the old mutable current
-pointer is compatibility data. See [V5 authority](recipe-authority-v5-schema.md),
-[Session V3 evidence](cooking-session-v3-schema.md), [private media](recipe-media.md),
-and [Folder](folders.md)/[Tag](tags.md) contracts for their additive record families.
-The current store includes these families through V7. Historical schema
-definitions remain frozen; alpha reset permission follows ADR 0016 and does not
-authorize rewriting a published schema.
-
-## Synchronization boundary
-
-CloudKit is the selected Apple-native synchronization and collaboration
-platform. SwiftData managed CloudKit synchronization may serve private data
-across one person's devices. A shared Kitchen additionally requires participant
-invitations, permissions, private and shared database scopes, acceptance and
-leaving, and collaboration conflict behavior.
-
-The exact CloudKit integration remains behind the repository and sync boundary.
-It may use managed SwiftData synchronization, Core Data CloudKit integration,
-direct CloudKit APIs, or a composition as platform capabilities require.
-
-## Content portability
-
-Import and export provide content sovereignty. Export is a documented,
-versioned domain representation rather than a copy of the SwiftData store. It
-preserves stable identifiers, meaningful recipe content, source evidence,
-provenance, and media needed to reconstruct the exported scope.
-
-Storage migrations and CloudKit schema changes therefore do not define the
-portable format.
+[Personal iCloud](personal-icloud-synchronization.md) uses managed SwiftData
+transport. [ADR 0004](adr/0004-apple-persistence-and-portability.md) leaves
+shared Kitchen transport open. Its planned interchange format must preserve
+stable identities, authored content, source evidence, provenance and media
+for the exported scope, independently of SwiftData and CloudKit.
 
 ## Module organization
 
@@ -198,11 +168,3 @@ kitchens, pantry, planning, sessions, importing, and storage would expose
 dependencies among capabilities that every store client consumes together.
 Architectural seams remain explicit in interfaces and source organization
 without becoming separately linked products.
-
-The [implementation guide](implementation-architecture.md) owns current source,
-resource, configuration, schema, and module topology. The application composes
-separate Recipe and Cooking Session interfaces over the same private local store;
-managed CloudKit transports records without becoming product identity or
-lifecycle authority. [Personal synchronization](personal-icloud-synchronization.md)
-is implemented; shared-Kitchen membership remains future work. The database is
-not the portable export format.

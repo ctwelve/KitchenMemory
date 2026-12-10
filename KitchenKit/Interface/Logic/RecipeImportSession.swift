@@ -45,6 +45,9 @@ public struct RecipeImportSession: Equatable, Sendable {
   /// Creates an idle import workflow with empty input and no candidates.
   public init() {}
 
+  /// Prefills a source proposal without beginning retrieval or accepting any candidate.
+  public init(proposedURL: URL) { enteredURL = proposedURL.absoluteString }
+
   /// Trimmed HTTPS URL with a nonempty host and no credentials, or nil for invalid input.
   /// Validation performs no network request and does not replace the bounded fetch policy.
   public var normalizedURL: URL? {

@@ -6,16 +6,9 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
-GitHub Actions owns daily build, analysis, coverage, and native test checks.
-Xcode Cloud remains the release-engineering and beta-testing service. The
-application requires macOS 27.0 and iOS 27.0 or newer; the current toolchain is
-Xcode 27.
-
-GitHub owns review-ready development validation. Xcode Cloud is reserved for
-deliberate release candidates: optimized tests and Production archives on both
-platforms. Ordinary main and release-eng pushes do not require a second Cloud
-validation environment. Completed candidates and platform investigations are
-retained in the [history index](history.md#platform-27-and-release-validation).
+GitHub Actions validates development changes. Xcode Cloud handles deliberate
+release candidates and beta testing. [ADR 0021](adr/0021-adopt-platform-27-during-alpha.md)
+sets the Xcode 27 and macOS/iOS 27 baseline.
 
 ## Scheme, plan, and destination contract
 
@@ -158,8 +151,7 @@ from an in-repository branch. No `pull_request_target` execution is used.
 Cleanup follows acceptance and integration; it does not substitute for either.
 Confirm that the intended pull request is merged into `main`, its required
 pull-request checks passed, and the GitHub `Development CI` push run succeeded for the actual merge commit.
-During cutover, also preserve any still-required Cloud merge evidence. A PR
-result is not proof of the post-merge result. A deleted remote branch or a
+A PR result is not proof of the post-merge result. A deleted remote branch or a
 green result from another commit is not proof of the required state.
 
 Inspect local state before switching branches or removing anything:
@@ -234,11 +226,10 @@ because the immutable tag is the deliberate release signal.
 
 ### Pull-request gate
 
-Require `PR source policy` and GitHub Actions' `Development CI` on `main` after
-cutover. The aggregate has the same name for PR and merge-group runs. Source
-policy continues to enforce governed branch names only for PRs into `main`;
-stacked PRs to other bases receive the development checks without that final
-integration restriction.
+Require `PR source policy` and GitHub Actions' `Development CI` on `main`.
+The aggregate check has the same name for PR and merge-group runs. Only PRs
+into `main` require governed branch names. Stacked PRs to other bases still
+receive development checks.
 
 ### GitHub enforcement boundary
 
@@ -266,8 +257,7 @@ whole Cloud run, including required tests.
 
 Release creation authority and tag immutability remain separate rulesets.
 This preserves the immutable tag and owner-only creation policy. Repository
-files cannot update Cloud workflows or GitHub protection by themselves; record
-the live cutover evidence when it is performed.
+files cannot update Cloud workflows or GitHub protection by themselves.
 
 ## Native test boundary
 
@@ -299,16 +289,9 @@ the testing exception does not alter a shipped application.
 ### Cloud UI testing
 
 Cloud UI testing is enabled in `KitchenMemoryCloud.xctestplan`, including its
-serial UI target. GitHub's full application plan also retains UI tests. The
-published [0.3.5 release](https://github.com/ctwelve/KitchenMemory/releases/tag/release/0.3.5)
-used commit `ef0ce4817805a319af32ba846b43eb66a3e5d388`, whose Cloud plan enables
-all three test targets. Cloud build 483 completed both
-[macOS](https://github.com/ctwelve/KitchenMemory/runs/108254062720) and
-[iOS](https://github.com/ctwelve/KitchenMemory/runs/108254865442) Test actions
-successfully with zero reported test failures. This resolves #155's operational
-suspension for the supported configuration; it does not identify the original
-activation failure's cause or establish comprehensive accessibility acceptance.
-Later runner failures remain failures requiring investigation.
+serial UI target. GitHub's full application plan also retains UI tests.
+The [0.3.5 validation](https://github.com/ctwelve/KitchenMemory/blob/b36c3f63a2a017a59bad9fc5f0007971008134fb/docs/continuous-integration.md#cloud-ui-testing)
+ended the temporary suspension in #155. The original cause remains unknown.
 
 To temporarily suspend UI tests, disable the UI target in the affected test plan
 and document the reason. Neither the GitHub workflow nor Cloud action needs to
@@ -389,9 +372,12 @@ The narrow Apple-runtime exceptions are `PersonalCloudStatusMonitor`,
 `CloudKitAccountChecker`, and `CloudKitKitchenOwnerIDResolver` under
 `KitchenKit/Interface/Persistence/Cloud/`. The account checker was formerly
 colocated with the monitor; splitting its file does not change this boundary.
-Their deterministic status reducer remains inside the exact gate. Missing
-exception paths fail validation explicitly so a source move cannot silently
-change the accounting.
+Their deterministic status reducer remains inside the exact gate.
+`KitchenKit/Modules/Logic/PrivatePhotoJPEGEncoder.swift` is the narrow ImageIO
+encoding exception: allocation and finalization depend on native runtime
+resources. Input limits, JPEG validation, pixel preparation and photo recovery
+remain inside the exact gate. Missing exception paths fail validation explicitly
+so a source move cannot silently change the accounting.
 
 ### Deterministic property-test corpora
 
@@ -402,23 +388,12 @@ harness verifies catalog integrity, proves that changed seeds produce different
 raw and derived corpora, and pins a known-answer vector so an accidental generator
 rewrite cannot silently change the meaning of an existing seed/case pair.
 
-Xcode Cloud workflow metadata and start conditions live in Xcode Cloud rather
-than in this repository. Keep its actions, requirements, branch patterns, tag
-prefixes, and change filters aligned with this policy. TestFlight distribution
-is intentionally absent for now; the normal archive and notarization workflow
-is driven only by the `release/` tag prefix.
-
 ## Repository contracts
 
 `ci_scripts/ci_post_clone.sh` runs the dependency-free Ruby checker tests and
 validates project structure, localization, software inventory, release versions,
 and [documentation](documentation-maintenance.md) before package/plugin code.
-For the documentation gate locally:
-
-```sh
-ruby Tools/Tests/check_documentation_test.rb
-ruby Tools/check-documentation.rb
-```
+Run the same checks locally with `ruby Tools/check-repository.rb`.
 
 The existing project checker owns target, source taxonomy, scheme/plan, resource,
 plist, and entitlement invariants. The documentation checker connects navigable
@@ -527,28 +502,10 @@ Treat every environment or alias change as a deliberate migration: run the
 Testing and Production configurations locally with that Xcode version, review new
 analyzer and linter diagnostics, and then update all applicable workflows.
 
-Custom scripts in `ci_scripts` run for every cloud action. The post-clone script
-uses `Tools/check-repository.rb`, the same dependency-free checks as GitHub.
-It validates the target/scheme/plan structure and the read-only release contract. Run
-the same checks locally with:
-
-```sh
-ruby Tools/Tests/check_release_version_test.rb
-ruby Tools/Tests/check_project_structure_test.rb
-ruby Tools/Tests/check_software_inventory_test.rb
-ruby Tools/Tests/check_localization_test.rb
-ruby Tools/Tests/check_documentation_test.rb
-ruby Tools/check-documentation.rb
-ruby Tools/check-localization.rb
-ruby Tools/check-project-structure.rb
-ruby Tools/check-software-inventory.rb
-ruby Tools/check-release-version.rb
-```
-
-The untagged command is the ordinary development check. Before submitting a
-release, rerun it with `--tag release/<version> --action archive` after the
-project marketing version and root `RELEASE` marker have both been advanced to
-that same version.
+For an intentional release, align the project marketing version and root
+`RELEASE` marker, then run
+`ruby Tools/check-release-version.rb --tag release/<version> --action archive`
+with the actual tag. See [release engineering](release-engineering.md).
 
 The structure contract also pins each project configuration to its matching
 xcconfig and disabled merging; the development and production bundle namespaces; platform plist, entitlement, and synchronized-folder

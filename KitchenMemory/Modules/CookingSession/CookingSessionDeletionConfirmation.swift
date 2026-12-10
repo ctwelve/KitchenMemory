@@ -10,6 +10,7 @@ struct CookingSessionDeletionConfirmation: ViewModifier {
   @Binding var isPresented: Bool
   let model: CookingSessionPresentationModel
   let sessionID: CookingSession.ID
+  @Environment(\.organizationHistory) private var history
 
   func body(content: Content) -> some View {
     content.confirmationDialog(
@@ -18,7 +19,7 @@ struct CookingSessionDeletionConfirmation: ViewModifier {
       titleVisibility: .visible
     ) {
       Button(.sessionDeleteAction, role: .destructive) {
-        model.deleteSession(sessionID)
+        model.deleteSession(sessionID, history: history)
       }
       .accessibilityIdentifier("confirm-delete-session")
       Button(.actionCancel, role: .cancel) {}

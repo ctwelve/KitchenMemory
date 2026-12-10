@@ -9,6 +9,28 @@ import XCTest
 
 @MainActor
 final class RecipeOrganizationTagHistoryTests: XCTestCase {
+  func testDeleteUndoPreservesEarlierTagGestureAcrossRelaunch() async throws {
+    let fixture = try HistoryFixture()
+    defer { fixture.removeFiles() }
+    let tag = try createTag(fixture)
+    let history = RecipeOrganizationHistory(repository: fixture.repository)
+    try await history.open(scope: fixture.scope, historyURL: fixture.historyURL)
+    assertOrganizationHistoryAccepted(try await history.classify([fixture.recipeID], tagID: tag, adding: true))
+    assertOrganizationHistoryAccepted(try await history.delete(
+      RecipeDeleteCommand(kitchenID: fixture.kitchenID, recipeID: fixture.recipeID)))
+    assertOrganizationHistoryAccepted(await history.undo())
+    await history.close()
+    try await history.open(scope: fixture.scope, historyURL: fixture.historyURL)
+    XCTAssertTrue(try contains(fixture, recipeID: fixture.recipeID, tagID: tag))
+    assertOrganizationHistoryAccepted(await history.undo())
+    XCTAssertFalse(try contains(fixture, recipeID: fixture.recipeID, tagID: tag))
+    assertOrganizationHistoryAccepted(await history.redo())
+    XCTAssertTrue(try contains(fixture, recipeID: fixture.recipeID, tagID: tag))
+    assertOrganizationHistoryAccepted(await history.redo())
+    XCTAssertNil(try fixture.recipes.recipe(id: fixture.recipeID))
+    await history.close()
+  }
+
   func testOlderAddUndoFollowsOnlyItsReplacementAfterRemoveUndo() async throws {
     let fixture = try HistoryFixture()
     defer { fixture.removeFiles() }

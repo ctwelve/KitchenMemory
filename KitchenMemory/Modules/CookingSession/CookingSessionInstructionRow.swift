@@ -55,6 +55,16 @@ struct CookingSessionInstructionRow: View {
               .font(.caption)
               .foregroundStyle(.secondary)
           }
+          RecipeStepTemperatureReading(value: instruction.value.temperature)
+          if session.lifecycle != .finished {
+            CookingTimerStartButton(
+              sessionID: session.id.rawValue,
+              instructionID: instruction.id.rawValue,
+              name: instruction.value.name ?? LocalizedStringResource.recipeInstructionStep(number: number)
+                .localized(for: locale),
+              suggestedDuration: instruction.value.duration?.seconds
+            )
+          }
         }
         .background {
           NativeCookingCompleteSwipe(isEnabled: session.lifecycle == .active && state == .open) {

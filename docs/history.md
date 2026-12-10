@@ -43,6 +43,12 @@ Use commit-pinned links when citing retired files from issues or pull requests.
 
 - [Primary-screen slice validation](https://github.com/ctwelve/KitchenMemory/blob/f3592ce39af63b737b49ae7dee80cd558cc64b2a/docs/primary-screen-validation.md): completed #182/#189 evidence, integrated through [PR #209](https://github.com/ctwelve/KitchenMemory/pull/209).
 
+## Completed feature checks
+
+- [Cooking Session history matrix](https://github.com/ctwelve/KitchenMemory/blob/2dc5592a10144fb24a499730289929b7327b5f54/docs/cooking-session-history-acceptance.md) and [original interface inventory](https://github.com/ctwelve/KitchenMemory/blob/2dc5592a10144fb24a499730289929b7327b5f54/docs/cooking-session-interface.md#inventory-and-implementation-boundaries). [#267](https://github.com/ctwelve/KitchenMemory/issues/267) records the October 7 Mac and iOS walkthrough. The maintainer accepted the integrated slice without itemizing devices, builds, locales or input configurations. The matrix predates that acceptance.
+- [UndoKit qualification](https://github.com/ctwelve/KitchenMemory/blob/b36c3f63a2a017a59bad9fc5f0007971008134fb/docs/undokit-integration.md#qualification-evidence-2026-10-19) and [bounded acceptance](https://github.com/ctwelve/KitchenMemory/blob/b36c3f63a2a017a59bad9fc5f0007971008134fb/docs/undokit-integration.md#bounded-acceptance-2026-10-21). [#236](https://github.com/ctwelve/KitchenMemory/issues/236) covered recovery between two stores and native routing. Physical iPad and hardware keyboard checks were waived. The [current integration](undokit-integration.md) has a separate acceptance scope.
+- [Locale inventory and sample packaging experiment](https://github.com/ctwelve/KitchenMemory/blob/38840364bc7c4803ad3244ab254ab2c48ee5c159/docs/localization-expansion-qualification.md#pinned-starting-inventory). The [current qualification guide](localization-expansion-qualification.md) owns review and sign-off.
+
 ## Native interaction prototypes
 
 | Completed experiment | Retained evidence and boundary |
@@ -53,6 +59,11 @@ Use commit-pinned links when citing retired files from issues or pull requests.
 These synthetic, disposable apps are historical design evidence, not shipping
 modules or maintained validation tools. Completed research harnesses are routed
 from [the research index](research/README.md#completed-synthetic-experiments).
+
+## CloudKit deployments
+
+- [V1 Production deployment](https://github.com/ctwelve/KitchenMemory/blob/b36c3f63a2a017a59bad9fc5f0007971008134fb/docs/personal-icloud-synchronization.md#01-production-deployment-record) and [V4 deployment procedure](https://github.com/ctwelve/KitchenMemory/blob/4a930de84c1180ad2736598c89dec38f200af2c7/docs/personal-icloud-synchronization.md#v4-production-deployment-runbook).
+- [V7 administrator instructions](https://github.com/ctwelve/KitchenMemory/blob/b36c3f63a2a017a59bad9fc5f0007971008134fb/Tools/CloudKitProductionSchemaAdmin/README.md). Use the [current schema workflow](personal-icloud-synchronization.md#development-schema-workflow) for candidate preparation.
 
 ## Platform 27 and release validation
 

@@ -829,6 +829,19 @@ class CheckProjectStructureTest < Minitest::Test
     )
   end
 
+  def test_rejects_empty_camera_purpose
+    resources = File.expand_path("../../KitchenMemory/Resources", __dir__)
+    ios = File.read(File.join(resources, "Info-iOS.plist")).sub(
+      /(<key>NSCameraUsageDescription<\/key>\s*<string>)[^<]+/, '\1 '
+    )
+    error = assert_contract_error do
+      KitchenMemory::ProjectStructure.validate_info_plist_sources(
+        ios_contents: ios, macos_contents: File.read(File.join(resources, "Info-macOS.plist"))
+      )
+    end
+    assert_includes error.message, "camera purpose"
+  end
+
   def test_rejects_ios_only_key_in_macos_info_plist
     ios_contents = File.read(File.expand_path("../../KitchenMemory/Resources/Info-iOS.plist", __dir__))
     macos_contents = File.read(File.expand_path("../../KitchenMemory/Resources/Info-macOS.plist", __dir__)).sub(

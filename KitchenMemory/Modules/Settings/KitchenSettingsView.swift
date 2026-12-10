@@ -40,19 +40,21 @@ extension FocusedValues {
 #if os(macOS)
 struct KitchenCommands: Commands {
   let model: RecipeLibraryModel?
+  var storeRefresh: AppStoreRefresh?
   @Environment(\.locale) private var locale
   @FocusedValue(\.resetKitchenAction) private var resetKitchenAction
 
   var body: some Commands {
     CommandMenu(.menuKitchenTitle) {
       Button(.settingsResetAction, role: .destructive) {
+        guard storeRefresh?.nativeOwnerIsAdmitted != false else { return }
         if let resetKitchenAction {
           resetKitchenAction()
         } else if let model {
           confirmReset(model)
         }
       }
-      .disabled(model?.startupState != .ready)
+      .disabled(storeRefresh?.nativeOwnerIsAdmitted == false || model?.startupState != .ready)
     }
   }
 
@@ -67,7 +69,7 @@ struct KitchenCommands: Commands {
     )
     reset.hasDestructiveAction = true
     // Cancel is the default; Reset requires an explicit destructive choice.
-    guard alert.runModal() == .alertSecondButtonReturn else { return }
+    guard alert.runModal() == .alertSecondButtonReturn, storeRefresh?.nativeOwnerIsAdmitted != false else { return }
     if !model.resetKitchen() {
       let failure = NSAlert()
       failure.alertStyle = .warning
@@ -84,6 +86,7 @@ struct KitchenSettingsView: View {
 
   @Bindable var model: RecipeLibraryModel
   let cloudSyncSettings: CloudSyncSettings?
+  var safariImportPreferences: (any SafariImportDestinationStoring)?
   @State private var isShowingResetConfirmation = false
   @State private var isShowingCloudReconnectionConfirmation = false
   @Environment(\.locale) private var locale
@@ -95,6 +98,9 @@ struct KitchenSettingsView: View {
     Form {
       if let organization = model.organization {
         OrganizationSettingsSections(model: organization)
+        if let safariImportPreferences {
+          SafariImportSettingsSection(preferences: safariImportPreferences, organization: organization.snapshot)
+        }
       }
       if let cloudSyncSettings {
         Section(.settingsIcloudSection) {
@@ -303,6 +309,50 @@ struct KitchenSettingsView: View {
         .foregroundStyle(.secondary)
     }
   }
+}
+
+private struct SafariImportSettingsSection: View {
+  let preferences: any SafariImportDestinationStoring
+  let organization: RecipeOrganization?
+  @Environment(\.locale) private var locale
+  @State private var retained = SafariImportPreference.suggested
+
+  var body: some View {
+    Section {
+      Picker(.settingsSafariDestination, selection: Binding(
+        get: { displayed }, set: {
+          retained = $0
+          preferences.safariImportPreference = $0
+        }
+      )) {
+        Text(.settingsSafariDefaultFolder).tag(SafariImportPreference.suggested)
+        Text(.organizationUnfiled).tag(SafariImportPreference.unfiled)
+        ForEach(organization?.folders.destinations(locale: locale) ?? []) { folder in
+          Text(folder.path).tag(SafariImportPreference.folder(folder.id))
+        }
+        if case let .folder(id) = displayed, organization?.folders.canonicalFolderID(for: id) == nil {
+          Text(.settingsSafariDestinationUnavailable).tag(displayed)
+        }
+      }
+      .accessibilityIdentifier("settings-safari-import-destination")
+      Text(.settingsSafariDefaultExplanation).foregroundStyle(.secondary)
+    } header: {
+      Text(.settingsSafariImportSection)
+    }
+    .onAppear(perform: refresh)
+    .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in refresh() }
+    .onReceive(
+      NotificationCenter.default.publisher(for: NSUbiquitousKeyValueStore.didChangeExternallyNotification)
+    ) { _ in refresh() }
+  }
+
+  private var displayed: SafariImportPreference {
+    guard case let .folder(id) = retained,
+          let canonical = organization?.folders.canonicalFolderID(for: id) else { return retained }
+    return .folder(canonical)
+  }
+
+  private func refresh() { retained = preferences.safariImportPreference }
 }
 
 extension View {

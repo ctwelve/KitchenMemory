@@ -24,6 +24,7 @@ extension SwiftDataRecipeRepository {
     if !existing.isEmpty { return }
     try self.backfillLegacyAuthority(in: command.kitchenID)
     try self.requireDispositionAuthority(recipeID: command.recipeID, kitchenID: command.kitchenID)
+    try requireNoCurrentComponentDependents(of: command.recipeID, in: command.kitchenID)
     self.context.insert(RecipeDeletionRecord(
       id: command.id, recipeID: command.recipeID.rawValue,
       kitchenID: command.kitchenID.rawValue, deletedAt: command.deletedAt

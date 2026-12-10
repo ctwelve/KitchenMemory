@@ -1,0 +1,739 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>formatVersion</key>
+	<integer>1</integer>
+	<key>recipeID</key>
+	<string>F2936DFB-2E43-5C76-A0D7-8F91AFE6DE8A</string>
+	<key>revision</key>
+	<dict>
+		<key>id</key>
+		<string>A9815634-14BC-53AF-8D53-D77A75999EB8</string>
+		<key>recipeID</key>
+		<string>F2936DFB-2E43-5C76-A0D7-8F91AFE6DE8A</string>
+		<key>revisionNumber</key>
+		<integer>1</integer>
+		<key>title</key>
+		<string>Arroz Frito Sujo</string>
+		<key>summary</key>
+		<string>Não é dirty rice. Também não é bem arroz frito. Um ataque à despensa, com carne moída, bastante pimenta, uma ardência leve, pimentas Hatch, ovos, legumes e passaporte de Bismarck, na Dakota do Norte. Reserve cerca de 20 a 30 minutos.</string>
+		<key>authorName</key>
+		<string>cTwelve</string>
+		<key>contentLanguage</key>
+		<string>pt-BR</string>
+		<key>source</key>
+		<dict>
+			<key>kind</key>
+			<string>webpage</string>
+			<key>title</key>
+			<string>Dirty Fried Rice no X</string>
+			<key>authorName</key>
+			<string>cTwelve</string>
+			<key>publisherName</key>
+			<string>X</string>
+			<key>canonicalURL</key>
+			<dict>
+				<key>relative</key>
+				<string>https://x.com/theCTwelve/status/2089465462723682809</string>
+			</dict>
+		</dict>
+		<key>recipeYield</key>
+		<dict>
+			<key>originalText</key>
+			<string>Rende uma frigideira enorme</string>
+		</dict>
+		<key>cuisines</key>
+		<array>
+			<string>Dakota do Norte</string>
+		</array>
+		<key>categories</key>
+		<array>
+			<string>Jantar</string>
+			<string>Arroz frito</string>
+			<string>Cozinha econômica</string>
+		</array>
+		<key>keywords</key>
+		<array>
+			<string>carne moída bovina</string>
+			<string>arroz</string>
+			<string>pimentas Hatch</string>
+			<string>ataque à despensa</string>
+			<string>preparo em grande quantidade</string>
+		</array>
+		<key>media</key>
+		<array>
+			<dict>
+				<key>id</key>
+				<string>8740E480-4176-548D-A3C9-7A5580EB708F</string>
+				<key>role</key>
+				<string>hero</string>
+				<key>assetName</key>
+				<string>DirtyFriedRiceHero</string>
+				<key>accessibilityLabel</key>
+				<string>Uma tigela transbordando de arroz frito com carne bovina, ovo, milho, cenoura, ervilha e vagem, erguida diante da enorme frigideira em que o arroz foi preparado</string>
+			</dict>
+		</array>
+		<key>equipment</key>
+		<array>
+			<dict>
+				<key>id</key>
+				<string>C3F2B502-3AB3-5C49-A907-5F9FFEE5C741</string>
+				<key>originalText</key>
+				<string>Uma frigideira bem grande que aguente temperaturas altas</string>
+				<key>quantity</key>
+				<dict>
+					<key>kind</key>
+					<string>exact</string>
+					<key>lowerBound</key>
+					<dict>
+						<key>numerator</key>
+						<integer>1</integer>
+						<key>denominator</key>
+						<integer>1</integer>
+					</dict>
+				</dict>
+				<key>name</key>
+				<string>frigideira bem grande para altas temperaturas</string>
+				<key>isOptional</key>
+				<false/>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>6064CF99-7793-5744-AB69-722972551380</string>
+				<key>originalText</key>
+				<string>Uma espatuladora™ forte e valente o bastante para dar conta de Cozinhar em Grande Estilo</string>
+				<key>quantity</key>
+				<dict>
+					<key>kind</key>
+					<string>exact</string>
+					<key>lowerBound</key>
+					<dict>
+						<key>numerator</key>
+						<integer>1</integer>
+						<key>denominator</key>
+						<integer>1</integer>
+					</dict>
+				</dict>
+				<key>name</key>
+				<string>espátula resistente</string>
+				<key>isOptional</key>
+				<false/>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>D675F422-30E6-5600-911C-3A705491E5AB</string>
+				<key>originalText</key>
+				<string>Tigela e garfo para bater os ovos</string>
+				<key>name</key>
+				<string>tigela e garfo</string>
+				<key>isOptional</key>
+				<false/>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>6B0A4541-42C7-54D8-9821-0ABDD5E3C27F</string>
+				<key>originalText</key>
+				<string>Faca e tábua para dar conta da cebola</string>
+				<key>name</key>
+				<string>faca e tábua de corte</string>
+				<key>isOptional</key>
+				<false/>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>33DF5702-20B2-5DDC-95B3-8EFA5162802D</string>
+				<key>originalText</key>
+				<string>Abridor de latas para libertar o Ro-Tel da prisão de metal</string>
+				<key>name</key>
+				<string>abridor de latas</string>
+				<key>isOptional</key>
+				<false/>
+			</dict>
+		</array>
+		<key>ingredientSections</key>
+		<array>
+			<dict>
+				<key>id</key>
+				<string>FA83A33C-615C-5701-B4CA-1315E6804E20</string>
+				<key>title</key>
+				<string>Frigideira principal</string>
+				<key>ingredients</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>5FEDEDA8-5727-506E-941F-FB7E0276E19A</string>
+						<key>originalText</key>
+						<string>1,3 lb de carne moída bovina</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>numerator</key>
+								<integer>13</integer>
+								<key>denominator</key>
+								<integer>10</integer>
+							</dict>
+						</dict>
+						<key>unitText</key>
+						<string>libras</string>
+						<key>ingredientText</key>
+						<string>carne moída bovina</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>2959913A-92E5-56A5-9616-CE8884D77E0A</string>
+						<key>originalText</key>
+						<string>1 colher de sopa de óleo vegetal, só se a carne moída precisar</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>numerator</key>
+								<integer>1</integer>
+								<key>denominator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>unitText</key>
+						<string>colher de sopa</string>
+						<key>ingredientText</key>
+						<string>óleo vegetal</string>
+						<key>note</key>
+						<string>Se preferir, use outro óleo que aguente temperaturas altas. Não use azeite de oliva.</string>
+						<key>isOptional</key>
+						<true/>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>BE3DEF02-DD5C-5D74-849A-8994933196AA</string>
+						<key>originalText</key>
+						<string>1 cebola amarela mais para pequena, picada sem muita precisão</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>numerator</key>
+								<integer>1</integer>
+								<key>denominator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>unitText</key>
+						<string>mais para pequena</string>
+						<key>ingredientText</key>
+						<string>cebola amarela</string>
+						<key>preparation</key>
+						<string>picada sem muita precisão</string>
+						<key>note</key>
+						<string>Um pouco mais não faria mal.</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>4CA6773B-931F-5F65-8F8B-285F997CB8D4</string>
+						<key>originalText</key>
+						<string>Bastante pimenta-do-reino moída na hora</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>bastante</string>
+						</dict>
+						<key>ingredientText</key>
+						<string>pimenta-do-reino</string>
+						<key>preparation</key>
+						<string>moída na hora</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>102236DD-B822-5D3F-A8B0-790A8A617E45</string>
+						<key>originalText</key>
+						<string>Tempero Montreal para carne, a gosto</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>a gosto</string>
+						</dict>
+						<key>ingredientText</key>
+						<string>tempero Montreal para carne</string>
+						<key>note</key>
+						<string>Se não tiver, tempere a gosto com sal grosso, pimenta-do-reino, pimenta-caiena, alho, páprica, cebola, coentro, endro ou especiarias semelhantes.</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>3F6C5B9C-5AFA-5490-8EAD-F2458F043D60</string>
+						<key>originalText</key>
+						<string>1 lata de 10 oz de Ro-Tel Hatch, com tomates em cubos e pimentas Hatch assadas no fogo</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>numerator</key>
+								<integer>1</integer>
+								<key>denominator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>unitText</key>
+						<string>lata</string>
+						<key>package</key>
+						<dict>
+							<key>quantity</key>
+							<dict>
+								<key>kind</key>
+								<string>exact</string>
+								<key>lowerBound</key>
+								<dict>
+									<key>numerator</key>
+									<integer>10</integer>
+									<key>denominator</key>
+									<integer>1</integer>
+								</dict>
+							</dict>
+							<key>unitText</key>
+							<string>onças</string>
+						</dict>
+						<key>ingredientText</key>
+						<string>tomates em cubos e pimentas Hatch assadas no fogo, da Ro-Tel Hatch</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>4005E2ED-BC63-5BB8-9842-42803166279D</string>
+						<key>originalText</key>
+						<string>Arroz japonês, 3 copos medidores da panela elétrica, cozido</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>numerator</key>
+								<integer>3</integer>
+								<key>denominator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>unitText</key>
+						<string>copos medidores da panela elétrica de arroz</string>
+						<key>ingredientText</key>
+						<string>arroz japonês</string>
+						<key>preparation</key>
+						<string>cozido</string>
+						<key>note</key>
+						<string>Uma porção pequena feita na Zojirushi ou o que render em uma panela pequena ou média.</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>79D8AC8D-DCA2-5E85-891B-527691915617</string>
+						<key>originalText</key>
+						<string>3 ovos grandes, batidos</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>numerator</key>
+								<integer>3</integer>
+								<key>denominator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>unitText</key>
+						<string>grandes</string>
+						<key>ingredientText</key>
+						<string>ovos</string>
+						<key>preparation</key>
+						<string>batidos</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>3BAF0D1F-1F13-5648-8887-995D1C210A0B</string>
+				<key>title</key>
+				<string>Temperos e finalização</string>
+				<key>ingredients</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>362ABB0F-8F1C-5A92-873F-B58128B03316</string>
+						<key>originalText</key>
+						<string>1 sachê de 0,74 oz / 21 g de tempero Sun-Bird para arroz frito</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>numerator</key>
+								<integer>1</integer>
+								<key>denominator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>unitText</key>
+						<string>sachê</string>
+						<key>package</key>
+						<dict>
+							<key>quantity</key>
+							<dict>
+								<key>kind</key>
+								<string>exact</string>
+								<key>lowerBound</key>
+								<dict>
+									<key>numerator</key>
+									<integer>21</integer>
+									<key>denominator</key>
+									<integer>1</integer>
+								</dict>
+							</dict>
+							<key>unitText</key>
+							<string>gramas</string>
+						</dict>
+						<key>ingredientText</key>
+						<string>tempero Sun-Bird para arroz frito</string>
+						<key>note</key>
+						<string>0,74 onça</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>B883BC31-C9C1-5903-B23D-00C14AE24ACC</string>
+						<key>originalText</key>
+						<string>Um pouco de molho inglês</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>um pouco</string>
+						</dict>
+						<key>ingredientText</key>
+						<string>molho inglês</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>1C775C99-1F76-5232-BB5C-773DE0939784</string>
+						<key>originalText</key>
+						<string>Uma boa pitada de pimenta-caiena</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>uma boa pitada</string>
+						</dict>
+						<key>ingredientText</key>
+						<string>pimenta-caiena</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>CE5DB8EA-1B12-596D-AF7B-135896C7102D</string>
+						<key>originalText</key>
+						<string>1 pacote de 10 oz de legumes variados congelados</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>exact</string>
+							<key>lowerBound</key>
+							<dict>
+								<key>numerator</key>
+								<integer>1</integer>
+								<key>denominator</key>
+								<integer>1</integer>
+							</dict>
+						</dict>
+						<key>unitText</key>
+						<string>pacote</string>
+						<key>package</key>
+						<dict>
+							<key>quantity</key>
+							<dict>
+								<key>kind</key>
+								<string>exact</string>
+								<key>lowerBound</key>
+								<dict>
+									<key>numerator</key>
+									<integer>10</integer>
+									<key>denominator</key>
+									<integer>1</integer>
+								</dict>
+							</dict>
+							<key>unitText</key>
+							<string>onças</string>
+						</dict>
+						<key>ingredientText</key>
+						<string>legumes variados congelados</string>
+						<key>note</key>
+						<string>Milho, ervilha, cenoura e vagem. Ou use o que quiser, que eu não sou sua mãe.</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>linear</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>3FCE32C0-CE37-5FB0-9A42-D802C62E9142</string>
+						<key>originalText</key>
+						<string>Molho de soja a gosto, provavelmente mais do que você imagina de início</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>quantity</key>
+						<dict>
+							<key>kind</key>
+							<string>text</string>
+							<key>text</key>
+							<string>a gosto</string>
+						</dict>
+						<key>ingredientText</key>
+						<string>molho de soja</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>009D919B-3F84-5410-A660-79D3B98B144F</string>
+						<key>originalText</key>
+						<string>Óleo de gergelim torrado, para finalizar</string>
+						<key>presentationMode</key>
+						<string>original</string>
+						<key>ingredientText</key>
+						<string>óleo de gergelim torrado</string>
+						<key>preparation</key>
+						<string>para finalizar</string>
+						<key>isOptional</key>
+						<false/>
+						<key>scalingBehavior</key>
+						<string>manualReview</string>
+						<key>parseState</key>
+						<string>reviewed</string>
+					</dict>
+				</array>
+			</dict>
+		</array>
+		<key>instructionSections</key>
+		<array>
+			<dict>
+				<key>id</key>
+				<string>5F06F518-79E9-556D-AEBB-45111D1724C3</string>
+				<key>title</key>
+				<string>Doure a carne</string>
+				<key>steps</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>15964636-BA67-55AA-8225-888BB9ECFA85</string>
+						<key>name</key>
+						<string>Doure sem dó</string>
+						<key>text</key>
+						<string>Aqueça a frigideira bem grande até ficar pelando. Adicione a carne moída e use óleo vegetal só se for preciso. Tempere com o tempero Montreal para carne e bastante pimenta-do-reino moída na hora. Doure bem, mexendo sem parar. Os pedacinhos dourados que ficam no fundo da frigideira fazem diferença.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>81AE4A07-E1BF-53BD-A1F6-2498EAEBE968</string>
+						<key>name</key>
+						<string>Use a cebola para soltar o fundo</string>
+						<key>text</key>
+						<string>Quando a carne estiver bem dourada, adicione a cebola. Cozinhe até ela amolecer um pouco e aproveite sua umidade para soltar os pedacinhos dourados do fundo.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>22C3E524-D3ED-553A-AE2D-F1E00C05CF1E</string>
+						<key>name</key>
+						<string>Deixe o líquido do tomate evaporar</string>
+						<key>text</key>
+						<string>Jogue na frigideira a lata inteira de Ro-Tel Hatch, com o líquido e tudo. Continue cozinhando até a carne dourar por completo, a cebola ficar macia a seu gosto e quase todo o líquido extra do tomate evaporar. O fogo alto faz diferença: queremos carne moída dourada, não fervida. Quando estiver com boa aparência, abaixe um pouco o fogo.</string>
+					</dict>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>9081BD43-F849-5B2C-936D-DA6448B83692</string>
+				<key>title</key>
+				<string>Frite o arroz</string>
+				<key>steps</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>796F7E58-0A8C-5D72-A808-2391992A0B19</string>
+						<key>name</key>
+						<string>Incorpore o arroz</string>
+						<key>text</key>
+						<string>Adicione o arroz japonês cozido e incorpore tudo com movimentos de baixo para cima, desmanchando os grumos à medida que mexe. Arroz feito na hora serve muito bem. Não precisa cumprir o ritual de encontrar sobras na geladeira. Dê um ou dois minutos para o calor residual fritar o arroz de verdade.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>C13A4E10-0CC1-573E-8BFD-85CD18BEE0B4</string>
+						<key>name</key>
+						<string>Tempere</string>
+						<key>text</key>
+						<string>Adicione o tempero Sun-Bird para arroz frito, um pouco de molho inglês e uma boa dose de pimenta-caiena. Misture e abaixe o fogo de novo.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>1E142DBF-A10D-5106-8C17-F9A897AA9350</string>
+						<key>name</key>
+						<string>Incorpore os ovos</string>
+						<key>text</key>
+						<string>Adicione os 3 ovos batidos. Incorpore ao arroz e à carne quentes e continue virando e mexendo até os ovos cozinharem e se espalharem em pedacinhos pelo arroz.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>126EF653-6DF7-504E-BC6C-47A6CF31E351</string>
+						<key>name</key>
+						<string>Frite de verdade</string>
+						<key>text</key>
+						<string>Continue mexendo em fogo mais baixo até que tudo se misture e parte do arroz, da carne, da cebola e dos ovos chegue a fritar e a dourar um pouco.</string>
+					</dict>
+				</array>
+			</dict>
+			<dict>
+				<key>id</key>
+				<string>63BA87AA-0378-5EEE-9352-2D76C0F60FB4</string>
+				<key>title</key>
+				<string>Finalize e deixe descansar</string>
+				<key>steps</key>
+				<array>
+					<dict>
+						<key>id</key>
+						<string>ECD42EC4-EEF8-5217-A30B-E2C65C436F73</string>
+						<key>name</key>
+						<string>DESLIGUE O FOGO</string>
+						<key>text</key>
+						<string>Jogue todo o pacote de legumes congelados direto na frigideira. Não descongele nem aqueça no micro-ondas antes. Mexa bem e deixe o montão de carne e arroz pelando, junto com o calor acumulado na frigideira, cozinhar os legumes.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>9D673BA6-9425-57E4-A722-0CE0E8280CF3</string>
+						<key>name</key>
+						<string>Prove e adicione molho de soja</string>
+						<key>text</key>
+						<string>Prove. Adicione molho de soja até o sabor se acertar de repente. Se for difícil espalhar o molho, volte a frigideira ao fogo alto por apenas uns 15 segundos, mexendo com vontade, só para distribuir o molho e evaporar um pouco de água.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>84E14E32-E441-51B7-8A11-E0A6A442EE24</string>
+						<key>name</key>
+						<string>Desligue o fogo de novo</string>
+						<key>text</key>
+						<string>Desligue o fogo de novo. Finalize com um fio de óleo de gergelim torrado e misture. A quantidade exata de molho de soja fica em aberto de propósito, porque os outros temperos e cada molho têm quantidades diferentes de sal. E a pimenta-caiena é uma questão entre você e Deus.</string>
+					</dict>
+					<dict>
+						<key>id</key>
+						<string>29A44079-1BE8-5429-A7DA-07EA60E6D67A</string>
+						<key>name</key>
+						<string>A manobra da frigideira gigante</string>
+						<key>text</key>
+						<string>Se o arroz parecer seco, não adicione líquido logo de cara. Passe a frigideira inteira para uma boca completamente fria e tampe. A frigideira e as várias libras de comida funcionam como uma reserva de calor: a energia acumulada termina de cozinhar os legumes e o vapor preso redistribui a umidade pelo arroz. Em um cooktop de vidro com aquecimento radiante, é importante mudar a frigideira de lugar. «Desligado» e «frio» não são a mesma coisa.</string>
+					</dict>
+				</array>
+			</dict>
+		</array>
+	</dict>
+</dict>
+</plist>

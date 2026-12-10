@@ -55,9 +55,10 @@ extension CookingSessionSnapshotFactory {
             source: $0.id.rawValue
           )),
           sourceIngredientID: $0.sourceIngredientID,
-          value: $0.value
+          value: $0.value,
+          componentID: $0.componentID
         )
-      })
+      }, componentID: section.componentID)
     }
     let instructions = source.instructionSections.map { section in
       SessionInstructionSection(title: section.title, steps: section.steps.map {
@@ -70,9 +71,9 @@ extension CookingSessionSnapshotFactory {
           sourceInstructionID: $0.sourceInstructionID,
           value: $0.value
         )
-      })
+      }, componentID: section.componentID)
     }
-    return ExecutionSnapshot(
+    var snapshot = ExecutionSnapshot(
       title: source.title,
       summary: source.summary,
       contentLanguage: source.contentLanguage,
@@ -98,8 +99,11 @@ extension CookingSessionSnapshotFactory {
           accessibilityDescription: item.accessibilityDescription
         )
       },
-      continuationBaseline: baseline(projection, id: id)
+      continuationBaseline: baseline(projection, id: id),
+      components: source.components
     )
+    snapshot.componentWorkingRatios = source.componentWorkingRatios
+    return snapshot
   }
 
   private func baseline(
@@ -148,7 +152,8 @@ extension CookingSessionSnapshotFactory {
             )),
             quantity: quantity.quantity
           )
-        }
+        },
+        alternativeSelections: value.alternativeSelections
       )
     }
   }

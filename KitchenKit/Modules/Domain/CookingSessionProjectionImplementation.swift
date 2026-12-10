@@ -68,7 +68,8 @@ struct ProjectionBuilder {
         } catch {
             return recovery(.malformedSnapshot)
         }
-        guard !snapshot.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        guard !snapshot.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              snapshot.hasValidComponentGroups else {
             return recovery(.malformedSnapshot)
         }
         guard validContinuation(root: root, snapshot: snapshot) else {
@@ -78,7 +79,12 @@ struct ProjectionBuilder {
         guard targets.count == snapshotTargetCount(snapshot) else {
             return recovery(.malformedSnapshot)
         }
-        guard snapshot.initialWorkingScale.map({ valid(scale: $0, targets: targets) }) ?? true else {
+        let alternatives = snapshot.ingredientAlternatives
+        guard snapshot.initialWorkingScale.map({ valid(scale: $0, targets: targets) }) ?? true,
+              IngredientAlternativeOptions.accepts(
+                  snapshot.initialWorkingScale?.alternativeSelections, for: alternatives
+              )
+        else {
             return recovery(.malformedSnapshot)
         }
 
@@ -86,6 +92,14 @@ struct ProjectionBuilder {
         case let .failure(result):
             return result
         case let .success(decoded, retainedLate, parents):
+            if decoded.contains(where: { fact in
+                if case let .workingScale(scale) = fact.payload {
+                    return !IngredientAlternativeOptions.accepts(scale.alternativeSelections, for: alternatives)
+                }
+                return false
+            }) {
+                return recovery(.invalidFact)
+            }
             return project(
                 root: root,
                 snapshot: snapshot,
@@ -141,6 +155,9 @@ struct ProjectionBuilder {
                 }
                 && Set(sourceTargets).count == sourceTargets.count
                 && baselineScaleIsValid(baseline, targets: targets)
+                && IngredientAlternativeOptions.accepts(
+                    baseline.workingScale?.alternativeSelections, for: snapshot.ingredientAlternatives
+                )
         default:
             return false
         }
@@ -309,6 +326,16 @@ struct ProjectionBuilder {
             valid(scale: scale, targets: targets)
         case let (.sessionEntry, target, .sessionEntry(operation)):
             valid(entry: operation, factID: fact.id, target: target, targets: targets)
+        case let (.sessionPhoto, nil, .sessionPhoto(.attach(photos))):
+            !photos.isEmpty && photos.allSatisfy { valid(photo: $0, targets: targets) }
+        case let (.sessionPhoto, nil, .sessionPhoto(.change(changes))):
+            !changes.isEmpty && Set(changes.map(\.id)).count == changes.count && changes.allSatisfy { change in
+                change.photo.map { $0.id == change.id && valid(photo: $0, targets: targets) } ?? true
+            }
+        case let (.sessionPhoto, nil, .sessionPhoto(.resolve(resolution))):
+            resolution.hasCompetingFacts && (resolution.replacement.photo.map {
+                $0.id == resolution.replacement.id && valid(photo: $0, targets: targets)
+            } ?? true)
         case (.sessionOutcome, nil, .sessionOutcome):
             true
         case (.conflictResolution, nil, .closureResolution):
@@ -316,6 +343,12 @@ struct ProjectionBuilder {
         default:
             false
         }
+    }
+
+    private func valid(photo: SessionPhoto, targets: [UUID: SessionProgressTarget]) -> Bool {
+        photo.digest.count == 32
+            && (photo.sourceSessionID.map { $0 == evidence.roots.first?.sourceSessionID } ?? true)
+            && (photo.target.map { targets[$0.rawIdentifier] == $0 } ?? true)
     }
 
     private func valid(
@@ -393,7 +426,8 @@ struct ProjectionBuilder {
         }) else {
             return recovery(.invalidFact)
         }
-        guard validEntryHistories(facts: facts, snapshot: snapshot, parents: parents) else {
+        guard validEntryHistories(facts: facts, snapshot: snapshot, parents: parents),
+              validPhotoHistories(facts: facts, parents: parents) else {
             return recovery(.invalidFact)
         }
         guard !closures.isEmpty else {

@@ -6,7 +6,7 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
-- Status: Accepted; implementation pending
+- Status: Accepted with amendments. [Integration](../undokit-integration.md) tracks the implemented scope.
 - Date: 2026-09-25
 
 Integration update, 2026-10-19: UndoKit is now an independently maintained,
@@ -14,7 +14,7 @@ Swift-only source package. KitchenMemory qualifies the dynamic `UndoKit` product
 from release `0.2.2` through [#236](https://github.com/ctwelve/KitchenMemory/issues/236).
 Earlier XCFramework and Objective-C distribution assumptions are superseded for
 this consumer; domain ownership and accepted operation policy below are unchanged.
-Adding the package does not establish production Recipe undo or complete #204.
+App-wide acceptance remains with [#204](https://github.com/ctwelve/KitchenMemory/issues/204).
 
 KitchenMemory and Folio need durable semantic history alongside native Undo/Redo,
 so implement **UndoKit** as a reusable framework with its own small, local-only
@@ -48,7 +48,8 @@ termination, force-quit and ordinary relaunch for that same logical scene. Resto
 it only after checking scope identity, command outcomes and current eligibility.
 Explicit scene disposal, owner/store changes, reset and relevant interference
 invalidate affected history durably. Native text stacks retain their existing
-lifetime; durable structured draft/media history is a later scope.
+lifetime. [Structured draft history](../recipe-draft-history.md) and
+[media history](../recipe-media.md#structured-photo-history) have separate eligibility rules.
 
 A rejected or reported failed inverse invalidates actionable history, preserves
 the exact pending compensation under existing retry rules, and must not expose
@@ -57,13 +58,10 @@ of eligible history. Invalidated actions must not reappear after relaunch,
 including when the invalidation write itself failed; unproved outcomes block
 affected history until reconciled.
 
-The [agreed operation matrix and decisions](../research/application-undo-policy.md#agreed-decisions)
-retain the approved exclusions and later waves. In particular, later Undo Save
-of an existing Recipe creates a new Selection and preserves its Revision; first
-Save and reconciliation Save need separate policy. Start, Finish, Continuation,
-organization deletion/merge, draft discard, Sample Pack requests, reset and
-pruning stay outside the initial undo policy. [#204](https://github.com/ctwelve/KitchenMemory/issues/204)
-still requires a separately selected and validated app-wide acceptance scope.
+The [original operation matrix and decisions](https://github.com/ctwelve/KitchenMemory/blob/b36c3f63a2a017a59bad9fc5f0007971008134fb/docs/research/application-undo-policy.md#agreed-decisions)
+record the first scope. Start, Finish, Continuation, Folder and Tag deletion
+or merge, draft discard, Sample Pack requests, reset and pruning stay outside it.
+The amendments below govern later operations.
 
 ## Active Session amendment, 2026-10-22
 
@@ -78,6 +76,42 @@ history. Unsubmitted Entry text and reading state remain outside this policy.
 [Cooking Sessions](../cooking-sessions.md#active-session-undo) records the full
 boundary; this amendment does not close #204 or authorize the excluded actions.
 
+## Session visibility and Entry amendments, 2026-11-03 and 2026-11-09
+
+The [#241 disposition agreement](https://github.com/ctwelve/KitchenMemory/issues/241)
+adds single-item Session Delete/Restore. New accepted dispositions form a durable
+whole-scene boundary and enter a fresh generation. Their own compensation does
+not create another boundary. Exact observed deletion consent, existing evidence
+retention, and no compensation navigation remain mandatory.
+
+The [#242 Entry agreement](https://github.com/ctwelve/KitchenMemory/issues/242)
+adds ordinary same-scene Active Session Submit, Withdraw, Revise and Retarget.
+These selected accepted actions no longer retire the generation. Their inverses
+preserve stable Entry identity and older Facts. Explicit conflict resolution
+still retires the preceding chain. An unsaved inline edit withholds only a next
+inverse for its own Entry, and native text Undo keeps priority. The new-note
+composer remains independent. [Integration details](../undokit-integration.md#ordinary-active-session-entries-294-and-295)
+record implementation separately from this accepted policy and #204 acceptance.
+
+## Recipe Save and visibility amendment, 2026-11-03
+
+The [#241 Recipe agreement](https://github.com/ctwelve/KitchenMemory/issues/241#issuecomment-6619028720)
+adds ordinary existing-Recipe Save and single-Recipe Delete/Restore to the
+initiating scene. Save compensation appends a fresh Selection of an available
+captured Revision. A retained editing draft withholds Selection compensation
+without consuming the group. An unchanged Save closes its editable draft
+without appending a Revision, Selection, or history group when authority still
+matches. First Save, reconciliation Save, and Save while deleted remain outside
+this Save history policy.
+
+Recipe visibility compensation appends deletion or restores only a named
+deletion. Unlike a new Session disposition, same-scene Recipe disposition
+preserves eligible earlier groups, including Save and organization. Only exact
+accepted evidence advances their witnesses. Neither compensation navigates
+automatically or pins payload. [Recipe publication](../recipe-reconciliation.md#ordinary-existing-recipe-save)
+and [Recipe disposition](../recipe-disposition.md#scene-history) record the
+implementation contracts separately from app-wide acceptance.
+
 ## Consequences and remaining proofs
 
 - KitchenMemory's scene scope, retention limit and conservative invalidation are
@@ -91,11 +125,8 @@ boundary; this amendment does not close #204 or authorize the excluded actions.
   and finalization recovery protocol with stable command identities. Preserve
   recoverable evidence across interruption and schema failures; do not silently
   replace unreadable history with an empty store. No cross-store atomicity is
-  assumed. [Storage research](../research/durable-undo-storage.md) identifies the
+  assumed. [Storage research](https://github.com/ctwelve/KitchenMemory/blob/b36c3f63a2a017a59bad9fc5f0007971008134fb/docs/research/durable-undo-storage.md) identifies the
   platform constraints and required package/journal proofs.
-- Framework distribution, implementation language, public API, versioned model,
-  payload compatibility, migration, branching algorithms and retention mechanics
-  remain implementation design work. Define and prove those contracts before
-  shipping Move/Tag undo; neither this ADR nor #191 changes a persisted format or
-  adds a framework target. [Ticket drafts](../research/application-undo-policy.md#proposed-implementation-tickets)
-  separate those proofs from delivery and release acceptance.
+- [Consumer qualification](../history.md#completed-feature-checks) covers a
+  specific package and native harness. Each host operation still needs its
+  own acceptance and recovery evidence.

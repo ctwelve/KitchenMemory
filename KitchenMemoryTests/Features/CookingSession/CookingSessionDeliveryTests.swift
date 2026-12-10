@@ -9,6 +9,26 @@ import XCTest
 
 @MainActor
 final class CookingSessionDeliveryTests: XCTestCase {
+  func testPhotoPickerPreparationClaimsSessionUntilCompletionAndExpiresAfterReset() throws {
+    let sessionID = CookingSession.ID()
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let photoStore = SessionPhotoStagingStore(directory: directory)
+    let delivery = CookingSessionDelivery(service: DeliveryTestService(sessionID: sessionID),
+      store: VolatileCookingSessionPresentationStore(), photoStore: photoStore)
+    let first = try XCTUnwrap(delivery.beginPhotoImport(sessionID))
+    XCTAssertNil(delivery.beginPhotoImport(sessionID))
+    XCTAssertFalse(delivery.completePhotoImport(UUID(), sessionID: sessionID))
+    XCTAssertEqual(delivery.photoImportTokens[sessionID], first)
+    delivery.reset()
+    let next = try XCTUnwrap(delivery.beginPhotoImport(sessionID))
+    XCTAssertNotEqual(next, first)
+    XCTAssertFalse(delivery.completePhotoImport(first, sessionID: sessionID))
+    XCTAssertTrue(delivery.completePhotoImport(next, sessionID: sessionID))
+    XCTAssertTrue(delivery.photoImportTokens.isEmpty)
+    XCTAssertTrue(try photoStore.load().isEmpty)
+  }
+
   func testSubmissionStagesBeforeCallingLogicAndRetriesTheSameIdentity() throws {
     let sessionID = CookingSession.ID()
     let command = PendingCookingSessionCommand.submitEntry(factID: SessionFact.ID(), sessionID: sessionID,

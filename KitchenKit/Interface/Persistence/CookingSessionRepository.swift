@@ -8,6 +8,10 @@ public enum CookingSessionTransaction: Equatable, Sendable {
   case start(CookingSessionRootEvidence)
   /// One ordinary immutable Fact for lifecycle or authored cooking evidence.
   case activity(SessionFactEvidence)
+  /// One batch Fact and all processed photo payloads committed locally together.
+  case attachPhotos(SessionFactEvidence, [SessionPhotoPayloadEvidence])
+  /// Restores missing local bytes for an independently proved exact retry.
+  case replenishPhotos([SessionPhotoPayloadEvidence])
   /// One immutable Closure sealing a complete observed Session frontier.
   case finish(SessionClosureEvidence)
   /// One Closure and matching deletion marker committed together locally.

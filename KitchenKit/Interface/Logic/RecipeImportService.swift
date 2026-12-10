@@ -190,12 +190,14 @@ public struct RecipeImportService: RecipeImportServing, Sendable {
           objectIndex: candidate.id.objectIndex
         ),
         recipeYield: draft.recipeYield,
+        attributedClaims: draft.attributedClaims,
         prepDuration: draft.prepDuration,
         cookDuration: draft.cookDuration,
         totalDuration: draft.totalDuration,
         cuisines: draft.cuisines,
         categories: draft.categories,
         keywords: draft.keywords,
+        equipment: draft.equipment,
         ingredientSections: draft.ingredientSections,
         instructionSections: draft.instructionSections
       ),

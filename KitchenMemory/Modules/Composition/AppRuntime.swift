@@ -9,6 +9,7 @@ import SwiftData
 enum AppLaunchPlanError: Error, Equatable {
   case cloudKitContainerIdentifierMissing
   case simulatedStartupFailure
+  case cloudOwnerRequiresVerification
 }
 
 struct AppLaunchInputs {
@@ -18,6 +19,14 @@ struct AppLaunchInputs {
   var environment: [String: String]
   var infoDictionary: [String: Any]
   var buildEnvironment: AppBuildEnvironment
+
+  // Hosted XCTest supplies this path even when a platform plan omits --unit-testing.
+  var usesHostedUnitTests: Bool { environment["XCTestConfigurationFilePath"] != nil }
+
+  var usesInMemoryStore: Bool {
+    buildEnvironment.permitsUITestHarness
+      && (arguments.contains("--ui-testing") || arguments.contains("--unit-testing") || usesHostedUnitTests)
+  }
 
   static var current: Self {
     AppLaunchInputs(
@@ -72,21 +81,14 @@ struct AppLaunchPlan: Equatable {
     durableCloudSyncIsEnabled: Bool
   ) throws -> Self {
     let usesTestHarness = inputs.buildEnvironment.permitsUITestHarness
-    // The saved platform plans do not inject the former --unit-testing
-    // argument. A hosted XCTest process does provide this path, so testing
-    // builds still select disposable storage without plan-specific arguments.
-    let usesHostedUnitTests = inputs.environment["XCTestConfigurationFilePath"] != nil
-    let usesInMemoryStore = usesTestHarness
-      && (inputs.arguments.contains("--ui-testing")
-        || inputs.arguments.contains("--unit-testing")
-        || usesHostedUnitTests)
+    let usesInMemoryStore = inputs.usesInMemoryStore
     let disablesCloudForUITest = usesTestHarness
       && inputs.arguments.contains("--ui-testing")
       && inputs.arguments.contains("--ui-testing-cloud-sync-disabled")
     let cloudSyncIsEnabled = disablesCloudForUITest ? false : durableCloudSyncIsEnabled
     let synchronizesWithPersonalCloud = cloudSyncIsEnabled
       && inputs.buildEnvironment.synchronizesWithPersonalCloud
-      && !usesHostedUnitTests
+      && !inputs.usesHostedUnitTests
     let store: Store
     if usesInMemoryStore {
       store = .inMemory
@@ -132,6 +134,9 @@ struct AppLaunchPlan: Equatable {
 /// graphs of its own.
 @MainActor
 enum AppRuntime {
+  private static let applicationSpotlight = CoreSpotlightRecipeIndex.makeIfAvailable()
+    .map { RecipeSpotlight(index: $0) }
+
   struct TestingConfiguration {
     var library: AppLaunchPlan.SampleFixture = .installed
     var locale: Locale = .current
@@ -139,6 +144,10 @@ enum AppRuntime {
     var sampleProvider: (any SampleRecipeProviding)?
     var initialKitchenWasCreatedOverride: Bool?
     var sessionPresentationStore: (any CookingSessionPresentationStoring)?
+    var cookingTimerStore: (any CookingTimerStoring)?
+    var plannedStartStore: (any PlannedCookStartStoring)?
+    var recipeSpotlightIndex: (any RecipeSpotlightIndexing)?
+    var kitchenOwner: KitchenOwnerIdentity?
   }
 
   /// Prepares the live graph when ``AppStartupCoordinator`` starts an attempt.
@@ -147,8 +156,13 @@ enum AppRuntime {
   /// then precedes Kitchen bootstrap and feature-model construction. Failures
   /// become privacy-safe startup state through ``AppStartupState/prepare(using:)``.
   static func prepare() async -> AppStartupState {
-    await AppStartupState.prepare {
-      let inputs = AppLaunchInputs.current
+    let inputs = AppLaunchInputs.current
+    return await prepare(inputs: inputs, recipeSpotlight: inputs.usesInMemoryStore ? nil : applicationSpotlight)
+  }
+
+  static func prepare(inputs: AppLaunchInputs, recipeSpotlight: RecipeSpotlight?) async -> AppStartupState {
+    recipeSpotlight?.beginPreparation()
+    return await AppStartupState.prepare {
       let durablePreferences = DefaultsKitchenPreferencesStore(
         permitsPersonalPreferencesICloud:
           inputs.buildEnvironment.synchronizesWithPersonalCloud
@@ -171,16 +185,25 @@ enum AppRuntime {
         )
         : durablePreferences
       try initializeCloudKitSchemaIfRequested(plan: plan)
-      let ownerID = try await KitchenOwnerIdentity.resolve(plan: plan, inputs: inputs)
-      let app = try PreparedApp(
-        plan: plan,
-        ownerID: ownerID,
-        preferences: preferences,
-        samples: BundledSampleRecipeProvider(),
-        sessionPresentationStore: plan.store.isInMemory
-          ? VolatileCookingSessionPresentationStore()
-          : DefaultsCookingSessionPresentationStore()
-      )
+      let owner = try await KitchenOwnerIdentity.resolve(plan: plan, inputs: inputs)
+      try Task.checkCancellation()
+      guard owner.cloudAuthority?.verificationAtLaunch != .rejected else {
+        throw AppLaunchPlanError.cloudOwnerRequiresVerification
+      }
+      let app: PreparedApp
+      do {
+        app = try PreparedApp(
+          plan: plan,
+          ownerID: owner.id,
+          preferences: preferences,
+          samples: BundledSampleRecipeProvider(),
+          recipeSpotlight: recipeSpotlight,
+          cloudAuthority: owner.cloudAuthority
+        )
+      } catch let error as KitchenMemoryPersistenceError {
+        if case .kitchenOwnedByAnotherOwner = error { owner.cloudAuthority?.reject() }
+        throw error
+      }
 #if TESTING
       if plan.store.isInMemory, inputs.arguments.contains("--ui-testing"),
          inputs.arguments.contains("--ui-testing-recovery-fixture") {
@@ -189,6 +212,12 @@ enum AppRuntime {
 #endif
       return app
     }
+  }
+
+  /// When the library remains unavailable, activation can retry a rejected clear.
+  static func retrySpotlightRetirement() {
+    guard !AppLaunchInputs.current.usesInMemoryStore else { return }
+    applicationSpotlight?.beginPreparation()
   }
 
   /// Builds a disposable graph for previews and tests with injectable local stores.
@@ -211,14 +240,18 @@ enum AppRuntime {
     )
     return try PreparedApp(
       plan: plan,
-      ownerID: KitchenOwner.ID(rawValue: "testing:personal-kitchen-owner"),
+      ownerID: configuration.kitchenOwner?.id ?? KitchenOwner.ID(rawValue: "testing:personal-kitchen-owner"),
       preferences: preferences,
       samples: configuration.sampleProvider ?? BundledSampleRecipeProvider(),
       locale: configuration.locale,
       initialKitchenWasCreatedOverride:
         configuration.initialKitchenWasCreatedOverride,
       sessionPresentationStore: configuration.sessionPresentationStore
-        ?? VolatileCookingSessionPresentationStore()
+        ?? VolatileCookingSessionPresentationStore(),
+      cookingTimerStore: configuration.cookingTimerStore,
+      plannedStartStore: configuration.plannedStartStore,
+      recipeSpotlight: configuration.recipeSpotlightIndex.map { RecipeSpotlight(index: $0) },
+      cloudAuthority: configuration.kitchenOwner?.cloudAuthority
     )
   }
 
@@ -250,6 +283,8 @@ struct PreparedCore {
   let libraryModel: RecipeLibraryModel
   let cookingSessionRepository: SwiftDataCookingSessionRepository
   let cookingSessions: CookingSessions
+  let plannedCooks: PlannedCooks
+  let smartFolders: SmartFolderCatalog
   let recipeRepository: SwiftDataRecipeRepository
   let ownerID: KitchenOwner.ID
   let locale: Locale
@@ -301,14 +336,27 @@ struct PreparedCore {
       organization: organization.model
     )
     organizationHistory = organization.history
+    organizationHistory.libraryModel = libraryModel
     libraryModel.installPrepareForResetHandler { [organizationHistory] in try organizationHistory.prepareForReset() }
-    cookingSessionRepository = SwiftDataCookingSessionRepository(
-      modelContainer: modelContainer
-    )
+    cookingSessionRepository = SwiftDataCookingSessionRepository(modelContainer: modelContainer)
+    (plannedCooks, smartFolders) = preparePlanningAndSearch(kitchenID, recipes: recipeRepository, in: modelContainer)
+    organizationHistory.plannedCooks = plannedCooks
+    organizationHistory.smartFolders = smartFolders
     cookingSessions = CookingSessions(
       kitchenID: preparedKitchen.kitchen.id,
       recipeRepository: recipeRepository,
       sessionRepository: cookingSessionRepository
     )
   }
+}
+
+@MainActor
+private func preparePlanningAndSearch(
+  _ kitchenID: Kitchen.ID, recipes: SwiftDataRecipeRepository, in container: ModelContainer
+) -> (PlannedCooks, SmartFolderCatalog) {
+  let plans = PlannedCooks(kitchenID: kitchenID, recipeRepository: recipes,
+    repository: SwiftDataPlannedCookRepository(modelContainer: container))
+  let searches = SmartFolderCatalog(service: SmartFolders(kitchenID: kitchenID,
+    repository: SwiftDataSmartFolderRepository(modelContainer: container)))
+  return (plans, searches)
 }

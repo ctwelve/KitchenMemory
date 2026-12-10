@@ -13,7 +13,9 @@ struct PreparedOrganization {
 
   init(plan: AppLaunchPlan, ownerID: KitchenOwner.ID, preferences: any KitchenPreferencesStoring,
        kitchenID: Kitchen.ID, container: ModelContainer) throws {
-    let scope = ownerID.rawValue + "." + (plan.store.personalCloudContainerIdentifier ?? "local")
+    let storeID = plan.store.isInMemory ? "in-memory"
+      : try LocalCookingWorkScope.storeIdentity(for: container.configurations.map(\.url))
+    let scope = ownerID.rawValue + "." + storeID
     let defaults: UserDefaults
     if plan.store.isInMemory {
       guard let isolated = UserDefaults(suiteName: "organization-testing." + UUID().uuidString) else {

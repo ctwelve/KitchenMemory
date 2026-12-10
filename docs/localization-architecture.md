@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 The supported locale set is owned by
 [LocalizationContract.json](../Configurations/LocalizationContract.json).
 Regional recipe vocabulary is intentional. American English (`en-US`) is the
-source language and universal fallback.
+development language and final sample fallback.
 
 ## Supported locales
 
@@ -21,6 +21,10 @@ source language and universal fallback.
 | `fr-CA` | Canadian French |
 | `de-DE` | German |
 | `it-IT` | Italian |
+| `fr-FR` | French for France |
+| `es-ES` | Spanish for Spain |
+| `pt-BR` | Brazilian Portuguese |
+| `ja-JP` | Japanese |
 
 Internationalization has two distinct resource problems:
 
@@ -53,6 +57,13 @@ operands for formatted messages. Each entry carries translator context that
 explains its screen, purpose, tone, placeholders, plural operands, or
 accessibility role where those details are not already obvious.
 
+Xcode's App Intents metadata extractor requires literal initializers for
+entity names, intent titles and descriptions, and parameter titles.
+`RecipeAppIntents.swift` passes the existing `integration.*` catalog keys
+directly to `LocalizedStringResource` in those declarations. The guard counts
+only those declared uses and checks that each key exists. Runtime dialogs and
+failure messages still use generated symbols.
+
 This makes product meaning the stable layer while allowing layout to change. A
 redesign should reuse an existing key when the control still expresses the
 same meaning, add a new semantic key when meaning or translator context changes,
@@ -62,13 +73,13 @@ turning Save into a different operation does. Sentence fragments are not
 introduced merely to reuse a key, and source-authored recipe wording remains
 outside this interface-copy abstraction.
 
-`LocalizationCatalogTests` enforces the compiled catalog contract. Keys must be
-semantic and manually managed; translator comments and all supported locales are
-required; every value must be reviewed and nonempty; plural structures must
-match; and formatted values must use named placeholders with identical
-signatures in every locale. The multiplatform application-test target embeds an
-exact JSON copy of the raw catalog at build time so this source-level contract
-remains available when CI builds and runs tests on separate hosts.
+The repository guard requires semantic, manually managed keys with translator
+comments and nonempty reviewed values for every supported locale. Named
+operands keep their positions, types and multiplicity. Each locale supplies its
+own required integer plural categories. `LocalizationCatalogTests` checks
+compiled output and the actual application bundle. The multiplatform test
+target embeds the raw catalogs and locale policy so CI can build and run tests
+on separate hosts.
 
 KitchenKit continues to return semantic values such as quantities,
 counts, workflow states, and typed failures. For example,
@@ -147,8 +158,12 @@ different content under one durable identity. The loader selects the best
 supported variant in this order:
 
 1. exact language and region;
-2. supported language fallback;
-3. the English development asset.
+2. the designated same-language edition for that preference;
+3. the en-US development edition after exhausting preferences.
+
+Manifest order is not a language policy. The
+[locale qualification packet](localization-expansion-qualification.md) records
+the designated editions and test cases.
 
 Recipe property lists remain explicit named data sets because Xcode's built-in
 asset-localization wells do not cover data sets. Every recipe data-asset and
@@ -162,51 +177,15 @@ document.
 Authored content language is durable recipe metadata, not an inference from the
 current application locale. `RecipeRevision.contentLanguage` stores an optional
 canonical BCP 47 tag and carries it through drafts, sample documents, Schema.org
-`inLanguage` import mapping, and persistence. The original pre-release introduction landed in V1. That historical schema is
-now frozen; adding a locale changes authored resources, not historical schema
-definitions or existing Recipe Revisions.
+`inLanguage` import mapping, and persistence.
 
-## Sample onboarding and future delivery
+## Sample onboarding and persistence
 
-The [reversible sample-pack setting](sample-pack.md) now owns explicit installation
-and removal, organization identities, and observed-versus-requested state. The
-following onboarding and language boundaries remain in force.
-
-The current release ships the localized sample pack inside the application, but
-first startup does not install it implicitly. A separate durable preference
-records `undecided`, `accepted`, or `declined` so onboarding is not repeated.
-Acceptance invokes the installer once; it is not standing permission to restore
-content later. Settings compares the current localized pack's stable recipe
-UUIDs with stored recipes and reports none, partial, or complete presence. An
-explicit installation then skips existing samples and adds only missing UUIDs,
-without deleting user content.
-
-The in-app loading and decision states are deliberately independent of the
-static operating-system launch screen. When the deployment floor reaches xOS
-27, the bundled provider may be replaced by localized Managed Background Asset
-packs. The stored response remains useful onboarding history, while current
-pack presence and a new explicit installation request govern future transfers.
-Deleting samples must not cause an accepted response to download or reinsert
-them automatically.
-
-## Persistence behavior
-
-Bootstrap creates an empty Kitchen. After acceptance, installation chooses a
-localized sample variant and atomically adds only stable recipe identities that
-are not already present. Once stored, that recipe is ordinary local content. A
-later system-language change must not silently replace it, discard edits, or
-rewrite immutable revision history.
-
-A destructive reset may reseed the current preferred localization because the
-person has explicitly chosen to replace the Kitchen. A future explicit
-"install sample language" operation may add another authored variant, but it
-must use normal recipe operations and the manifest's sample-family relationship
-rather than mutating an existing revision in place.
-
-Imported and person-authored recipes preserve the language in which they were
-captured. Automatic recipe translation, if added later, creates a reviewable
-authored variant with source provenance; it is not an incidental effect of
-changing the application locale.
+The [sample pack](sample-pack.md) owns installation, removal and reset.
+Accepting the first-run offer authorizes one installation. Each edition becomes
+ordinary Recipe content. A language change affects future selection
+and never rewrites existing Recipes, measurements or organization names.
+A translation needs its own identity and provenance.
 
 ## Testing boundary
 
@@ -243,16 +222,17 @@ unused keys. Reusing a retained key requires removing its retention entry.
 
 Run `ruby Tools/check-localization.rb` during ordinary verification. Xcode Cloud's
 post-clone script runs it and its synthetic contract tests before the build. It
-checks both catalogs for locale completeness, reviewed nonempty values, matching
-variant and named-placeholder structure, intentional manual extraction state,
+checks both catalogs for locale completeness, reviewed nonempty values,
+locale-specific plural categories, stable nonplural variant structure and
+named operands, intentional manual extraction state,
 translator context, and generated-symbol collisions. Named object and integer
 operands (`@`, `d`, `lld`) are supported; other printf conversions are rejected
-until their parsing and compiled formatter tests are deliberately extended. It also rejects new orphan
-interface keys, direct literal UI copy, immediately preceding literal bindings,
-and raw localization-key lookups. The two exact nonprose exceptions are an
-example HTTPS URL and an accessibility-hidden fraction separator, each with a
-source path and reason. Historical documents and authored Recipe assets are not
-scanned as interface Swift code.
+until their parsing and compiled formatter tests are deliberately extended.
+Verification also rejects new orphan interface keys, direct literal UI copy,
+immediately preceding literal bindings,
+and raw localization-key lookups. The contract lists narrow exceptions for nonprose
+literals and the Testing-only UndoKit harness. The interface scan excludes
+historical documents and authored Recipe assets.
 
 The same verification scans KitchenKit for localization resources, localization
 lookup APIs, SwiftUI dependencies, literal interface labels, and defaults on the
@@ -281,15 +261,9 @@ a reserved name nor a stored system Folder/Tag identity. Locale-aware Folder and
 Tag tests compare ordering with Foundation's collation without changing stored
 names.
 
-The six French and Spanish assets now carry revision 2 baselines. Hotdish and
-fried rice restore omitted ingredients, steps, equipment, media, and provenance;
-Red Engine restores its equipment. Numerical quantities, optionality, and source
-uncertainty follow the complete authored source rather than inventing simplified
-recipes. Recipe identities and manifest families stay stable, while corrected
-Revisions and their child records receive fresh identities. Existing installed
-Recipes are not upgraded or replaced. Sample removal conservatively preserves
-an older baseline whose payload differs from the current bundled baseline, just
-as it preserves other changed sample content.
+Corrected sample editions keep the Recipe identity and receive new Revision
+and child identities. [Sample removal](sample-pack.md) preserves installed
+baselines that differ from the current bundle.
 
 The native shell smoke suite includes en-US, en-GB, es-MX, fr-CA, de-DE, and it-IT with doubled strings
 and forced right-to-left direction. Run it through Xcode on an iPhone simulator
@@ -340,11 +314,10 @@ with the storyboard label inventory and rejects missing locales, missing or stal
 labels, duplicate keys, malformed entries, and empty translations. Locales without
 a distinct launch image use the neutral base photograph.
 
-## Expanded language planning
+## Expansion and acceptance
 
-The [global language research](research/global-language-expansion.md) recommends
-a staged roster, translation corpus and independent review, locale-specific
-plural-contract work, and native acceptance. It is a selection proposal under
-[#192](https://github.com/ctwelve/KitchenMemory/issues/192), not an amendment to
-the shipping locale inventory or acceptance of its generated wording. The
-selected expanded language set remains required before 1.0.
+The [qualification guide](localization-expansion-qualification.md) covers
+the four new development locales, review findings and remaining native checks.
+[Maintainer sign-off](https://github.com/ctwelve/KitchenMemory/issues/205)
+and [locale-authentic Recipe curation](https://github.com/ctwelve/KitchenMemory/issues/127)
+remain separate.

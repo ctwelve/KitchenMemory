@@ -33,5 +33,6 @@ public enum RecipeOrganizationHistoryError: Error, Equatable {
   case singleRecipeRequired
   case invalidScope
   case ineligible
+  case photoMetadataConsentChanged
   case invalidEvidence
 }

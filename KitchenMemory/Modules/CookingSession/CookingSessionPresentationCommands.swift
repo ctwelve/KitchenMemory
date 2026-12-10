@@ -8,12 +8,14 @@ import KitchenKit
 extension CookingSessionPresentationModel {
   @discardableResult
   func start(from recipe: StoredRecipe) -> Bool {
-    return submitCommand { .start(
-      sessionID: CookingSession.ID(),
-      recipeID: recipe.recipe.id,
-      revisionID: recipe.revision.id,
-      startedAt: now()
-    ) }
+    submitCommand {
+      let waiting = delivery.waitingComponentStarts.first { command in
+        guard case let .start(_, recipeID, revisionID, _, _) = command else { return false }
+        return recipeID == recipe.id && revisionID == recipe.revision.id
+      }
+      return waiting ?? .start(sessionID: CookingSession.ID(), recipeID: recipe.id,
+        revisionID: recipe.revision.id, startedAt: now())
+    }
   }
   @discardableResult
   func stopCurrentSession() -> Bool {
@@ -88,27 +90,13 @@ extension CookingSessionPresentationModel {
     return accepted
   }
   @discardableResult
-  func replaceWorkingScale(with scale: RecipeScale, history: OrganizationHistoryPresentation? = nil) -> Bool {
-    guard let session = currentSession, session.lifecycle == .active,
-          let replacement = workingScale(for: session.snapshot, scale: scale)
-    else { return false }
-    guard session.workingScale != replacement else { return true }
-    if let history {
-      return delivery.submitHistoryScale(replacement, sessionID: session.id, history: history)
-    }
-    return submitIndependentCommand(.replaceWorkingScale(
-      factID: SessionFact.ID(),
-      sessionID: session.id,
-      authoredAt: now(),
-      scale: replacement
-    ))
-  }
-
-  @discardableResult
   func finishCurrentSession() -> Bool {
     guard let session = currentSession,
           session.lifecycle == .active || session.lifecycle == .stopped else { return false }
-    guard !hasPendingDeliveryWork else { return false }
+    guard !hasPendingDeliveryWork, delivery.photoImportTokens[session.id] == nil,
+          !delivery.photoBatches.contains(where: { $0.sessionID == session.id }) else {
+      return false
+    }
     if currentEntryDraft?.isMeaningful == true {
       present(.attention(.meaningfulDraft))
       return false
@@ -124,7 +112,9 @@ extension CookingSessionPresentationModel {
   /// Consumes delivery results without minting replacement intention identities.
   func retryPendingCommands() {
     guard !delivery.historyRecoveryUnavailable() else { present(.read); return }
+    guard !delivery.otherHistoryDeliveryInFlight() else { return }
     if !delivery.pendingHistorySessions().isEmpty { delivery.retryRetainedHistory(); return }
+    if delivery.pendingHistoryPublication != nil { reload(preservingNavigation: true) }
     consume(delivery.retry())
   }
 }
@@ -152,9 +142,14 @@ extension CookingSessionPresentationModel {
   private func consume(_ events: [CookingSessionDelivery.Event]) {
     for event in events {
       switch event {
-      case let .failed(_, failure):
+      case let .waitingComponentStart(id):
+        present(.waitingComponentStart(id))
+      case let .failed(pending, failure):
         switch failure {
         case let .command(error): present(.command(error))
+        case let .componentStart(.workingScalesRequired(requests)):
+          presentComponentScales(for: pending, requests: requests)
+        case let .componentStart(error): present(.componentStart(error))
         case let .attention(attention): present(.attention(attention))
         case .unavailable: present(.read)
         }
@@ -195,6 +190,10 @@ extension CookingSessionPresentationModel {
         isShowingEntryComposer = true
       }
       if pending.refreshesClassification { reload() }
+    case .acceptedPhotoContinuationAwaitingFiles:
+      issue = nil
+      isShowingIssue = false
+      reload(preservingNavigation: true)
     case .rejectedByFinishedSource:
       issue = nil
       isShowingIssue = false
@@ -225,7 +224,7 @@ extension CookingSessionPresentationModel {
       navigation.move(to: .deletedItems)
     } else if case .resolveClosure = pending {
       navigation.move(to: .recovery)
-    } else if case .continueSession = pending {
+    } else if pending.isContinuation {
       let origin = pending.navigationIdentity.flatMap { pendingNavigationOrigins[$0] } ?? navigation.sessionEntryContext
       if navigation.openSession(session.id, finished: false, from: origin) { recordVisit(to: session.id) }
       refreshRecipeHistory()
@@ -254,7 +253,7 @@ extension CookingSessionPresentationModel {
       case let .progress(_, _, _, value):
         progress.removeAll { $0.target == value.target }
         progress.append(value)
-      case let .replaceWorkingScale(_, _, _, scale):
+      case let .replaceWorkingScale(_, _, _, scale, _):
         workingScale = scale
       case let .submitEntry(factID, _, _, text, target):
         entries.removeAll { $0.id.rawValue == factID.rawValue }
@@ -277,8 +276,9 @@ extension CookingSessionPresentationModel {
         outcome = value
       case .clearOutcome:
         outcome = nil
-      case .start, .stop, .resume, .finish, .delete, .restore, .resolveClosure,
-           .continueSession:
+      case .start, .stop, .resume, .finish, .delete, .restore, .resolveClosure, .revisePhoto, .withdrawPhoto,
+           .resolvePhotoConflict,
+           .continueSession, .continueSessionWithPhotos:
         break
       }
     }
@@ -290,43 +290,21 @@ extension CookingSessionPresentationModel {
     )
   }
 
-  func workingScale(
-    for snapshot: ExecutionSnapshot,
-    scale: RecipeScale
-  ) -> SessionWorkingScale? {
-    let bases = snapshot.baseYield?.scalingBases ?? []
-    if bases.isEmpty {
-      guard scale.baseYield == RationalQuantity(numerator: 1) else { return nil }
-    } else {
-      guard bases.contains(where: { $0.quantity == scale.baseYield }) else { return nil }
-    }
-    var workingYield = bases.isEmpty ? nil : snapshot.baseYield
-    workingYield?.quantity = QuantityExpression(kind: .exact, lowerBound: scale.workingYield)
-    let ingredients = snapshot.ingredientSections.flatMap(\.ingredients)
-    var quantities: [SessionIngredientQuantity] = []
-    for ingredient in ingredients where ingredient.value.quantity != nil {
-      let scaled = ingredient.value.scaled(using: scale)
-      guard scaled.status != .unchangedArithmeticFailure,
-            let quantity = scaled.ingredient.quantity
-      else { return nil }
-      quantities.append(SessionIngredientQuantity(
-        ingredientID: ingredient.id,
-        quantity: quantity
-      ))
-    }
-    return SessionWorkingScale(
-      workingYield: workingYield,
-      exactScale: scale.multiplier,
-      quantities: quantities
-    )
-  }
 }
 
 private extension PendingCookingSessionCommand {
+  var isContinuation: Bool {
+    switch self {
+    case .continueSession, .continueSessionWithPhotos: true
+    default: false
+    }
+  }
+
   var navigationIdentity: UUID? {
     switch self {
     case .finish(let id, _, _): id.rawValue
     case .continueSession(let id, _, _): id.rawValue
+    case .continueSessionWithPhotos(_, let transfer): transfer.destinationSessionID.rawValue
     default: nil
     }
   }
@@ -335,7 +313,7 @@ private extension PendingCookingSessionCommand {
 private extension PendingCookingSessionCommand {
   var refreshesClassification: Bool {
     switch self {
-    case .start, .continueSession, .delete, .restore, .resolveClosure: true
+    case .start, .continueSession, .continueSessionWithPhotos, .delete, .restore, .resolveClosure: true
     default: false
     }
   }
@@ -360,6 +338,7 @@ private extension CookingSessionProjection {
       progress: progress,
       workingScale: workingScale,
       entries: entries,
+      photos: photos,
       outcome: outcome,
       conflicts: conflicts,
       selectedClosureID: selectedClosureID,

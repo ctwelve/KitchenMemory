@@ -231,15 +231,17 @@ public enum SessionContinuationBaselineCodec {
 
 /// The format-1 canonical JSON representation committed by a Session Closure.
 public enum ClosedSessionProjectionCodec {
-    /// The supported canonical JSON format, currently version 1.
+    /// The original canonical JSON format without a photo commitment.
     public static let formatVersion = 1
+    /// Commits accepted photo references and authored metadata, but not byte availability.
+    public static let photoFormatVersion = 2
 
     /// Encodes the supplied closed projection as sorted-key JSON and returns its SHA-256 commitment.
     ///
     /// Encoding does not perform evidence ownership, target, or causal validation.
     /// Caller-created collection order must already satisfy the format’s invariants.
     public static func encode(_ projection: ClosedSessionProjection) throws -> EncodedSessionValue {
-        try canonicalJSON(projection, formatVersion: formatVersion)
+        try canonicalJSON(projection, formatVersion: projection.photos == nil ? formatVersion : photoFormatVersion)
     }
 
     /// Decodes a supported canonical closed projection without repairing retained bytes.
@@ -247,14 +249,18 @@ public enum ClosedSessionProjectionCodec {
     /// Throws for unknown versions, malformed JSON, or a value whose canonical re-encoding
     /// differs. Evidence digest and domain-invariant checks remain projector responsibilities.
     public static func decode(formatVersion: Int, data: Data) throws -> ClosedSessionProjection {
-        guard formatVersion == self.formatVersion else {
+        guard formatVersion == self.formatVersion || formatVersion == photoFormatVersion else {
             throw SessionCodecError.unsupportedFormat(formatVersion)
         }
-        return try decodeCanonicalJSON(
+        let projection = try decodeCanonicalJSON(
             ClosedSessionProjection.self,
             from: data,
             valueIsCanonical: closedProjectionCollectionsAreCanonical
         )
+        guard (formatVersion == photoFormatVersion) == (projection.photos?.isEmpty == false) else {
+            throw SessionCodecError.noncanonicalData
+        }
+        return projection
     }
 }
 
@@ -302,6 +308,8 @@ private func payloadCollectionsAreCanonical(_ payload: SessionFactPayload) -> Bo
         scaleCollectionsAreCanonical(scale)
     case let .closureResolution(selection):
         uuidsAreSorted(selection.observedClosureIDs.map(\.rawValue))
+    case let .sessionPhoto(.resolve(selection)):
+        uuidsAreSorted(selection.observedFactIDs.map(\.rawValue))
     default:
         true
     }
@@ -321,7 +329,8 @@ private func baselineCollectionsAreCanonical(_ baseline: SessionContinuationBase
 private func closedProjectionCollectionsAreCanonical(_ projection: ClosedSessionProjection) -> Bool {
     guard snapshotCollectionsAreCanonical(projection.snapshot),
           uuidsAreSorted(projection.progress.map(\.target.rawIdentifier)),
-          uuidsAreSorted(projection.entries.map(\.id.rawValue))
+          uuidsAreSorted(projection.entries.map(\.id.rawValue)),
+          projection.photos.map({ uuidsAreSorted($0.map(\.id.rawValue)) }) ?? true
     else { return false }
     if let scale = projection.workingScale {
         return scaleCollectionsAreCanonical(scale)
@@ -331,6 +340,7 @@ private func closedProjectionCollectionsAreCanonical(_ projection: ClosedSession
 
 private func scaleCollectionsAreCanonical(_ scale: SessionWorkingScale) -> Bool {
     uuidsAreSorted(scale.quantities.map(\.ingredientID.rawValue))
+      && uuidsAreSorted(scale.alternativeSelections?.map(\.groupID.rawValue) ?? [])
 }
 
 private func uuidsAreSorted(_ identifiers: [UUID]) -> Bool {

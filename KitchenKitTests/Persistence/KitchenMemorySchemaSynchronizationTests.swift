@@ -14,6 +14,55 @@ import XCTest
 @MainActor
 // swiftlint:disable:next type_body_length
 final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
+  func testV9AddsOnlySmartFolderOperations() throws {
+    let previous = try XCTUnwrap(NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV8.models))
+    let current = try XCTUnwrap(NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV9.models))
+    let added = Set(current.entitiesByName.keys).subtracting(previous.entitiesByName.keys)
+    XCTAssertEqual(added, ["SmartFolderEvidenceRecord"])
+    let entity = try XCTUnwrap(current.entitiesByName["SmartFolderEvidenceRecord"])
+    XCTAssertEqual(Set(entity.attributesByName.keys),
+      ["id", "folderID", "kitchenID", "formatVersion", "payload", "digest"])
+    XCTAssertTrue(entity.relationshipsByName.isEmpty)
+    XCTAssertTrue(entity.uniquenessConstraints.isEmpty)
+    for entity in previous.entities {
+      XCTAssertEqual(current.entitiesByName[try XCTUnwrap(entity.name)]?.versionHash, entity.versionHash)
+    }
+  }
+
+  func testV10AddsOnlySessionPhotoPayloads() throws {
+    let previous = try XCTUnwrap(NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV9.models))
+    let current = try XCTUnwrap(NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV10.models))
+    let added = Set(current.entitiesByName.keys).subtracting(previous.entitiesByName.keys)
+    XCTAssertEqual(added, ["SessionPhotoPayloadRecord"])
+    let entity = try XCTUnwrap(current.entitiesByName["SessionPhotoPayloadRecord"])
+    XCTAssertEqual(Set(entity.attributesByName.keys),
+      ["kitchenID", "sessionID", "photoID", "digest", "jpeg"])
+    XCTAssertTrue(entity.relationshipsByName.isEmpty)
+    XCTAssertTrue(entity.uniquenessConstraints.isEmpty)
+    for entity in previous.entities {
+      XCTAssertEqual(current.entitiesByName[try XCTUnwrap(entity.name)]?.versionHash, entity.versionHash)
+    }
+  }
+
+  func testV8AddsScalarPlannedCookEvidenceWithoutChangingV7Entities() throws {
+    let previous = try XCTUnwrap(NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV7.models))
+    let current = try XCTUnwrap(NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV8.models))
+    let expected: Set<String> = [
+      "id", "planID", "recipeID", "kitchenID", "formatVersion", "payloadData", "payloadDigest",
+    ]
+    let record = try XCTUnwrap(current.entitiesByName["PlannedCookEvidenceRecord"])
+
+    XCTAssertEqual(
+      Set(current.entitiesByName.keys).subtracting(previous.entitiesByName.keys), ["PlannedCookEvidenceRecord"]
+    )
+    XCTAssertEqual(Set(record.attributesByName.keys), expected)
+    XCTAssertTrue(record.relationshipsByName.isEmpty)
+    XCTAssertTrue(record.uniquenessConstraints.isEmpty)
+    for entity in previous.entities {
+      XCTAssertEqual(current.entitiesByName[try XCTUnwrap(entity.name)]?.versionHash, entity.versionHash)
+    }
+  }
+
   func testV7AddsOnlyScalarOrganizationEvidenceAndPreservesV6Entities() throws {
     let previous = try XCTUnwrap(NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV6.models))
     let current = try XCTUnwrap(NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV7.models))
@@ -251,7 +300,7 @@ final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
 
   // Keeping the complete released manifest together makes field drift visible.
   // swiftlint:disable:next function_body_length
-  func testReleasedV1AndV2GeneratedSchemasRemainFrozen() throws {
+  func testGeneratedV1AndV2ModelIncludesDeclaredAlphaPayloadFields() throws {
     let model = try XCTUnwrap(
       NSManagedObjectModel.makeManagedObjectModel(for: KitchenMemorySchemaV2.models)
     )
@@ -266,10 +315,13 @@ final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
         "revisionNumber": .integer64AttributeType, "title": .stringAttributeType,
         "summary": .stringAttributeType, "authorName": .stringAttributeType,
         "contentLanguage": .stringAttributeType, "sourceData": .binaryDataAttributeType,
-        "yieldData": .binaryDataAttributeType, "prepSeconds": .integer64AttributeType,
+        "componentsData": .binaryDataAttributeType,
+        "claimsData": .binaryDataAttributeType, "yieldData": .binaryDataAttributeType,
+        "prepSeconds": .integer64AttributeType,
         "cookSeconds": .integer64AttributeType, "totalSeconds": .integer64AttributeType,
         "cuisinesData": .binaryDataAttributeType, "categoriesData": .binaryDataAttributeType,
         "keywordsData": .binaryDataAttributeType,
+        "componentMergeSourcesData": .binaryDataAttributeType,
       ],
       "RecipeMediaRecord": [
         "id": .UUIDAttributeType, "revisionID": .UUIDAttributeType,
@@ -294,7 +346,7 @@ final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
         "packageData": .binaryDataAttributeType, "ingredientText": .stringAttributeType,
         "preparation": .stringAttributeType, "note": .stringAttributeType,
         "isOptional": .booleanAttributeType, "scalingBehavior": .stringAttributeType,
-        "parseState": .stringAttributeType,
+        "parseState": .stringAttributeType, "alternativeData": .binaryDataAttributeType,
       ],
       "InstructionSectionRecord": [
         "id": .UUIDAttributeType, "revisionID": .UUIDAttributeType,
@@ -318,15 +370,15 @@ final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
     ]
     let optionalFields: [String: Set<String>] = [
       "RecipeRevisionRecord": [
-        "summary", "authorName", "contentLanguage", "sourceData", "yieldData",
-        "prepSeconds", "cookSeconds", "totalSeconds",
+        "summary", "authorName", "contentLanguage", "sourceData", "claimsData", "yieldData", "componentsData",
+        "prepSeconds", "cookSeconds", "totalSeconds", "componentMergeSourcesData",
       ],
       "RecipeMediaRecord": ["mediaAccessibilityLabel"],
       "EquipmentRecord": ["quantityData"],
       "IngredientSectionRecord": ["title"],
       "RecipeIngredientRecord": [
         "customDisplayText", "quantityData", "unitText", "packageData",
-        "ingredientText", "preparation", "note",
+        "ingredientText", "preparation", "note", "alternativeData",
       ],
       "InstructionSectionRecord": ["title"],
       "InstructionStepRecord": ["name", "durationSeconds", "temperatureData"],
@@ -470,7 +522,7 @@ final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
       repository.recipe(id: Recipe.ID(rawValue: fixture.recipeID))
     )
 
-    XCTAssertEqual(migratedContainer.schema.version, Schema.Version(7, 0, 0))
+    XCTAssertEqual(migratedContainer.schema.version, Schema.Version(10, 0, 0))
     XCTAssertEqual(stored.revision.title, "V1 Soup")
     try assertFixtureGraph(repository, fixture: fixture, title: "V1 Soup")
     XCTAssertTrue(
@@ -486,7 +538,7 @@ final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
     let migratedContainer = try KitchenMemorySchema.makeContainer(storeURL: fixture.storeURL)
     let repository = SwiftDataRecipeRepository(modelContainer: migratedContainer)
 
-    XCTAssertEqual(migratedContainer.schema.version, Schema.Version(7, 0, 0))
+    XCTAssertEqual(migratedContainer.schema.version, Schema.Version(10, 0, 0))
     XCTAssertEqual(
       try repository.recipe(id: Recipe.ID(rawValue: fixture.recipeID))?.revision.title,
       "V2 Soup"
@@ -528,7 +580,7 @@ final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
     let migrated = try KitchenMemorySchema.makeContainer(storeURL: storeURL)
     let repository = SwiftDataRecipeRepository(modelContainer: migrated)
 
-    XCTAssertEqual(migrated.schema.version, Schema.Version(7, 0, 0))
+    XCTAssertEqual(migrated.schema.version, Schema.Version(10, 0, 0))
     XCTAssertEqual(
       try repository.kitchen(id: Kitchen.ID(rawValue: kitchenID)),
       Kitchen(id: Kitchen.ID(rawValue: kitchenID), name: "V3 Kitchen")
@@ -577,7 +629,7 @@ final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
     }
 
     let migratedContainer = try KitchenMemorySchema.makeContainer(storeURL: fixture.storeURL)
-    XCTAssertEqual(migratedContainer.schema.version, Schema.Version(7, 0, 0))
+    XCTAssertEqual(migratedContainer.schema.version, Schema.Version(10, 0, 0))
   }
 
   private func assertFixtureGraph(

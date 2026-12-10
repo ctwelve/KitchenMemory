@@ -241,6 +241,7 @@ private extension CookingSessionProjection {
             progress: progress,
             workingScale: workingScale,
             entries: entries,
+            photos: photos,
             outcome: outcome,
             conflicts: conflicts,
             selectedClosureID: selectedClosureID,

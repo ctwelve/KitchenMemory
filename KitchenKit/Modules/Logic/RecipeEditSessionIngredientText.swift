@@ -18,9 +18,26 @@ extension RecipeEditSession {
   }
 
   /// Commits native text input to the same local draft used by the advanced editor.
-  mutating func updateIngredientText(_ text: RecipeIngredientTextDraft) {
+  mutating func updateIngredientText(_ text: RecipeIngredientTextDraft,
+                                     components preparedComponents: [RecipeComponentLink]? = nil) {
+    let sections = text.sections
+    components = preparedComponents ?? componentsPositioned(in: sections)
     ingredientText = text
-    ingredientSections = text.sections
+    ingredientSections = sections
+  }
+
+  func componentsPositioned(in sections: [IngredientSection]) -> [RecipeComponentLink] {
+    let links = components
+    guard !links.isEmpty else { return links }
+    let previous = ingredientSections.map(\.id)
+    let current = sections.map(\.id)
+    guard previous != current else { return links }
+    let projection = RecipeComponentSectionPositions(from: previous, to: current)
+    return links.map { link in
+      var updated = link
+      updated.ingredientPosition = projection.projected(link.ingredientPosition)
+      return updated
+    }
   }
 
   /// Completes pending lines before a mode switch, Close, or Save.

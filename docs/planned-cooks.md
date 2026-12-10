@@ -1,4 +1,4 @@
-# Planned cooks and readiness
+# Planned Cooks and shopping
 
 <!--
 Kitchen Memory
@@ -6,218 +6,124 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
+The first Planned Cook workflow is manual. It needs no pantry setup. A Planned
+Cook belongs to a Kitchen and pins one maintained Recipe Revision and desired
+yield. The cook may add a calendar day, with no time or reminder. Several Plans
+for the same Recipe remain independent. A later save or selection in the Recipe
+Library does not update an existing Plan silently.
 
-- Status: Accepted direction
+## Readiness and shopping
 
-A planned cook bridges a maintained recipe and an actual cooking session. It
-answers a practical question:
+Ingredients start unchecked. Choose **Have It**, **Need to Buy**, or **Skip** as
+appropriate. These choices are planning context, not evidence of cooking. Only a
+current **Need to Buy** decision contributes to active shopping. The request
+defaults to the recipe amount, or the cook may supply a positive exact amount
+or wording such as “one small bag.” The shopping view groups by Plan and does
+not merge contributions, even for matching ingredient names.
 
-> We intend to cook this recipe at this scale. What do we have, what must we buy,
-> and what have we already decided to change?
+A purchase is stored separately from the request. The cook may record an exact
+partial amount or choose **Bought** to satisfy the request without recording a
+receipt or exact amount. Correcting or removing a purchase keeps its evidence
+and can reopen a request. No choice creates a pantry receipt.
 
-It is the foundation for single-recipe readiness, advance preparation, shopping,
-and eventual weekly meal planning.
+**Bought** and partial purchases apply to the requirement and request shown
+when the cook chose the action. When that contribution changes before the
+purchase is recorded, Planning refreshes it so the cook can review it again.
 
-## Place in the product
+Exact compatible purchases can reduce a numeric remainder. This slice compares
+the same authored unit and package, with no inferred conversions, fuzzy totals
+or aggregation across Plans. Incompatible purchase evidence is retained but
+does not invent a reduction.
 
-```text
-Recipe revision
-      ↓
-Planned cook
-      ├── pantry reconciliation
-      ├── shopping decisions
-      ├── planned substitutions and omissions
-      └── advance preparation
-      ↓
-Cooking session
-```
+### Ingredient alternatives
 
-A planned cook records intent. A cooking session records reality. Neither
-silently edits the maintained recipe.
+A structured choose-one group starts at the authored default, or undecided when
+none was authored. Only the chosen option contributes a requirement to shopping.
+Switching options asks for fresh review of that requirement. The old option's
+choices and purchases remain identifiable but do not count toward the new one.
+When only one row survives in a newer Revision, it behaves like an ordinary
+ingredient. An undecided or competing group does not prevent Start.
 
-## Working model
+## Revision, yield, and lifecycle
 
-```text
-PlannedCook
-  id
-  recipeID
-  recipeRevisionID
-  desiredYield
-  plannedDate?
-  ingredientDecisions[]
-  preparationItems[]
-  note?
-```
+An explicit version or yield change recomputes requirements from the pinned
+Recipe. Decisions carry forward for stable ingredient IDs whose requirements
+did not change. Changed requirements start unchecked and show the prior
+requirements, including those the cook had left unchecked. Earlier decisions
+retain their shopping wording. New ingredients are unchecked. Removed
+ingredients show their last requirements, earlier choices and purchases
+outside active shopping. When old and new amounts are exact and compatible,
+the review shows the difference. Reconfirming a changed request may apply
+earlier compatible purchase evidence to its new amount.
 
-This is a conceptual model rather than a persistence commitment. It must retain
-the recipe revision and scale used to derive its requirements.
+Cancellation removes the Plan's outstanding shopping but keeps its purchase
+history. Deletion removes the Plan from ordinary presentation without removing
+its Recipe or any independently owned Cooking Session. The planning evidence
+and observed deletion markers remain available for restoration. A Plan with
+purchases or linked Sessions asks for confirmation before deletion. If those
+records change before deletion, review the refreshed Plan and request deletion
+again.
 
-## Ingredient reconciliation
+## Start Cooking and Plan Again
 
-Each scaled recipe requirement receives a decision. The initial conceptual states
-are:
+Starting from a Plan captures its pinned version and working yield in a new
+Cooking Session. Unchecked ingredients and outstanding shopping do not prevent
+Start. Readiness choices remain advisory and never record progress on a Session.
+Start and Finish leave outstanding shopping active. Later Plan corrections do
+not rewrite what happened in the Session.
 
-```text
-unreviewed
-have
-purchase
-substitute
-skip
-need to check
-```
+One local write accepts the Session root and its Plan link. Opening a linked
+Plan goes to its Session, while Planning Details remains available. From a
+Session started through Planning, **Planning Details** opens its original Plan
+and advisory context. A deleted Plan or one awaiting synchronized evidence
+can appear as unavailable. Independent offline starts keep both Sessions and
+expose both links. **Plan Again** creates an independent undated Plan at the
+same pinned yield and version with fresh readiness and shopping decisions.
 
-The final user-facing labels and controls remain open. These states mean:
+Pending Starts retain their exact Session and operation identities, start time,
+pinned choices, and component ratios across closing Planning and relaunch.
+Unreadable local delivery data stays in place and blocks the attempt. Reset
+clears the active Kitchen's scoped delivery records and retires open prompts.
 
-- `have`: the cook believes the requirement is covered.
-- `purchase`: some or all of the requirement should go to shopping.
-- `substitute`: another ingredient is planned for this cook.
-- `skip`: the ingredient is intentionally omitted for this cook.
-- `need to check`: pantry evidence is ambiguous or physically needs confirmation.
+## Undo and Redo
 
-A decision may retain the pantry evidence and explanation that informed it:
+Readiness, missing amounts, purchases, corrections, dates, version/yield edits,
+cancellation, and deletion add deliberate groups to the initiating scene's
+existing native Undo timeline. Text entry uses the text control's native Undo
+until committed. Undo and Redo append causal planning evidence. They neither
+erase purchase records nor edit a Cooking Session. An inverse refuses
+intervening changes that would overwrite affected evidence, including competing
+offline choices. When the evidence is conclusive, an independent ingredient
+edit does not prevent Undo of an unrelated readiness choice.
 
-```text
-Requirement: 2 tsp cinnamon
-Suggestion:  have
-Evidence:
-  - 1 open bottle · a little
-  - 1 unopened bottle
-```
+Undo Create may hide only the unchanged Plan it created. Once that Plan has
+acquired readiness work, purchases, or a linked Session, the cook must cancel
+or delete it explicitly. Undo Delete restores the same Plan only while its
+observed deletion is still eligible. It does not restore a different Recipe
+or Session. Start, Finish, and explicit purchase conflict resolution do not
+enter planning history.
 
-The suggestion and the person's decision are separate. Accepting or correcting a
-suggestion may create a new pantry observation, but it must not fabricate an exact
-quantity.
+## Persistence and concurrent edits
 
-## Honest availability
+V8 adds only `PlannedCookEvidenceRecord`. The managed SwiftData store moves
+immutable, versioned envelopes through the existing private CloudKit transport.
+Scalar Kitchen, Plan, Recipe, and operation identities are independent of
+physical record identities. The payload carries observed causal heads. Exact
+operation retries coalesce, changed reuse is rejected, and partially delivered
+operations wait for their ancestors. A Recipe's retained payload remains
+protected while Plan evidence refers to it.
 
-Pantry reconciliation uses the availability vocabulary from the fuzzy pantry:
+Competing readiness decisions are shown per ingredient until the cook makes an
+explicit choice. Unlike concurrent choices do not contribute to shopping, and
+other ingredients remain usable. Concurrent purchases are preserved rather than
+silently counted together. The cook may correct a duplicate or explicitly
+accept the overlapping purchases together. Deliberate later purchases may
+accumulate. Concurrent version/yield changes require an explicit pin, and
+competing dates require an explicit date decision. No clock breaks a tie.
 
-```text
-available
-probably available
-possibly insufficient
-unknown
-unavailable
-```
+## Scope
 
-Compatible exact requirements and holdings may be compared mathematically.
-Unlike evidence remains visible rather than being collapsed into false totals.
-
-## Shopping effects
-
-A `purchase` decision contributes a requirement to a shopping list. Combined
-shopping must preserve provenance:
-
-```text
-Yellow onions
-  2 · chicken soup
-  1 · tacos
-```
-
-Removing or rescaling a planned cook recalculates its contribution. Compatible
-quantities may combine; incompatible, fuzzy, and container quantities remain
-separate or are presented as an explainable summary.
-
-Shopping completion may suggest pantry observations, but purchasing and pantry
-receipt are distinct events. Checking an item off at the store does not prove it
-arrived in the kitchen.
-
-## Planned deviations
-
-Substitutions and omissions belong to the planned cook first:
-
-```text
-buttermilk → yogurt + water
-omit cilantro
-use half the sugar
-```
-
-When cooking begins, they are carried into the cooking session as planned
-deviations. The cook may confirm, change, or abandon them. Only an explicit
-post-cook promotion can turn them into a recipe revision or variant.
-
-## Plan, prep, and cook
-
-The conceptual progression is:
-
-```text
-Plan
-  reconcile requirements, pantry evidence, purchases, and substitutions
-
-Prep
-  perform advance physical work such as thawing, chopping, marinating,
-  measuring, or preparing a component
-
-Cook
-  execute the recipe and record what actually happens
-```
-
-“Prep” may be used as an umbrella label in the interface, but the domain should
-not confuse ingredient readiness with physical mise en place. Final terminology
-will be tested later.
-
-Preparation items may be derived from recipe steps, entered manually, or
-suggested. Completing them records progress on the planned cook and may affect
-the cooking presentation without modifying the recipe revision.
-
-## Weekly planning
-
-A meal plan is initially a collection or calendar projection of planned cooks,
-not a separate recipe execution model:
-
-```text
-Week
-├── Monday: chicken soup × 6 servings
-├── Tuesday: tacos × 4 servings
-└── Saturday: banana bread × 2 loaves
-```
-
-The same reconciliation engine works for one planned cook or several. A weekly
-view adds dates, combined shopping, scheduling, and batch preparation without
-creating a second set of ingredient-decision rules.
-
-## Lifecycle
-
-A planned cook may be:
-
-```text
-draft
-ready
-in preparation
-cooking
-completed
-cancelled
-```
-
-These states are illustrative. A plan may exist without a date, and opening a
-recipe does not create one automatically.
-
-Starting a cooking session from a planned cook carries forward:
-
-- Recipe revision and desired yield.
-- Ingredient decisions.
-- Planned substitutions and omissions.
-- Completed preparation work.
-- Notes relevant to execution.
-
-Finishing or stopping the cooking session updates the plan's lifecycle while
-keeping its prior intent intelligible.
-
-## Same product, focused surfaces
-
-Planning, pantry, shopping, and cooking share too much domain meaning to begin as
-separate applications. They should be feature modules and platform-appropriate
-surfaces within one kitchen system.
-
-Later, focused targets, widgets, App Intents, or companions may expose subsets of
-the same application capabilities without creating a second source of truth.
-
-## Principles to preserve
-
-1. A planned cook is intent; a cooking session is reality.
-2. Pantry suggestions show their evidence and remain correctable.
-3. One recipe and an entire week use the same reconciliation rules.
-4. Shopping aggregation preserves recipe provenance.
-5. Planned substitutions do not edit the recipe.
-6. Pantry maintenance happens opportunistically when knowledge matters.
-7. Plan, physical prep, and cooking remain conceptually distinguishable.
+[The delivery stack](https://github.com/ctwelve/KitchenMemory/issues/198)
+separates manual readiness and shopping, Session handoff and Plan Again, and
+planning Undo. Pantry observations, normalized ingredient matching, aggregation,
+substitutions, advance preparation and weekly scheduling are future work.

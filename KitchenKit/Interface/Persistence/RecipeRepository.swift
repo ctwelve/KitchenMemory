@@ -154,3 +154,9 @@ public enum KitchenMemoryPersistenceError: Error, Equatable {
   /// The adapter does not implement reads of the observed Selection frontier.
   case recipeSelectionHeadsUnsupported
 }
+
+/// Rechecks the locally observed authority frontier before destructive Component changes.
+@MainActor
+public protocol RecipeComponentDependencyReading: AnyObject {
+  func currentComponentDependents(of recipeID: Recipe.ID, in kitchenID: Kitchen.ID) throws -> [Recipe.ID]
+}

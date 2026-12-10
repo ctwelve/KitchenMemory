@@ -19,7 +19,8 @@ extension CookingSessionPresentationModel {
   }
 
   @discardableResult
-  func submitCurrentEntryDraft() -> Bool {
+  func submitCurrentEntryDraft(history: OrganizationHistoryPresentation? = nil,
+                               completion: @escaping (Bool) -> Void = { _ in }) -> Bool {
     guard let session = currentSession, session.lifecycle == .active,
           !currentSessionHasPendingFinish, let draft = currentEntryDraft, draft.isMeaningful else { return false }
     if let pending = pendingCommands.first(where: { command in
@@ -31,6 +32,11 @@ extension CookingSessionPresentationModel {
             let accepted = sessions.first(where: { $0.id == session.id }) else { return false }
       return pending.hasAcceptedEntry(in: accepted)
     }
+    if let history {
+      let id = SessionEntry.ID()
+      return submitHistoryEntry(.submit(id: id, text: draft.text, target: draft.target), in: session.id,
+        history: history, publication: .submission(id, draft), completion: completion)
+    }
     return submitCommand { .submitEntry(
       factID: SessionFact.ID(),
       sessionID: session.id,
@@ -41,15 +47,37 @@ extension CookingSessionPresentationModel {
   }
 
   @discardableResult
+  func saveInlineEntry(
+    _ edit: CookingSessionInlineEntryEdit, history: OrganizationHistoryPresentation? = nil,
+    completion: @escaping (Bool) -> Void = { _ in }
+  ) -> Bool {
+    guard let session = currentSession, session.lifecycle == .active, !currentSessionHasPendingFinish,
+          let current = session.entries.first(where: { $0.id == edit.entryID }) else { return false }
+    guard edit.hasChanges else { completion(true); return true }
+    let proposed = edit.displayed(over: current)
+    return reviseEntry(proposed.id, text: proposed.text, target: proposed.target,
+      history: history, completion: completion)
+  }
+
+  @discardableResult
   func reviseEntry(
     _ entryID: SessionEntry.ID,
     text: String,
-    target: SessionProgressTarget?
+    target: SessionProgressTarget?,
+    history: OrganizationHistoryPresentation? = nil,
+    completion: @escaping (Bool) -> Void = { _ in }
   ) -> Bool {
     guard let session = currentSession, session.lifecycle == .active,
           !currentSessionHasPendingFinish, CookingSessionEntryDraft.isMeaningful(text),
           session.knowsEntry(entryID) else { return false }
-    return submitCommand { .reviseEntry(
+    if let entry = session.entries.first(where: { $0.id == entryID }) {
+      if entry.text.utf8.elementsEqual(text.utf8), entry.target == target { completion(true); return true }
+      if let history {
+        return submitHistoryEntry(.revise(entryID, text: text, target: target), in: session.id,
+          history: history, completion: completion)
+      }
+    }
+    let accepted = submitCommand { .reviseEntry(
       factID: SessionFact.ID(),
       sessionID: session.id,
       authoredAt: now(),
@@ -57,12 +85,18 @@ extension CookingSessionPresentationModel {
       text: text,
       target: target
     ) }
+    completion(accepted)
+    return accepted
   }
 
   @discardableResult
-  func retargetEntry(_ entryID: SessionEntry.ID, to target: SessionProgressTarget?) -> Bool {
+  func retargetEntry(_ entryID: SessionEntry.ID, to target: SessionProgressTarget?,
+                     history: OrganizationHistoryPresentation? = nil) -> Bool {
     guard let session = currentSession, session.lifecycle == .active,
-          !currentSessionHasPendingFinish, session.entries.contains(where: { $0.id == entryID }) else { return false }
+          !currentSessionHasPendingFinish,
+          let entry = session.entries.first(where: { $0.id == entryID }) else { return false }
+    if entry.target == target { return true }
+    if let history { return submitHistoryEntry(.retarget(entryID, target: target), in: session.id, history: history) }
     return submitCommand { .retargetEntry(
       factID: SessionFact.ID(),
       sessionID: session.id,
@@ -73,9 +107,12 @@ extension CookingSessionPresentationModel {
   }
 
   @discardableResult
-  func withdrawEntry(_ entryID: SessionEntry.ID) -> Bool {
+  func withdrawEntry(_ entryID: SessionEntry.ID, history: OrganizationHistoryPresentation? = nil) -> Bool {
     guard let session = currentSession, session.lifecycle == .active,
           !currentSessionHasPendingFinish, session.knowsEntry(entryID) else { return false }
+    if let history, session.entries.contains(where: { $0.id == entryID }) {
+      return submitHistoryEntry(.withdraw(entryID), in: session.id, history: history)
+    }
     return submitCommand { .withdrawEntry(
       factID: SessionFact.ID(),
       sessionID: session.id,
@@ -118,26 +155,30 @@ extension CookingSessionPresentationModel {
 
   @discardableResult
   func finishDiscardingCurrentEntryDraft() -> Bool {
-    guard !hasPendingDeliveryWork else { return false }
+    guard !hasPendingDeliveryWork, !hasCurrentPhotoDraft else { return false }
     discardCurrentEntryDraft()
     return finishCurrentSession()
   }
 
   @discardableResult
   func submitCurrentEntryDraftAndFinish() -> Bool {
-    guard !currentSessionHasPendingFinish, submitCurrentEntryDraft(),
+    guard !hasCurrentPhotoDraft, !currentSessionHasPendingFinish, submitCurrentEntryDraft(),
           currentEntryDraft?.isMeaningful != true else { return false }
     return finishCurrentSession()
   }
 
   @discardableResult
   func copyCurrentEntryDraftAndFinish(using copy: (String) -> Bool) -> Bool {
-    guard !hasPendingDeliveryWork else { return false }
+    guard !hasPendingDeliveryWork, !hasCurrentPhotoDraft else { return false }
     guard let draft = currentEntryDraft, copy(draft.text) else {
       present(.clipboard)
       return false
     }
     return finishDiscardingCurrentEntryDraft()
+  }
+
+  private var hasCurrentPhotoDraft: Bool {
+    delivery.photoBatches.contains { $0.sessionID == currentSessionID }
   }
 
   func discardDetachedEntryDraft() {

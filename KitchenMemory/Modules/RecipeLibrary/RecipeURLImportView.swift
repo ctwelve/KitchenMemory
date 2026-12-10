@@ -20,9 +20,28 @@ struct RecipeURLImportView: View {
 
   @Environment(\.dismiss) private var dismiss
   @Environment(\.locale) private var locale
-  @State private var session = RecipeImportSession()
+  @Environment(\.storeRefresh) private var storeRefresh
+  @State private var session: RecipeImportSession
   @State private var importTask: Task<Void, Never>?
   @State private var showsDocumentPicker = false
+  @State private var documentOwnerEpoch: UInt64?
+
+  private var ownerEpoch: UInt64? {
+    guard let storeRefresh else { return 0 }
+    return storeRefresh.validatedOwnerEpoch
+  }
+
+  init(
+    proposedURL: URL? = nil,
+    load: @escaping (URL) async throws -> [RecipeImportOption],
+    loadDocument: @escaping (URL) throws -> [RecipeImportOption],
+    select: @escaping (RecipeImportOption) -> Void
+  ) {
+    self.load = load
+    self.loadDocument = loadDocument
+    self.select = select
+    _session = State(initialValue: proposedURL.map(RecipeImportSession.init(proposedURL:)) ?? RecipeImportSession())
+  }
 
   var body: some View {
     NavigationStack {
@@ -40,6 +59,8 @@ struct RecipeURLImportView: View {
       }
       .accessibilityIdentifier("recipe-url-import-scroll")
       .fileImporter(isPresented: $showsDocumentPicker, allowedContentTypes: [.html, .json]) { result in
+        defer { documentOwnerEpoch = nil }
+        guard let owner = documentOwnerEpoch, ownerEpoch == owner else { session.cancel(); return }
         do {
           let options = try loadDocument(result.get())
           if case .review(let option) = session.receive(options) { select(option) }
@@ -110,6 +131,8 @@ struct RecipeURLImportView: View {
       )
       .accessibilityIdentifier("recipe-import-fetch")
       Button(.recipeImportDocumentAction, systemImage: "doc") {
+        guard let owner = ownerEpoch else { return }
+        documentOwnerEpoch = owner
         showsDocumentPicker = true
       }
       .disabled(session.isLoading)
@@ -204,6 +227,7 @@ struct RecipeURLImportView: View {
   }
 
   private func beginImport() {
+    guard let owner = ownerEpoch else { return }
     guard let url = session.beginImport() else { return }
     // Changing a button label is visible feedback, but assistive technology
     // does not necessarily revisit that button when an asynchronous operation
@@ -214,9 +238,11 @@ struct RecipeURLImportView: View {
     ).post()
     importTask?.cancel()
     importTask = Task {
+      guard ownerEpoch == owner else { session.cancel(); return }
       do {
         let loaded = try await load(url)
         guard !Task.isCancelled else { return }
+        guard ownerEpoch == owner else { session.cancel(); return }
         switch session.receive(loaded) {
         case .review(let candidate):
           select(candidate)
@@ -229,6 +255,7 @@ struct RecipeURLImportView: View {
           break
         }
       } catch {
+        guard ownerEpoch == owner else { session.cancel(); return }
         session.receive(error: error)
         guard !Task.isCancelled, let failure = session.failure else { return }
         let message = Self.message(for: failure, locale: locale)

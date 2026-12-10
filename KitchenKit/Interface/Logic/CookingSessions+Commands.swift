@@ -100,6 +100,8 @@ extension CookingSessions {
         ),
         requiredLifecycle: .active
       )
+    case let .resolvePhotoConflict(fact, resolution):
+      try resolvePhotoConflict(resolution, intention: fact)
     case let .finish(value):
       try performFinish(value)
     case let .delete(value):
@@ -359,6 +361,15 @@ extension CookingSessions {
     guard session.lifecycle == requiredLifecycle else {
       return .attention(.commandNotAllowed(lifecycle: session.lifecycle))
     }
+    if case let .workingScale(scale) = description.payload {
+      let observation = intention.observedWorkingScaleConflict
+      if let observation, observation != session.workingScaleConflictIDs {
+        return .attention(.workingScaleConsentChanged)
+      }
+      guard session.admitsWorkingScaleReplacement(scale, observedConflict: observation != nil) else {
+        throw CookingSessionLogicError.invalidIntention
+      }
+    }
     guard factDescriptionIsValid(description, for: session) else {
       throw CookingSessionLogicError.invalidIntention
     }
@@ -406,6 +417,7 @@ extension CookingSessions {
       return hasScaleValue
         && Set(quantityIDs).count == quantityIDs.count
         && Set(quantityIDs) == expectedQuantityIDs
+        && IngredientAlternativeOptions.accepts(scale.alternativeSelections, for: snapshot.ingredientAlternatives)
         && exactIsValid
     case let .sessionEntry(operation):
       let targetExists = description.target.map {

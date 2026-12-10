@@ -164,7 +164,7 @@ final class CookingSessionPresentationTests: XCTestCase {
 
     XCTAssertFalse(model.start(from: recipe))
     let pending = try XCTUnwrap(store.pendingCommands.first)
-    guard case let .start(firstSessionID, _, _, _) = pending else {
+    guard case let .start(firstSessionID, _, _, _, _) = pending else {
       XCTFail("Expected a pending Start intention")
       return
     }

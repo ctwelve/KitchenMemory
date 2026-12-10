@@ -7,12 +7,18 @@ import KitchenKit
 import SwiftUI
 
 struct CookingSessionDeletedItemsView<RecipeContent: View>: View {
+  private struct RestoreConsent {
+    let id: CookingSession.ID
+    let observed: [SessionDeletion.ID]
+  }
+
   let recipeCount: Int
   @Bindable var model: CookingSessionPresentationModel
   @ViewBuilder var recipeContent: () -> RecipeContent
   var selectedID: CookingSession.ID?
   var includesSessions = true
-  @State private var pendingRestore: CookingSessionProjection?
+  @State private var pendingRestore: RestoreConsent?
+  @Environment(\.organizationHistory) private var history
 
   var body: some View {
     ScrollView {
@@ -23,6 +29,9 @@ struct CookingSessionDeletedItemsView<RecipeContent: View>: View {
           .accessibilityIdentifier("deleted-items")
         Text(.deletedItemsRetentionMessage)
           .foregroundStyle(.secondary)
+        if includesSessions, model.hasPendingDeliveryWork || model.isShowingIssue {
+          CookingSessionHistorySaveStatus(model: model)
+        }
         recipeContent()
         ForEach(
           model.deletedSessions.filter { includesSessions && (selectedID == nil || $0.id == selectedID) },
@@ -61,7 +70,9 @@ struct CookingSessionDeletedItemsView<RecipeContent: View>: View {
       titleVisibility: .visible
     ) {
       Button(.sessionRestoreAction) {
-        if let pendingRestore { model.restoreSession(pendingRestore.id) }
+        if let pendingRestore {
+          model.restoreSession(pendingRestore.id, history: history, observed: pendingRestore.observed)
+        }
         pendingRestore = nil
       }
       .accessibilityIdentifier("confirm-restore-session")
@@ -89,7 +100,11 @@ struct CookingSessionDeletedItemsView<RecipeContent: View>: View {
         }
       }
       Spacer()
-      Button(.sessionRestoreAction) { pendingRestore = session }
+      Button(.sessionRestoreAction) {
+        if let observed = model.deletionConsent(for: session.id) {
+          pendingRestore = RestoreConsent(id: session.id, observed: observed)
+        }
+      }
         .accessibilityIdentifier("restore-session-\(session.id.rawValue.uuidString)")
     }
     .padding(16)
@@ -122,6 +137,22 @@ struct CookingSessionDeletedItemsView<RecipeContent: View>: View {
     .overlay { RoundedRectangle(cornerRadius: 12).stroke(Color("SubtleBorder")) }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("waiting-deleted-session-\(item.evidence.sessionID.rawValue.uuidString)")
+  }
+}
+
+private struct CookingSessionHistorySaveStatus: View {
+  let model: CookingSessionPresentationModel
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      if model.hasPendingDeliveryWork { Text(.sessionHistoryPendingMessage) }
+      if let issue = model.issue, model.isShowingIssue { Text(issue.message) }
+      Button(.sessionSaveRetry) {
+        if model.hasPendingDeliveryWork { model.retryPendingCommands() } else { model.retryCurrentIssue() }
+      }
+    }
+    .font(.callout)
+    .accessibilityElement(children: .contain)
   }
 }
 

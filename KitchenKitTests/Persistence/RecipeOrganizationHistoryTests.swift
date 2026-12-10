@@ -10,6 +10,105 @@ import XCTest
 
 @MainActor
 final class RecipeOrganizationHistoryTests: XCTestCase {
+  func testPreparedRecipeOnlyMoveWaitsThroughOwnerRejectionAndAcceptsOnceAfterReadmission() async throws {
+    let fixture = try HistoryFixture()
+    defer { fixture.removeFiles() }
+    let boundary = ControlledHistoryRepository(fixture.repository)
+    let waiting = expectation(description: "The dispatched owner-locked move waits before writing")
+    var admitted = true
+    var resume: CheckedContinuation<Bool, Never>?
+    let admission = HistoryOwnerAdmission(isAdmitted: { admitted }, waitForAdmission: {
+      await withCheckedContinuation {
+        resume = $0
+        waiting.fulfill()
+      }
+    })
+    let history = RecipeOrganizationHistory(repository: boundary, ownerAdmission: admission)
+    try await history.open(scope: fixture.scope, historyURL: fixture.historyURL)
+    boundary.afterNextMovePreparation = { admitted = false }
+    let move = Task { try await history.move([fixture.recipeID], to: fixture.first) }
+
+    await fulfillment(of: [waiting], timeout: 2)
+    XCTAssertNil(try fixture.placement())
+    XCTAssertTrue(boundary.deliveries.isEmpty)
+    admitted = true
+    resume?.resume(returning: true)
+
+    assertOrganizationHistoryAccepted(try await move.value)
+    XCTAssertEqual(try fixture.placement(), fixture.first)
+    XCTAssertEqual(boundary.deliveries.count, 1)
+    XCTAssertTrue(try XCTUnwrap(history.session).status.canUndo)
+    await history.close()
+  }
+
+  func testCancellingAnExplicitOwnerWaitPreservesTheFrozenMoveForTheNextRetry() async throws {
+    let fixture = try HistoryFixture()
+    defer { fixture.removeFiles() }
+    let repository = ControlledHistoryRepository(fixture.repository)
+    let waiting = expectation(description: "The explicit retry waits before redispatching the frozen move")
+    var admitted = true
+    var resume: CheckedContinuation<Bool, Never>?
+    let admission = HistoryOwnerAdmission(isAdmitted: { admitted }, waitForAdmission: {
+      await withCheckedContinuation {
+        resume = $0
+        waiting.fulfill()
+      }
+    })
+    let history = RecipeOrganizationHistory(repository: repository, ownerAdmission: admission)
+    try await history.open(scope: fixture.scope, historyURL: fixture.historyURL)
+    repository.failNextAcceptance = true
+    guard case .unresolved = try await history.move([fixture.recipeID], to: fixture.first) else {
+      XCTFail("The failed delivery must retain its frozen identity")
+      return
+    }
+    let frozen = try XCTUnwrap(repository.deliveries.first)
+    admitted = false
+    let retry = Task { try await history.retryPending() }
+
+    await fulfillment(of: [waiting], timeout: 2)
+    retry.cancel()
+    admitted = true
+    resume?.resume(returning: true)
+
+    if case .unresolved? = try await retry.value {} else { XCTFail("Cancellation retired the pending delivery") }
+    XCTAssertNil(try fixture.placement())
+    XCTAssertEqual(repository.deliveries, [frozen])
+    let recovered = try await history.retryPending()
+    assertOrganizationHistoryAccepted(try XCTUnwrap(recovered))
+    XCTAssertEqual(repository.deliveries, [frozen, frozen])
+    XCTAssertEqual(try fixture.placement(), fixture.first)
+    await history.close()
+  }
+
+  func testAlreadyAcceptedRecipeDeliveryFinalizesWhileOwnerAdmissionIsClosed() async throws {
+    let fixture = try HistoryFixture()
+    defer { fixture.removeFiles() }
+    let repository = ControlledHistoryRepository(fixture.repository)
+    var admitted = true
+    let admission = HistoryOwnerAdmission(isAdmitted: { admitted }, waitForAdmission: {
+      XCTFail("An exact existing receipt should settle without readmission")
+      return false
+    })
+    let history = RecipeOrganizationHistory(repository: repository, ownerAdmission: admission)
+    try await history.open(scope: fixture.scope, historyURL: fixture.historyURL)
+    repository.loseNextReply = true
+    repository.withholdReceipts = true
+    guard case .unresolved = try await history.move([fixture.recipeID], to: fixture.first) else {
+      XCTFail("The reply boundary must keep acceptance unresolved")
+      return
+    }
+    XCTAssertEqual(try fixture.placement(), fixture.first)
+    let frozen = try XCTUnwrap(repository.deliveries.first)
+    admitted = false
+    repository.withholdReceipts = false
+
+    let recovered = try await history.retryPending()
+    assertOrganizationHistoryAccepted(try XCTUnwrap(recovered))
+    XCTAssertEqual(repository.deliveries, [frozen])
+    XCTAssertTrue(try XCTUnwrap(history.session).status.canUndo)
+    await history.close()
+  }
+
   func testSavedMoveUndoRedoAndReopenPreserveRecipeAndPriorPlacement() async throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

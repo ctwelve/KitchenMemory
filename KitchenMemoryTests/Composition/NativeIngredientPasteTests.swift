@@ -280,19 +280,14 @@ private final class IngredientPasteHost {
   }
 
   func undo(in text: IngredientPlatformTextView) {
-#if os(macOS)
-    XCTAssertTrue(text.tryToPerform(NSSelectorFromString("undo:"), with: nil))
-#else
+    // Exercise the same focused control manager as the application's Undo command.
+    XCTAssertEqual(text.undoManager?.canUndo, true)
     text.undoManager?.undo()
-#endif
   }
 
   func redo(in text: IngredientPlatformTextView) {
-#if os(macOS)
-    XCTAssertTrue(text.tryToPerform(NSSelectorFromString("redo:"), with: nil))
-#else
+    XCTAssertEqual(text.undoManager?.canRedo, true)
     text.undoManager?.redo()
-#endif
   }
 
   func textView() throws -> IngredientPlatformTextView {

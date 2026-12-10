@@ -139,6 +139,7 @@ struct FinishedCookingSessionView: View {
   @Bindable var model: CookingSessionPresentationModel
   let session: CookingSessionProjection
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @Environment(\.sessionPhotoCaptions) private var photoCaptions
   @State private var isShowingDeleteConfirmation = false
 
   var body: some View {
@@ -151,8 +152,13 @@ struct FinishedCookingSessionView: View {
         ScrollView {
           VStack(alignment: .leading, spacing: 24) {
             header
+            OriginalPlannedCookLink(sessionID: session.id)
             CookingSessionLineageView(model: model, session: session)
             FinishedSessionEntriesView(session: session)
+            if !session.photos.isEmpty || model.delivery.photoBatches.contains(where: { $0.sessionID == session.id })
+              || photoCaptions?.edits.contains(where: { $0.id.sessionID == session.id }) == true {
+              CookingSessionPhotosView(model: model, session: session)
+            }
             CookingSessionProgressView(model: model, session: session, layoutMode: layoutMode)
           }
           .frame(maxWidth: layoutMode == .wide ? 1_220 : 900, alignment: .leading)
@@ -194,6 +200,7 @@ struct FinishedCookingSessionView: View {
       }
       .accessibilityIdentifier("back-to-session-history")
       Spacer()
+      FinishedSessionObservationEdit(sessionID: session.id)
       Button(.sessionActionContinue) {
         model.continueSession(session.id)
       }

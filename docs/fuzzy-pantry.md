@@ -6,11 +6,10 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
-
 - Status: Exploration
 
 The accepted simplifications distilled from this exploration are recorded in
-`product-doctrine.md`; unresolved detail remains here for future design work.
+[product doctrine](product-doctrine.md); unresolved detail remains here for future design work.
 
 This document captures the product idea without fixing a persistence schema or
 interaction design. The pantry should model what a household actually knows,

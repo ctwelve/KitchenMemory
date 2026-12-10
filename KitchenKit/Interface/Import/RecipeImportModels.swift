@@ -143,6 +143,8 @@ public struct RecipeImportDraft: Equatable, Sendable {
     public var source: RecipeSource
     /// The authored base output with original wording and optional numeric interpretation.
     public var recipeYield: RecipeYield?
+    /// Optional attributed statements. No claims are inferred when absent.
+    public var attributedClaims: [RecipeClaim]?
     /// Optional active preparation duration as authored, without inferring missing timing.
     public var prepDuration: RecipeDuration?
     /// Optional authored cooking duration, independent of running Session timers.
@@ -157,6 +159,8 @@ public struct RecipeImportDraft: Equatable, Sendable {
     public var keywords: [String]
     /// Referenced structurally allowed image locations; import does not download their bytes.
     public var imageURLs: [URL]
+    /// Explicit tools declared by the source, in authored order.
+    public var equipment: [EquipmentItem]
     /// Ingredient groups and rows in authored order, preserving optional structure and wording.
     public var ingredientSections: [IngredientSection]
     /// Instruction groups and steps in authored order, independent of cooking progress.
@@ -170,6 +174,7 @@ public struct RecipeImportDraft: Equatable, Sendable {
         contentLanguage: RecipeContentLanguage? = nil,
         source: RecipeSource,
         recipeYield: RecipeYield? = nil,
+        attributedClaims: [RecipeClaim]? = nil,
         prepDuration: RecipeDuration? = nil,
         cookDuration: RecipeDuration? = nil,
         totalDuration: RecipeDuration? = nil,
@@ -177,6 +182,7 @@ public struct RecipeImportDraft: Equatable, Sendable {
         categories: [String] = [],
         keywords: [String] = [],
         imageURLs: [URL] = [],
+        equipment: [EquipmentItem] = [],
         ingredientSections: [IngredientSection] = [],
         instructionSections: [InstructionSection] = []
     ) {
@@ -186,6 +192,7 @@ public struct RecipeImportDraft: Equatable, Sendable {
         self.contentLanguage = contentLanguage
         self.source = source
         self.recipeYield = recipeYield
+        self.attributedClaims = attributedClaims
         self.prepDuration = prepDuration
         self.cookDuration = cookDuration
         self.totalDuration = totalDuration
@@ -193,6 +200,7 @@ public struct RecipeImportDraft: Equatable, Sendable {
         self.categories = categories
         self.keywords = keywords
         self.imageURLs = imageURLs
+        self.equipment = equipment
         self.ingredientSections = ingredientSections
         self.instructionSections = instructionSections
     }
@@ -298,4 +306,27 @@ public struct RecipeImportResult: Equatable, Sendable {
     public var unambiguousCandidate: RecipeImportCandidate? {
         candidates.count == 1 ? candidates[0] : nil
     }
+}
+
+/// Source-authored Recipe reference offered for a separate, explicit import.
+/// A proposal neither fetches content nor grants Recipe authority or a version pin.
+public struct RecipeComponentImportProposal: Equatable, Identifiable, Sendable {
+  public let url: URL
+  public let title: String?
+  public var id: URL { url }
+}
+
+public extension RecipeSourceCapture {
+  /// Conservative reinterpretation of the selected captured object. Only explicit,
+  /// typed HTTPS Recipe references are considered; the source bytes remain unchanged.
+  var componentImportProposals: [RecipeComponentImportProposal] {
+    let limits = RecipeImportLimits()
+    guard payload.count <= limits.maximumInputBytes,
+          BoundedJSONLDDocument.isWithinStructureLimits(payload, limits: limits),
+          let json = try? JSONSerialization.jsonObject(with: payload),
+          let objects = BoundedJSONLDDocument.topLevelObjects(in: json, maximum: limits.maximumTopLevelObjects),
+          objects.indices.contains(objectIndex), ComponentImportDiscovery.isRecipe(objects[objectIndex])
+    else { return [] }
+    return ComponentImportDiscovery.proposals(in: objects[objectIndex], documentURL: sourceURL)
+  }
 }

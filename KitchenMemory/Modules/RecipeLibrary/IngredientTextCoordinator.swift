@@ -29,6 +29,8 @@ final class IngredientTextCoordinator: NSObject {
   var locale: Locale
   private weak var nativeUndoManager: UndoManager?
   private var nativeText: (() -> String?)?
+  private var restoreNativeDocument: (() -> Void)?
+  private var nativeUndoRevision = 0
   var applyingAttributes = false
 
   init(draft: RecipeEditingDraft, locale: Locale) {
@@ -47,14 +49,27 @@ final class IngredientTextCoordinator: NSObject {
   func replace(_ range: NSRange, with replacement: String, source: String,
                undoing: Bool, redoing: Bool = false) -> Bool {
     guard editing.isActive, source == document.text else { return false }
-    editing.replaceCharacters(in: range, with: replacement, source: source,
-                              undoing: undoing, redoing: redoing, locale: locale)
-    return true
+    let accepted = editing.replaceCharacters(in: range, with: replacement, source: source,
+                                             undoing: undoing, redoing: redoing, locale: locale)
+    if accepted || !editing.requiresKnownNativeUndoTarget || (!undoing && !redoing) { return true }
+    let native = source as NSString
+    guard range.location >= 0, range.location <= native.length,
+          range.length >= 0, range.length <= native.length - range.location else { return false }
+    return native.substring(with: range) == replacement
+  }
+
+  /// This control has a private Undo manager. Never clear the scene's history.
+  func synchronizeNativeUndo(_ manager: UndoManager?) {
+    guard nativeUndoRevision != editing.nativeUndoRevision else { return }
+    nativeUndoRevision = editing.nativeUndoRevision
+    manager?.removeAllActions()
   }
 
   /// AppKit can undo text storage without calling either text-change delegate method.
-  func observeNativeUndo(_ undoManager: UndoManager?, text: @escaping () -> String?) {
+  func observeNativeUndo(_ undoManager: UndoManager?, text: @escaping () -> String?,
+                         restore: (() -> Void)? = nil) {
     nativeText = text
+    restoreNativeDocument = restore
     guard nativeUndoManager !== undoManager else { return }
     NotificationCenter.default.removeObserver(self, name: Notification.Name.NSUndoManagerDidUndoChange,
                                               object: nativeUndoManager)
@@ -73,8 +88,9 @@ final class IngredientTextCoordinator: NSObject {
   // repeated delivery of the same outcome is a no-op in the editing interface.
   @objc private func nativeUndoCompleted(_ notification: Notification) {
     guard let text = nativeText?() else { return }
-    editing.observeNativeUndo(text: text, redoing: notification.name == Notification.Name.NSUndoManagerDidRedoChange,
-                              locale: locale)
+    let accepted = editing.observeNativeUndo(
+      text: text, redoing: notification.name == Notification.Name.NSUndoManagerDidRedoChange, locale: locale)
+    if !accepted, editing.requiresKnownNativeUndoTarget, text != document.text { restoreNativeDocument?() }
   }
 
   /// Completes interpretation after paste, caret movement, or editing resignation.

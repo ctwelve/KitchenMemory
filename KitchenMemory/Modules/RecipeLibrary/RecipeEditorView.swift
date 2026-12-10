@@ -27,8 +27,12 @@ struct RecipeEditorView: View {
   let close: () -> Void
   let discard: () -> Void
   let reviewConcerns: [RecipeImportConcern]
+  let componentLibrary: RecipeLibrary?
+  let componentChoices: [StoredRecipe]
+  let onComponentImport: ((RecipeComponentImportProposal) -> Void)?
 
   @Environment(\.locale) private var locale
+  @Environment(\.organizationHistory) private var history
   // The parent supplies the retained model; @Bindable creates $editor field
   // bindings without creating a second draft or owning its persistence.
   @Bindable var editor: RecipeEditingModel
@@ -37,11 +41,17 @@ struct RecipeEditorView: View {
     mode: Mode,
     editor: RecipeEditingModel,
     organization: RecipeOrganizationModel? = nil,
+    componentLibrary: RecipeLibrary? = nil,
+    componentChoices: [StoredRecipe] = [],
+    onComponentImport: ((RecipeComponentImportProposal) -> Void)? = nil,
     close: @escaping () -> Void,
     discard: @escaping () -> Void,
     save: @escaping () -> Bool
   ) {
     self.organization = organization
+    self.componentLibrary = componentLibrary
+    self.componentChoices = componentChoices
+    self.onComponentImport = onComponentImport
     self.mode = mode
     self.save = save
     self.reviewConcerns = editor.concerns
@@ -78,8 +88,11 @@ struct RecipeEditorView: View {
         editorModeToolbarItem.visibilityPriority(.high)
         ToolbarItem(placement: .cancellationAction) {
           Button {
-            editor.draft.finishIngredientText(locale: locale)
-            close()
+            Task {
+              await history?.waitForDraftCommands()
+              editor.draft.finishIngredientText(locale: locale)
+              close()
+            }
           } label: {
             Label(.recipeEditorActionClose, systemImage: "xmark")
 #if os(iOS)
@@ -134,6 +147,7 @@ private extension RecipeEditorView {
 
   @ViewBuilder
   private var editorSections: some View {
+    RecipeSessionReferencesSection(draft: editor.draft)
     if !editor.usesAdvancedEditor && mode != .importReview
       && (editor.draft.reconciliation == nil || editor.draft.reconciliation?.draft != nil) {
       RecipeSimpleEditor(editor: editor)
@@ -144,19 +158,26 @@ private extension RecipeEditorView {
       RecipeOrganizationEditor(model: organization, draft: editor.draft)
       OrganizationManagementButton(model: organization)
     }
+    if mode != .importReview, let componentLibrary {
+      RecipeComponentEditorSection(editor: editor, library: componentLibrary, choices: componentChoices)
+    }
+    if let onComponentImport, !editor.componentImportProposals.isEmpty {
+      RecipeComponentImportProposals(proposals: editor.componentImportProposals, choose: onComponentImport)
+    }
     if editor.draft.reconciliation != nil {
       RecipeReconciliationView(editor: editor)
     }
     if mode == .importReview {
       importReviewSection
     }
+    RecipeClaimEditor(editor: editor)
     if (editor.usesAdvancedEditor || mode == .importReview)
       && (editor.draft.reconciliation == nil || editor.draft.reconciliation?.draft != nil) {
     recipeSection
     timingSection
     sourceSection
-    RecipeMediaEditorView(session: $editor.session)
-    RecipeEquipmentEditorView(session: $editor.session)
+    RecipeMediaEditorView(editor: editor)
+    RecipeEquipmentEditorView(editor: editor)
     ingredientsSection
     instructionsSection
     }
@@ -196,7 +217,7 @@ private extension RecipeEditorView {
       EditorTextField(.recipeEditorSummaryField, text: $editor.session.summary, multiline: true)
         .accessibilityIdentifier("recipe-editor-summary")
       EditorTextField(.recipeEditorAuthorField, text: $editor.session.authorName)
-      RecipeYieldEditor(recipeYield: $editor.session.recipeYield)
+      RecipeYieldEditor(recipeYield: $editor.session.recipeYield, edit: { editor.perform($0, history: history) })
     }
   }
 
@@ -256,17 +277,11 @@ private extension RecipeEditorView {
   private var ingredientsSection: some View {
     Section {
       ForEach(Array(editor.session.ingredientSections.enumerated()), id: \.element.id) { sectionIndex, section in
-        IngredientSectionEditor(
-          editor: editor,
-          section: section,
-          moveUp: { editor.draft.moveIngredientSection(section.id, by: -1) },
-          moveDown: { editor.draft.moveIngredientSection(section.id, by: 1) },
-          delete: { editor.draft.removeIngredientSection(section.id) }
-        )
+        IngredientSectionEditor(editor: editor, section: section)
         .modifier(EditorGroupSurface(index: sectionIndex))
       }
       Button(.recipeEditorIngredientsActionAddSection, systemImage: "plus") {
-        editor.draft.addIngredientSection()
+        editor.perform(.addIngredientSection, history: history)
       }
       .accessibilityIdentifier("add-ingredient-section")
     } header: { Text(.recipeEditorIngredientsSection) } footer: {
@@ -276,18 +291,12 @@ private extension RecipeEditorView {
 
   private var instructionsSection: some View {
     Section {
-      ForEach(editor.session.instructionSections.indices, id: \.self) { sectionIndex in
-        InstructionSectionEditor(
-          section: $editor.session.instructionSections[sectionIndex],
-          moveUp: { editor.session.moveInstructionSection(at: sectionIndex, by: -1) },
-          moveDown: { editor.session.moveInstructionSection(at: sectionIndex, by: 1) },
-          delete: { editor.session.instructionSections.remove(at: sectionIndex) }
-        )
-        .id("instruction-section-\(editor.session.instructionSections[sectionIndex].id.rawValue.uuidString)")
+      ForEach(Array(editor.session.instructionSections.enumerated()), id: \.element.id) { sectionIndex, section in
+        InstructionSectionEditor(editor: editor, section: editor.instructionSectionBinding(section))
         .modifier(EditorGroupSurface(index: sectionIndex))
       }
       Button(.recipeEditorInstructionsActionAddSection, systemImage: "plus") {
-        editor.session.instructionSections.append(InstructionSection(title: nil, steps: []))
+        editor.perform(.addInstructionSection, history: history)
       }
       .accessibilityIdentifier("add-instruction-section")
     } header: { Text(.recipeEditorInstructionsSection) }

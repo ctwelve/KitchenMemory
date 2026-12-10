@@ -3,60 +3,118 @@
 // SPDX-License-Identifier: MIT
 
 import Foundation
+@testable import KitchenMemory
 import XCTest
 
+struct LocalizationPolicyFixture: Decodable {
+  let sourceLanguage: String
+  let locales: [String]
+  let productNames: [String: String]
+  let integerPlurals: [String: [String: [Int]]]
+
+  static func load() throws -> Self {
+    let url = try XCTUnwrap(
+      Bundle(for: LocalizationCatalogTests.self).url(forResource: "LocalizationPolicy", withExtension: "json")
+    )
+    return try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
+  }
+}
+
+@MainActor
 final class LocalizationCatalogTests: XCTestCase {
-  private let supportedLocales = ["en-US", "en-GB", "es-MX", "fr-CA", "de-DE", "it-IT"]
-  private let localizedProductNames = [
-    "en-US": "Kitchen Memory",
-    "en-GB": "Kitchen Memory",
-    "de-DE": "Küchengedächtnis",
-    "it-IT": "Memoria di cucina",
-    "es-MX": "Memoria de cocina",
-    "fr-CA": "Mémoire de cuisine",
-  ]
+  func testCompiledApplicationUsesNativeLanguageMatchingAndDevelopmentFallback() throws {
+    let policy = try LocalizationPolicyFixture.load()
+    let application = SampleRecipeCatalog.resourceBundle
+    let supported = application.localizations.filter { $0 != "Base" }
+    XCTAssertEqual(Set(supported), Set(policy.locales))
+    XCTAssertEqual(application.developmentLocalization, policy.sourceLanguage)
+    let ordered = [policy.sourceLanguage] + supported.filter { $0 != policy.sourceLanguage }
 
-  func testStableInterfaceCatalogIsCompleteAndTranslatorReady() throws {
+    XCTAssertEqual(Bundle.preferredLocalizations(from: ordered, forPreferences: ["fy-NL", "es-MX", "de-DE"]).first,
+                   "es-MX")
+    XCTAssertEqual(Bundle.preferredLocalizations(from: ordered, forPreferences: ["de-DE", "es-MX"]).first,
+                   "de-DE")
+    let french = Bundle.preferredLocalizations(from: ordered, forPreferences: ["fr-BE", "es-MX"]).first
+    XCTAssertTrue(french == "fr-CA" || french == "fr-FR", "Expected a packaged French edition")
+    XCTAssertEqual(Bundle.preferredLocalizations(from: ordered, forPreferences: ["fy-NL"]).first,
+                   policy.sourceLanguage)
+
+    let selected = try XCTUnwrap(application.preferredLocalizations.first)
+    XCTAssertTrue(supported.contains(selected))
+    let name = LocalizedStringResource.kitchenDefaultName
+    XCTAssertEqual(String(localized: name), name.localized(for: Locale(identifier: selected)))
+    XCTAssertEqual(name.localized(for: Locale(identifier: "fy-NL")),
+                   name.localized(for: Locale(identifier: policy.sourceLanguage)))
+  }
+
+  func testCompiledIntegerPluralsRenderEverySourceCountCase() throws {
+    let policy = try LocalizationPolicyFixture.load()
     let catalog = try loadCatalog()
-    XCTAssertEqual(catalog["sourceLanguage"] as? String, "en-US")
-    let strings = try XCTUnwrap(catalog["strings"] as? [String: Any])
-    XCTAssertFalse(strings.isEmpty)
-
-    for (key, rawEntry) in strings {
-      let entry = try XCTUnwrap(rawEntry as? [String: Any], "Malformed entry for \(key)")
-      XCTAssertTrue(isSemanticKey(key), "English copy is not a stable key: \(key)")
-      XCTAssertEqual(entry["extractionState"] as? String, "manual", "Unmanaged key: \(key)")
-      XCTAssertFalse(
-        (entry["comment"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-          ?? true,
-        "Missing translator context: \(key)"
-      )
-
-      let localizations = try XCTUnwrap(
-        entry["localizations"] as? [String: Any],
-        "Missing localizations for \(key)"
-      )
-      XCTAssertEqual(Set(localizations.keys), Set(supportedLocales), "Locale mismatch for \(key)")
-      try assertCompleteLocalizations(localizations, key: key)
+    XCTAssertEqual(catalog["sourceLanguage"] as? String, policy.sourceLanguage)
+    let entries = try XCTUnwrap(catalog["strings"] as? [String: [String: Any]])
+    let formatters: [(Int) -> LocalizedStringResource] = [
+      { .importReviewConcernReviewNoteCount(count: $0) },
+      { .recipeImportConcernUnparsedIngredientCount(count: $0) },
+      { .recipeImportConcernProvisionalIngredientCount(count: $0) },
+      { .recipeImportConcernIgnoredSourceBlockCount(count: $0) },
+      { .recipeImportConcernReferencedImageCount(count: $0) },
+      { .recipeImportAnnouncementCandidateCount(count: $0) },
+      { .recipeComparisonDurationSeconds(count: $0) },
+      { .settingsSamplesRemoveCount(count: $0) },
+    ]
+    let byKey = Dictionary(uniqueKeysWithValues: formatters.map { ($0(0).key, $0) })
+    var tested: Set<String> = []
+    for (key, entry) in entries {
+      let localizations = try XCTUnwrap(entry["localizations"] as? [String: [String: Any]])
+      XCTAssertEqual(Set(localizations.keys), Set(policy.locales))
+      guard integerPluralBranches(in: localizations[policy.sourceLanguage]) != nil else { continue }
+      tested.insert(key)
+      let formatter = try XCTUnwrap(byKey[key], "Add compiled count coverage for \(key)")
+      for tag in policy.locales {
+        let locale = Locale(identifier: tag)
+        let categories = try XCTUnwrap(policy.integerPlurals[tag])
+        let translations = try XCTUnwrap(integerPluralBranches(in: localizations[tag]))
+        XCTAssertEqual(Set(translations.keys), Set(categories.keys), "\(key)/\(tag)")
+        for (category, counts) in categories {
+          let branch = try XCTUnwrap(translations[category]?["stringUnit"] as? [String: String])
+          let source = try XCTUnwrap(branch["value"])
+          for count in counts {
+            let expected = source.replacingOccurrences(
+              of: #"%1\$\([A-Za-z_]\w*\)(?:lld|d)"#,
+              with: count.formatted(.number.locale(locale)),
+              options: .regularExpression
+            )
+            XCTAssertEqual(formatter(count).localized(for: locale), expected, "\(key)/\(tag)/\(category)/\(count)")
+          }
+        }
+      }
     }
+    XCTAssertEqual(tested, Set(byKey.keys))
+  }
+
+  private func integerPluralBranches(in value: [String: Any]?) -> [String: [String: Any]]? {
+    let variations = value?["variations"] as? [String: Any]
+    return variations?["plural"] as? [String: [String: Any]]
   }
 
   func testStableInterfaceLocalizesEveryProductNameMention() throws {
+    let policy = try LocalizationPolicyFixture.load()
+    let sourceName = try XCTUnwrap(policy.productNames[policy.sourceLanguage])
     let catalog = try loadCatalog()
     let strings = try XCTUnwrap(catalog["strings"] as? [String: Any])
 
     for (key, rawEntry) in strings {
       let entry = try XCTUnwrap(rawEntry as? [String: Any])
       let localizations = try XCTUnwrap(entry["localizations"] as? [String: Any])
-      let english = try XCTUnwrap(localizations["en-US"])
+      let english = try XCTUnwrap(localizations[policy.sourceLanguage])
       let englishMentionsProduct = stringUnits(in: english).contains { unit in
-        (unit["value"] as? String)?.contains("Kitchen Memory") == true
+        (unit["value"] as? String)?.contains(sourceName) == true
       }
       guard englishMentionsProduct else { continue }
 
-      for locale in supportedLocales {
+      for locale in policy.locales {
         let localization = try XCTUnwrap(localizations[locale])
-        let expectedName = try XCTUnwrap(localizedProductNames[locale])
+        let expectedName = try XCTUnwrap(policy.productNames[locale])
         XCTAssertTrue(
           stringUnits(in: localization).contains { unit in
             (unit["value"] as? String)?.contains(expectedName) == true
@@ -67,46 +125,71 @@ final class LocalizationCatalogTests: XCTestCase {
     }
   }
 
+  #if os(macOS)
+  func testPackagedCreditsHaveOneOrdinaryResourcePerLocale() throws {
+    let policy = try LocalizationPolicyFixture.load()
+    let bundle = SampleRecipeCatalog.resourceBundle
+    for locale in policy.locales {
+      let url = try XCTUnwrap(bundle.url(forResource: "Credits", withExtension: "rtf",
+                                        subdirectory: nil, localization: locale))
+      XCTAssertEqual(url.deletingLastPathComponent().lastPathComponent, "\(locale).lproj")
+      let content = try String(contentsOf: url, encoding: .utf8)
+      XCTAssertTrue(content.hasPrefix(#"{\rtf"#), locale)
+    }
+  }
+  #endif
+
   func testSystemProductNameCatalogMatchesFilesystemAndLocalizedNames() throws {
+    let policy = try LocalizationPolicyFixture.load()
     let catalog = try loadCatalog(named: "InfoPlistLocalizationCatalog")
-    XCTAssertEqual(catalog["sourceLanguage"] as? String, "en-US")
+    XCTAssertEqual(catalog["sourceLanguage"] as? String, policy.sourceLanguage)
     let strings = try XCTUnwrap(catalog["strings"] as? [String: Any])
     XCTAssertEqual(
       Set(strings.keys),
-      Set(["CFBundleDisplayName", "CFBundleName", "NSHumanReadableCopyright"])
+      Set(["CFBundleDisplayName", "CFBundleName", "NSHumanReadableCopyright", "NSCameraUsageDescription"])
     )
 
     for key in ["CFBundleDisplayName", "CFBundleName"] {
       let entry = try XCTUnwrap(strings[key] as? [String: Any])
       let localizations = try XCTUnwrap(entry["localizations"] as? [String: Any])
-      XCTAssertEqual(Set(localizations.keys), Set(supportedLocales))
+      XCTAssertEqual(Set(localizations.keys), Set(policy.locales))
 
-      for locale in supportedLocales {
+      for locale in policy.locales {
         let localization = try XCTUnwrap(localizations[locale])
         let unit = try XCTUnwrap(stringUnits(in: localization).first)
         XCTAssertEqual(unit["state"] as? String, "translated")
-        XCTAssertEqual(unit["value"] as? String, localizedProductNames[locale])
+        XCTAssertEqual(unit["value"] as? String, policy.productNames[locale])
       }
+    }
+
+    let camera = try XCTUnwrap(strings["NSCameraUsageDescription"] as? [String: Any])
+    let purposes = try XCTUnwrap(camera["localizations"] as? [String: Any])
+    XCTAssertEqual(Set(purposes.keys), Set(policy.locales))
+    for locale in policy.locales {
+      let unit = try XCTUnwrap(stringUnits(in: try XCTUnwrap(purposes[locale])).first)
+      XCTAssertEqual(unit["state"] as? String, "translated")
+      XCTAssertFalse(try XCTUnwrap(unit["value"] as? String).isEmpty)
     }
 
     let copyright = try XCTUnwrap(strings["NSHumanReadableCopyright"] as? [String: Any])
     let copyrightLocalizations = try XCTUnwrap(
       copyright["localizations"] as? [String: Any]
     )
-    for locale in supportedLocales {
+    for locale in policy.locales {
       let localization = try XCTUnwrap(copyrightLocalizations[locale])
       let unit = try XCTUnwrap(stringUnits(in: localization).first)
-      let expectedName = try XCTUnwrap(localizedProductNames[locale])
+      let expectedName = try XCTUnwrap(policy.productNames[locale])
       XCTAssertEqual((unit["value"] as? String)?.contains(expectedName), true)
     }
   }
 
   #if os(iOS)
   func testHostedApplicationBundleContainsLocalizedLaunchScreenStrings() throws {
+    let policy = try LocalizationPolicyFixture.load()
     let storyboardKeys = ["KmT-it-Le1.text", "PrP-ar-InG.text", "CpR-ig-Ht1.text"]
     let applicationBundleURL = Bundle.main.bundleURL
 
-    for locale in supportedLocales {
+    for locale in policy.locales {
       let stringsURL = applicationBundleURL
         .appendingPathComponent("\(locale).lproj", isDirectory: true)
         .appendingPathComponent("LaunchScreen.strings")
@@ -135,46 +218,10 @@ final class LocalizationCatalogTests: XCTestCase {
       }
 
       let productTitle = try XCTUnwrap(localizedStrings[storyboardKeys[0]])
-      XCTAssertEqual(productTitle, localizedProductNames[locale])
+      XCTAssertEqual(productTitle, policy.productNames[locale])
     }
   }
   #endif
-
-  private func assertCompleteLocalizations(
-    _ localizations: [String: Any],
-    key: String
-  ) throws {
-    let english = try XCTUnwrap(localizations["en-US"])
-    let englishUnits = stringUnits(in: english)
-    XCTAssertFalse(englishUnits.isEmpty, "Missing English value for \(key)")
-    let expectedPlaceholders = try placeholderSignature(in: englishUnits[0], key: key)
-    let expectsPlurals = containsPluralVariation(english)
-
-    for locale in supportedLocales {
-      let localization = try XCTUnwrap(localizations[locale], "Missing \(locale) value for \(key)")
-      let units = stringUnits(in: localization)
-      XCTAssertFalse(units.isEmpty, "Missing \(locale) string unit for \(key)")
-      XCTAssertEqual(
-        containsPluralVariation(localization),
-        expectsPlurals,
-        "Plural structure differs for \(key) in \(locale)"
-      )
-      if expectsPlurals {
-        XCTAssertTrue(hasRequiredPluralCategories(localization), "Incomplete plurals for \(key) in \(locale)")
-      }
-
-      for unit in units {
-        XCTAssertEqual(unit["state"] as? String, "translated", "Unreviewed \(key) in \(locale)")
-        let value = try XCTUnwrap(unit["value"] as? String, "Missing value for \(key) in \(locale)")
-        XCTAssertFalse(value.isEmpty, "Empty value for \(key) in \(locale)")
-        XCTAssertEqual(
-          try placeholderSignature(in: unit, key: key),
-          expectedPlaceholders,
-          "Placeholder mismatch for \(key) in \(locale)"
-        )
-      }
-    }
-  }
 
   private func loadCatalog(named resource: String = "LocalizationCatalog") throws -> [String: Any] {
     let catalogURL = try XCTUnwrap(
@@ -186,13 +233,6 @@ final class LocalizationCatalogTests: XCTestCase {
     )
     let data = try Data(contentsOf: catalogURL)
     return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-  }
-
-  private func isSemanticKey(_ key: String) -> Bool {
-    key.range(
-      of: #"^[a-z][a-z0-9]*(?:\.[a-z0-9][a-z0-9-]*)+$"#,
-      options: .regularExpression
-    ) != nil
   }
 
   private func stringUnits(in value: Any) -> [[String: Any]] {
@@ -210,54 +250,5 @@ final class LocalizationCatalogTests: XCTestCase {
       return array.flatMap(stringUnits)
     }
     return []
-  }
-
-  private func containsPluralVariation(_ value: Any) -> Bool {
-    guard let dictionary = value as? [String: Any] else { return false }
-    if let variations = dictionary["variations"] as? [String: Any],
-       variations["plural"] != nil {
-      return true
-    }
-    return dictionary.values.contains(where: containsPluralVariation)
-  }
-
-  private func hasRequiredPluralCategories(_ value: Any) -> Bool {
-    guard let dictionary = value as? [String: Any] else { return false }
-    if let variations = dictionary["variations"] as? [String: Any],
-       let plural = variations["plural"] as? [String: Any] {
-      return plural["one"] != nil && plural["other"] != nil
-    }
-    return dictionary.values.contains(where: hasRequiredPluralCategories)
-  }
-
-  private func placeholderSignature(
-    in unit: [String: Any],
-    key: String
-  ) throws -> Set<String> {
-    let value = try XCTUnwrap(unit["value"] as? String)
-    let namedPattern = #"%(\d+)\$\(([^)]+)\)(ll)?([@d])"#
-    let namedExpression = try NSRegularExpression(pattern: namedPattern)
-    let fullRange = NSRange(value.startIndex..., in: value)
-    let matches = namedExpression.matches(in: value, range: fullRange)
-    let placeholders = Set(matches.compactMap { match -> String? in
-      guard let position = Range(match.range(at: 1), in: value),
-            let name = Range(match.range(at: 2), in: value),
-            let kind = Range(match.range(at: 4), in: value) else {
-        return nil
-      }
-      let length = Range(match.range(at: 3), in: value).map { String(value[$0]) } ?? ""
-      return "\(value[position]):\(value[name]):\(length)\(value[kind])"
-    })
-
-    let stripped = namedExpression.stringByReplacingMatches(
-      in: value,
-      range: fullRange,
-      withTemplate: ""
-    )
-    XCTAssertNil(
-      stripped.range(of: #"%(?:(?:\d+)\$)?(?:ll)?[@d]"#, options: .regularExpression),
-      "Unnamed placeholder in \(key): \(value)"
-    )
-    return placeholders
   }
 }

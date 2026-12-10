@@ -36,18 +36,23 @@ enum OrganizationHistoryNativeRouting {
 }
 
 struct OrganizationHistoryCommands: Commands {
+  var storeRefresh: AppStoreRefresh?
   @FocusedValue(\.organizationHistory) private var history
   var body: some Commands {
-    CommandGroup(replacing: .undoRedo) { OrganizationHistoryCommandButtons(history: history) }
+    CommandGroup(replacing: .undoRedo) {
+      OrganizationHistoryCommandButtons(history: history, storeRefresh: storeRefresh)
+    }
   }
 }
 
 private struct OrganizationHistoryCommandButtons: View {
   let history: OrganizationHistoryPresentation?
+  let storeRefresh: AppStoreRefresh?
   @State private var revision = 0
   @State private var lastRoutingState = ""
   private var manager: UndoManager? {
     _ = revision
+    guard storeRefresh?.nativeOwnerIsAdmitted != false else { return nil }
     return OrganizationHistoryNativeRouting.manager(history: history, responder: NSApp.keyWindow?.firstResponder)
   }
   var body: some View {
@@ -58,10 +63,9 @@ private struct OrganizationHistoryCommandButtons: View {
       .keyboardShortcut("z", modifiers: [.command, .shift])
       .disabled(manager?.canRedo != true)
       .onReceive(NotificationCenter.default.publisher(for: NSWindow.didUpdateNotification)) { _ in
-        let manager = OrganizationHistoryNativeRouting.manager(
-          history: history, responder: NSApp.keyWindow?.firstResponder)
-        let state = "\(manager.map(ObjectIdentifier.init).hashValue):\(manager?.canUndo == true)"
-          + ":\(manager?.canRedo == true):\(manager?.undoActionName ?? ""):\(manager?.redoActionName ?? "")"
+        let routed = manager
+        let state = "\(routed.map(ObjectIdentifier.init).hashValue):\(routed?.canUndo == true)"
+          + ":\(routed?.canRedo == true):\(routed?.undoActionName ?? ""):\(routed?.redoActionName ?? "")"
         if state != lastRoutingState { lastRoutingState = state; revision &+= 1 }
       }
       .onReceive(NotificationCenter.default.publisher(for: NSText.didChangeNotification)) { _ in revision &+= 1 }
@@ -70,6 +74,7 @@ private struct OrganizationHistoryCommandButtons: View {
 
 struct OrganizationHistoryNativeHost<Content: View>: View {
   let history: OrganizationHistoryPresentation?
+  var storeRefresh: AppStoreRefresh?
   @ViewBuilder let content: Content
   var body: some View {
     content.focusedSceneValue(\.organizationHistory, history)
@@ -112,12 +117,14 @@ private struct OrganizationHistoryWindowObserver: NSViewRepresentable {
 /// The hosting controller participates in its own scene's responder chain; text controls retain their own managers.
 struct OrganizationHistoryNativeHost<Content: View>: UIViewControllerRepresentable {
   let history: OrganizationHistoryPresentation?
+  var storeRefresh: AppStoreRefresh?
   @ViewBuilder let content: Content
   func makeUIViewController(context: Context) -> OrganizationHistoryHostingController<Content> {
-    OrganizationHistoryHostingController(rootView: content, history: history)
+    OrganizationHistoryHostingController(rootView: content, history: history, storeRefresh: storeRefresh)
   }
   func updateUIViewController(_ controller: OrganizationHistoryHostingController<Content>, context: Context) {
     controller.rootView = content
+    controller.storeRefresh = storeRefresh
     controller.history = history
   }
 }
@@ -129,11 +136,13 @@ final class OrganizationHistoryApplicationDelegate: NSObject, UIApplicationDeleg
 }
 
 final class OrganizationHistoryHostingController<Content: View>: UIHostingController<Content> {
+  var storeRefresh: AppStoreRefresh?
   var history: OrganizationHistoryPresentation? {
     didSet { recordSceneSession(); claimUnclaimedFirstResponder() }
   }
   private var responderObservers: [NSObjectProtocol] = []
-  init(rootView: Content, history: OrganizationHistoryPresentation?) {
+  init(rootView: Content, history: OrganizationHistoryPresentation?, storeRefresh: AppStoreRefresh? = nil) {
+    self.storeRefresh = storeRefresh
     self.history = history
     super.init(rootView: rootView)
   }
@@ -165,7 +174,8 @@ final class OrganizationHistoryHostingController<Content: View>: UIHostingContro
     claimUnclaimedFirstResponder()
   }
   private func claimUnclaimedFirstResponder() {
-    guard history != nil, let window = viewIfLoaded?.window, window.isKeyWindow,
+    guard storeRefresh?.nativeOwnerIsAdmitted != false, history != nil,
+          let window = viewIfLoaded?.window, window.isKeyWindow,
           !isFirstResponder, window.historyFirstResponder == nil else { return }
     becomeFirstResponder()
   }
@@ -173,14 +183,15 @@ final class OrganizationHistoryHostingController<Content: View>: UIHostingContro
     for observer in responderObservers { NotificationCenter.default.removeObserver(observer) }
   }
   private func recordSceneSession() {
-    guard isViewLoaded, let identifier = view.window?.windowScene?.session.persistentIdentifier else { return }
+    guard storeRefresh?.nativeOwnerIsAdmitted != false, isViewLoaded,
+          let identifier = view.window?.windowScene?.session.persistentIdentifier else { return }
     history?.recordSceneSession(identifier)
   }
   private let emptyTextHistory = UndoManager()
   private var resolvingTextManager = false
   override var canBecomeFirstResponder: Bool { true }
   override var undoManager: UndoManager? {
-    guard !resolvingTextManager else { return emptyTextHistory }
+    guard storeRefresh?.nativeOwnerIsAdmitted != false, !resolvingTextManager else { return emptyTextHistory }
     if let editor = viewIfLoaded?.focusedHistoryTextResponder {
       resolvingTextManager = true
       defer { resolvingTextManager = false }

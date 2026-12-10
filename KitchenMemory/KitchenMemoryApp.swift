@@ -2,6 +2,7 @@
 // Copyright © 2026 the Kitchen Memory contributors.
 // SPDX-License-Identifier: MIT
 
+import CoreSpotlight
 import SwiftUI
 
 /// The native application entry point and owner of scene-level presentation.
@@ -23,27 +24,33 @@ struct KitchenMemoryApp: App {
 #endif
   @Environment(\.scenePhase) private var scenePhase
   @StateObject private var startup: AppStartupCoordinator
+  @State private var integrationFailure: RecipeIntegrationFailure?
 
   init() {
-    _startup = StateObject(wrappedValue: AppStartupCoordinator())
+    let coordinator = AppStartupCoordinator()
+    RecipeIntegrationRuntime.shared.startup = coordinator
+    _startup = StateObject(wrappedValue: coordinator)
   }
 
   /// Declares the scenes SwiftUI manages, including system-invoked background refresh.
   var body: some Scene {
 #if os(macOS)
     WindowGroup(id: RecipeLibraryCommands.windowID) {
-      applicationContent
+      applicationContent.background(RecipeIntegrationWindowRegistration())
     }
     .commands {
       SidebarCommands()
-      OrganizationHistoryCommands()
+      OrganizationHistoryCommands(storeRefresh: startup.state.preparedApp?.storeRefresh)
       RecipeLibraryCommands(app: startup.state.preparedApp)
-      KitchenCommands(model: startup.state.preparedApp?.libraryModel)
+      KitchenCommands(model: startup.state.preparedApp?.libraryModel,
+                      storeRefresh: startup.state.preparedApp?.storeRefresh)
     }
 
     Window(Text(.recipeImportTitle), id: RecipeLibraryCommands.importWindowID) {
       if let app = startup.state.preparedApp {
         RecipeImportWindow(model: app.libraryModel)
+          .environment(\.storeRefresh, app.storeRefresh)
+          .modifier(NativeKitchenOwnerLock(refresh: app.storeRefresh))
       }
     }
     .defaultLaunchBehavior(.suppressed)
@@ -88,11 +95,28 @@ struct KitchenMemoryApp: App {
       retryStartup: retryPreparation
     )
     .background(startupFrameObserver)
+    .onContinueUserActivity(CSSearchableItemActionType, perform: openSpotlightResult)
+    .alert(.integrationOpenTitle, isPresented: Binding(
+      get: { integrationFailure != nil },
+      set: { if !$0 { integrationFailure = nil } }
+    )) {
+      Button(.actionCancel, role: .cancel) { integrationFailure = nil }
+    } message: {
+      if let failure = integrationFailure { Text(failure.message) }
+    }
+    .onChange(of: scenePhase) { _, phase in
+      if phase == .active, case .unavailable = startup.state {
+        AppRuntime.retrySpotlightRetirement()
+      }
+    }
     // SwiftUI reruns this view task when the shell phase changes. Maintenance
     // still checks its own eligibility; an active scene is only an opportunity.
     .task(id: AppShellPresentation(state: startup.state)) {
-      if scenePhase == .active { startup.state.preparedApp?.recordsMaintenance.launchOpportunity() }
+      if scenePhase == .active, let app = startup.state.preparedApp {
+        app.recordsMaintenance.launchOpportunity()
+      }
     }
+    .modifier(NativeKitchenOwnerLock(refresh: startup.state.preparedApp?.storeRefresh))
   }
 
 #if os(macOS)
@@ -106,9 +130,11 @@ struct KitchenMemoryApp: App {
       NavigationStack {
         KitchenSettingsView(
           model: dependencies.libraryModel,
-          cloudSyncSettings: dependencies.cloudSyncSettings
+          cloudSyncSettings: dependencies.cloudSyncSettings,
+          safariImportPreferences: dependencies.safariImportPreferences
         )
       }
+      .modifier(NativeKitchenOwnerLock(refresh: dependencies.storeRefresh))
     case .unavailable:
       KitchenUnavailableView(retry: retryPreparation)
     }
@@ -121,6 +147,26 @@ struct KitchenMemoryApp: App {
     }
     .allowsHitTesting(false)
     .accessibilityHidden(true)
+  }
+
+  private func openSpotlightResult(_ activity: NSUserActivity) {
+    guard let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
+          let reference = RecipeIntegrationReference(identifier: identifier),
+          case .recipe = reference else {
+      integrationFailure = .invalidReference
+      return
+    }
+    Task {
+      do {
+        try await RecipeIntegrationRuntime.shared.open(reference)
+      } catch let failure as RecipeIntegrationFailure {
+        integrationFailure = failure
+      } catch is CancellationError {
+        return
+      } catch {
+        integrationFailure = .libraryUnavailable
+      }
+    }
   }
 
   private func retryPreparation() {

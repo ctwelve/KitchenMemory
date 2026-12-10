@@ -17,6 +17,10 @@ public struct RecipeEditingRecord: Codable, Equatable {
   public var session: RecipeEditSession
   /// Observed Selection frontier retained for explicit Save preparation.
   public var observedSelectionIDs: [RecipeSelectionCommand.ID]
+  /// Compact current-authority commitment captured when editing an ordinary Recipe began.
+  public var originalAuthorityWitness: Data?
+  /// Initiating history owner for a frozen, tracked publication.
+  public var pendingHistoryScope: RecipeOrganizationHistoryScope?
   /// Legacy optional frozen Save field, used when restoring records without a phase.
   public var pendingSave: RecipeSaveCommand?
   /// Legacy optional review-phase field, used when restoring records without a phase.
@@ -31,18 +35,25 @@ public struct RecipeEditingRecord: Codable, Equatable {
   public var pendingOrganization: RecipeOrganizationCommand?
   /// Retained comparison parents, Selection frontier, and chosen authored contents.
   public var reconciliation: RecipeReconciliation?
+  // Optional so existing version-1 working documents remain readable.
+  var draftHistoryWitnesses: [RecipeDraftHistoryWitness]?
+  var finishedSessionReferences: [RecipeSessionReferences]?
+  var sessionCopyBase: RecipeDraft?
 
   /// Creates a recoverable draft record without encoding, validation, or storage writes.
   public init(id: UUID, original: StoredRecipe?, concerns: [RecipeImportConcern], session: RecipeEditSession,
               observedSelectionIDs: [RecipeSelectionCommand.ID], pendingSave: RecipeSaveCommand? = nil,
               isImportCandidate: Bool? = nil, importIdentifier: String? = nil, phase: RecipeAuthoringPhase? = nil,
               reconciliation: RecipeReconciliation? = nil, organization: PendingRecipeOrganization? = nil,
-              pendingOrganization: RecipeOrganizationCommand? = nil) {
+              pendingOrganization: RecipeOrganizationCommand? = nil,
+              originalAuthorityWitness: Data? = nil, pendingHistoryScope: RecipeOrganizationHistoryScope? = nil) {
     self.id = id
     self.original = original
     self.concerns = concerns
     self.session = session
     self.observedSelectionIDs = observedSelectionIDs
+    self.originalAuthorityWitness = originalAuthorityWitness
+    self.pendingHistoryScope = pendingHistoryScope
     self.pendingSave = pendingSave
     self.isImportCandidate = isImportCandidate
     self.importIdentifier = importIdentifier
@@ -61,4 +72,10 @@ public protocol RecipeEditingStoring {
   func load() throws -> [RecipeEditingRecord]
   /// Replaces the complete local draft collection or throws on encoding or storage failure.
   func save(_ drafts: [RecipeEditingRecord]) throws
+}
+
+@MainActor
+protocol DeliveredRecipeImportStoring: RecipeEditingStoring {
+  func loadAuthoring() throws -> (drafts: [RecipeEditingRecord], deliveries: [RecipeImportDelivery])
+  func saveAuthoring(_ drafts: [RecipeEditingRecord], deliveries: [RecipeImportDelivery]) throws
 }

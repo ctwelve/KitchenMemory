@@ -42,8 +42,7 @@ public struct RecipeOrganizationFilter: Equatable, Sendable {
     } else { scope = nil }
     let selectedTags = Set(tagIDs.compactMap { organization.tags.canonicalTagID(for: $0) })
     let missingTag = tagIDs.contains { organization.tags.canonicalTagID(for: $0) == nil }
-    let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-    return recipes.filter { recipe in
+    return applyText(to: recipes, locale: locale).filter { recipe in
       let folder = organization.folders.primaryFolder(for: recipe.id)
       if let scope, !scope.contains(where: { $0 == folder }) { return false }
       if foldersEnabled, location == .unfiled, folder != nil { return false }
@@ -51,9 +50,17 @@ public struct RecipeOrganizationFilter: Equatable, Sendable {
         let assigned = organization.tags.tagIDs(for: recipe.id)
         if missingTag || !selectedTags.isSubset(of: assigned) || (untagged && !assigned.isEmpty) { return false }
       }
-      let text = recipe.revision.title + "\n" + (recipe.revision.summary ?? "")
-      return query.isEmpty || text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive],
-                                        locale: locale) != nil
+      return true
+    }
+  }
+
+  /// Applies only the title and summary criterion, even without an organization snapshot.
+  public func applyText(to recipes: [StoredRecipe], locale: Locale) -> [StoredRecipe] {
+    let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !query.isEmpty else { return recipes }
+    return recipes.filter {
+      let text = $0.revision.title + "\n" + ($0.revision.summary ?? "")
+      return text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive], locale: locale) != nil
     }
   }
 }

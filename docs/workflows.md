@@ -6,53 +6,14 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
-
-- Status: Exploration
-
-The accepted simplifications and stable product direction distilled from these
-ideas are recorded in `product-doctrine.md`. Current contracts cover Recipe
-authority and reconciliation, stable-Recipe organization, and Cooking Sessions;
-the [live roadmap](https://github.com/ctwelve/KitchenMemory/issues/190) owns the
-priority and dependencies for remaining work.
-
-This document collects desired end-to-end behavior. It describes what a person
-should be able to accomplish without committing every feature to the first
-release or selecting a particular AI, search, persistence, or sync technology.
+These are exploratory extensions to the [product doctrine](product-doctrine.md).
+Use [current contracts](README.md#product-contracts) for implemented behavior.
 
 ## Add a recipe
 
-Every acquisition path produces an `ImportDraft` or editable recipe draft. The
-user can review the result, enrich it, organize it, and save it through the same
-application use case.
-
-```text
-Manual entry ────────────────┐
-Web URL ─────────────────────┤
-RSS / Atom / JSON feed ──────┼─→ Recipe draft → Review/edit → Organize → Save
-Shared text or file ─────────┤
-Recipe-card scan ────────────┘
-```
-
-This common draft boundary prevents each importer from inventing different rules
-for recipes, provenance, warnings, or saving.
-
-### Traditional entry
-
-The editor supports deliberate key-in without requiring automation:
-
-- Title, description, author, source, yield, timing, and other metadata.
-- Ingredient sections and ordered ingredient lines.
-- Instruction sections and ordered steps.
-- Nutrition, equipment, media, cuisine, category, and dietary metadata where
-  useful.
-- Keyboard-friendly entry on Mac and comfortable touch entry elsewhere.
-- Pasting multiple ingredient lines or steps at once.
-- Reordering and moving rows between sections.
-- Saving an incomplete draft and returning later.
-
-The editor progressively enhances input rather than blocking on structure. A
-line such as “a good glug of olive oil” remains valid even if no parser can turn
-it into a conventional measurement.
+Manual entry and [web or file import](web-import.md) share the recoverable
+Recipe Editing Draft. New acquisition paths should reuse its review, provenance
+and publication rules.
 
 ### Smart suggestions
 
@@ -73,21 +34,6 @@ value later, but none should become necessary to enter or read a recipe.
 Any assisted change must be visible, reversible, and distinguishable from the
 user's original text. The product should use “AI” only where it removes work or
 recovers information—not as a label for ordinary autocomplete and search.
-
-### Import from URL
-
-The URL importer follows the pipeline in `web-import.md`:
-
-1. Discover Schema.org `Recipe` JSON-LD.
-2. Preserve the source representation and attribution.
-3. Map supported properties into the domain.
-4. Preserve unsupported properties for later interpretation.
-5. Provisionally parse ingredients and normalize instructions.
-6. Present uncertain or conflicting fields for review.
-
-A URL may be handed to the app through its editor, clipboard detection, drag and
-drop, a Safari share extension, AppleScript, Shortcuts, or a future command-line
-companion.
 
 ### Subscribe via RSS, Atom, or JSON Feed
 
@@ -142,52 +88,14 @@ The pipeline should allow layers:
 3. Optional local or remote model assistance for ambiguous structure.
 4. Human review focused on uncertain regions.
 
-Batch scanning and folder automation are described in `apple-platform.md`.
+See [batch scanning and automation](apple-platform.md#recipe-card-batch-workflow).
 
-## Organize recipes
+## Find recipes
 
-Recipes may belong to several overlapping structures. Folders and tags serve
-different purposes and should coexist.
-
-### Folders
-
-Folders provide a navigable hierarchy and a sense of place:
-
-```text
-Family recipes
-└── Grandma Jean
-    ├── Recipe cards
-    └── Holiday meals
-```
-
-A recipe initially has zero or one primary folder. Aliases or smart collections
-may later provide multi-location browsing while preserving one recipe identity.
-
-### Tags
-
-Tags form a many-to-many classification across folder boundaries:
-
-```text
-weeknight
-vegetarian
-Thanksgiving
-freezer-friendly
-needs-photograph
-family-favorite
-```
-
-Tags remain a flat classification; Folders provide the navigable hierarchy.
-Renaming a tag should not rewrite recipe content.
-
-### Saved searches and smart collections
-
-Later, saved queries can create dynamic organization from folders, tags, recipe
-properties, pantry likelihood, cooking history, ratings, and other signals:
-
-> Dinner recipes tagged “weeknight” that we have not cooked in six months and
-> can probably make from the pantry.
-
-This is a projection over recipes rather than another ownership hierarchy.
+[Smart Folders](recipe-library-organization.md#smart-folders) already save
+library searches. Cooking history and pantry observations could support
+questions such as “Which weeknight dinners have we not cooked in six months
+and could probably make from the pantry?”
 
 ## Schema.org compatibility
 
@@ -210,97 +118,16 @@ That means:
 in the initial editor. It means imports are lossless at the source boundary and
 the domain can evolve without needing to re-fetch or discard source information.
 
-## Edit a recipe
+## Plan and cook
 
-Database editing is an intentional mode for changing maintained recipe content.
-It supports structural edits, metadata, organization, media, and revision
-history. Editing is distinct from checking things off while cooking.
+[Planned Cooks](planned-cooks.md) already support manual readiness, separate
+shopping requests and purchases, and a link to the resulting Session. Future
+[pantry suggestions](fuzzy-pantry.md) could let a person correct an observation
+while adding a missing ingredient to shopping. Thawing or marinating belongs
+to advance preparation, separate from deciding what to buy.
 
-When a shared or imported recipe changes, the app should know:
-
-- Which revision was edited.
-- Who made the change.
-- Whether source attribution remains intact.
-- What changed.
-- Whether existing cooking sessions refer to an older revision.
-
-The existing private Recipe authority and reconciliation contract is settled.
-Multi-person collaboration policy remains a separate post-1.0 question tracked
-by [#200](https://github.com/ctwelve/KitchenMemory/issues/200); it does not
-reopen revision ownership or reconciliation.
-
-## Plan and prepare a recipe
-
-The first readiness, shopping, and pantry slice remains to be selected in
-[#198](https://github.com/ctwelve/KitchenMemory/issues/198). If adopted,
-selecting a recipe and desired yield may create a `PlannedCook`. The app derives
-scaled ingredient requirements, compares them with explainable pantry evidence,
-and lets the person decide whether each requirement is covered, should be
-purchased, needs checking, will be substituted, or will be skipped.
-
-```text
-Recipe revision + desired yield
-                ↓
-       Ingredient requirements
-                ↓
-      Pantry evidence and suggestions
-                ↓
- Have · Purchase · Check · Substitute · Skip
-                ↓
- Shopping contributions + planned deviations + advance prep
-```
-
-Correcting the app during this flow is useful pantry maintenance: “I don't
-actually have that” can create a new observation while also adding the ingredient
-to shopping.
-
-Physical preparation remains distinguishable from readiness. Thawing, chopping,
-marinating, measuring, and preparing components may become advance preparation
-items on the planned cook.
-
-Several dated planned cooks form the basis of weekly planning and combined
-shopping. The detailed concept is recorded in `planned-cooks.md`.
-
-## Cook a recipe
-
-Starting cooking creates or resumes a `CookingSession`. The presentation is
-primarily read-only and optimized for glanceability, but offers low-friction
-ways to record what happens.
-
-When started from a planned cook, the session inherits its recipe revision,
-working yield, preparation progress, substitutions, omissions, and execution
-notes. Those remain plans until confirmed or changed during cooking.
-
-### During the session
-
-- Check off ingredients and steps.
-- Scale the working yield without modifying the base recipe.
-- Start timers associated with a step or free-form note.
-- Mark ingredients missing, omitted, substituted, or changed.
-- Add an ingredient or impromptu step.
-- Record text or dictated notes.
-- Capture photographs or short video from the phone.
-- Attach media to the session, an ingredient, or a step.
-- Record what succeeded, failed, or deserves another attempt.
-- Keep the display awake and legible during active cooking.
-
-Voice and camera interactions are especially useful because cooking hands are
-often wet, dirty, occupied, or gloved. These capabilities should degrade cleanly
-to ordinary touch and typing.
-
-### Session media
-
-Media belongs to the session first. After cooking, a person may promote selected
-items to the maintained recipe:
-
-- Finished-dish hero photograph.
-- Technique photograph attached to a step.
-- Visual reference for desired texture or doneness.
-- Evidence of a failure retained only in cooking history.
-
-Each asset should retain who captured it, when, its session context, an optional
-caption, and whether it has been promoted to recipe media. Original media should
-not be silently edited or discarded.
+[Cooking Sessions](cooking-sessions.md) own the actual cook. Video, hands-free
+input and family responses would need their own consent and retention rules.
 
 ### Notes, reviews, and family reactions
 
@@ -327,30 +154,5 @@ Family comments and reactions imply identity, notifications, permissions, and
 moderation/deletion behavior even in a trusted household. Those concerns belong
 in the collaboration design rather than being treated as strings on a recipe.
 
-### Finish cooking
-
-The session summary may offer:
-
-- Overall result and private or shared notes.
-- Photographs and media to keep or promote.
-- Deviations to retain, discard, or turn into a recipe revision/variant.
-- Pantry observations such as “used the last one” or “didn't actually have it.”
-- A household review or rating.
-- A shareable session story for family members.
-
-None should be mandatory. Closing the cooking view must remain fast even after a
-messy meal.
-
-## Cross-workflow principle
-
-The system maintains three kinds of truth without collapsing them:
-
-```text
-Published recipe     what the source said
-Maintained recipe    what this kitchen currently intends
-Planned cook         what we intend to make this time
-Cooking session      what actually happened this time
-```
-
-Source imports, edits, and cooking history can inform one another, but movement
-between them is explicit and reviewable.
+A future Finish summary could offer pantry corrections or a shareable account
+of the cook. Neither should be required to Finish.

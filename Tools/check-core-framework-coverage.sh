@@ -19,9 +19,10 @@ PERSISTENCE_DIRECTORY="$KITCHEN_KIT_DIRECTORY/Interface/Persistence"
 PERSISTENCE_STATUS_ADAPTER="$PERSISTENCE_DIRECTORY/Cloud/PersonalCloudStatusMonitor.swift"
 PERSISTENCE_ACCOUNT_ADAPTER="$PERSISTENCE_DIRECTORY/Cloud/CloudKitAccountChecker.swift"
 PERSISTENCE_OWNER_ADAPTER="$PERSISTENCE_DIRECTORY/Cloud/CloudKitKitchenOwnerIDResolver.swift"
+PRIVATE_JPEG_ENCODER="$KITCHEN_KIT_DIRECTORY/Modules/Logic/PrivatePhotoJPEGEncoder.swift"
 
 # Fail explicitly when source moves invalidate the narrowly scoped exceptions.
-for ADAPTER in "$PERSISTENCE_STATUS_ADAPTER" "$PERSISTENCE_ACCOUNT_ADAPTER" "$PERSISTENCE_OWNER_ADAPTER"; do
+for ADAPTER in "$PERSISTENCE_STATUS_ADAPTER" "$PERSISTENCE_ACCOUNT_ADAPTER" "$PERSISTENCE_OWNER_ADAPTER" "$PRIVATE_JPEG_ENCODER"; do
   if [ ! -f "$ADAPTER" ]; then
     echo "Coverage gate error: runtime-adapter exclusion is missing: $ADAPTER" >&2
     exit 2
@@ -99,12 +100,14 @@ while IFS='|' read -r TARGET MODULE_DIRECTORY; do
   EXCLUDED_SOURCE=
   if [ "$TARGET" = "KitchenKit.framework" ]; then
     # These files are the narrow Apple-runtime bridges: they call CKContainer and
-    # translate ObjC notifications whose event type has no public initializer.
-    # Its deterministic status reducer lives in PersonalCloudStatus.swift and
+    # translate ObjC notifications whose event type has no public initializer,
+    # or encode JPEGs through ImageIO allocation/finalization. Photo validation,
+    # limits, decoded-pixel preparation and recovery remain in the exact gate.
+    # The deterministic cloud status reducer lives in PersonalCloudStatus.swift and
     # remains inside the exact business-logic gate.
     # Xcode may canonicalize /private/tmp to /tmp in coverage paths, so compare
     # the stable repository-relative suffix rather than the absolute spelling.
-    EXCLUDED_SOURCE="${PERSISTENCE_STATUS_ADAPTER#"$PROJECT_ROOT"}|${PERSISTENCE_ACCOUNT_ADAPTER#"$PROJECT_ROOT"}|${PERSISTENCE_OWNER_ADAPTER#"$PROJECT_ROOT"}"
+    EXCLUDED_SOURCE="${PERSISTENCE_STATUS_ADAPTER#"$PROJECT_ROOT"}|${PERSISTENCE_ACCOUNT_ADAPTER#"$PROJECT_ROOT"}|${PERSISTENCE_OWNER_ADAPTER#"$PROJECT_ROOT"}|${PRIVATE_JPEG_ENCODER#"$PROJECT_ROOT"}"
   fi
 
   if TARGET_COVERAGE=$(printf '%s\n' "$TARGET_REPORT" | awk \

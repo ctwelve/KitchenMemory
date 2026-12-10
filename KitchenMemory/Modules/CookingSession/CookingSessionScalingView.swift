@@ -82,7 +82,7 @@ struct CookingSessionScalingView: View {
   }
 
   private var isEnabled: Bool {
-    projectedSession.lifecycle == .active && !isBlockedByPendingWork
+    projectedSession.lifecycle == .active && !isBlockedByPendingWork && projectedSession.canReplaceWorkingAmounts
   }
 
   private var isBlockedByPendingWork: Bool {
@@ -99,6 +99,9 @@ struct CookingSessionScalingView: View {
           if !selection.bases.isEmpty {
             Text(selection.displayedYield(locale: locale))
               .accessibilityIdentifier("session-working-yield")
+          }
+          if !projectedSession.canReplaceWorkingAmounts {
+            Text(.ingredientChoiceResolveBeforeScaling).foregroundStyle(.secondary)
           }
           if selection.bases.count > 1 {
             Picker(.recipeScalingBaseYield, selection: basis) {
@@ -240,7 +243,7 @@ struct CookingSessionIngredientScaleGuidance: View {
 
   var body: some View {
     let guidance = CookingSessionScalingGuidance(session: session)
-    if guidance.isNonOriginal, let message = message(guidance) {
+    if guidance.ingredientIsNonOriginal(ingredient), let message = message(guidance) {
       Label(message, systemImage: "info.circle")
         .font(.caption)
         .foregroundStyle(.secondary)

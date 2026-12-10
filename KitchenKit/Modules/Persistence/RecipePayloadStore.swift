@@ -24,7 +24,8 @@ final class RecipePayloadStore {
   /// below still accepts the original blob, which contained RecipeSource alone.
   private struct StoredSource: Codable {
     var source: RecipeSource?
-    var capture: RecipeSourceCapture
+    var capture: RecipeSourceCapture?
+    var sessionSource: RecipeSessionSource?
   }
 
   init(context: ModelContext) {
@@ -100,8 +101,7 @@ final class RecipePayloadStore {
     let identifier = revision.id.rawValue
     try deleteRevisionRows(revisionID: identifier)
 
-    context.insert(
-      RecipeRevisionRecord(
+    let record = RecipeRevisionRecord(
         id: identifier,
         recipeID: revision.recipeID.rawValue,
         revisionNumber: revision.revisionNumber,
@@ -109,7 +109,10 @@ final class RecipePayloadStore {
         summary: revision.summary,
         authorName: revision.authorName,
         contentLanguage: revision.contentLanguage?.rawValue,
-        sourceData: try encodeSource(revision.source, capture: revision.sourceCapture),
+        sourceData: try encodeSource(
+          revision.source, capture: revision.sourceCapture, sessionSource: revision.sessionSource
+        ),
+        claimsData: try encodeOptional(revision.attributedClaims),
         yieldData: try encodeOptional(revision.recipeYield),
         prepSeconds: revision.prepDuration?.seconds,
         cookSeconds: revision.cookDuration?.seconds,
@@ -117,7 +120,10 @@ final class RecipePayloadStore {
         cuisinesData: try encoder.encode(revision.cuisines),
         categoriesData: try encoder.encode(revision.categories),
         keywordsData: try encoder.encode(revision.keywords)
-      ))
+    )
+    if let sources = revision.mergedComponentSources { record.componentMergeSourcesData = try encoder.encode(sources) }
+    if !revision.components.isEmpty { record.componentsData = try encoder.encode(revision.components) }
+    context.insert(record)
 
     for (index, media) in revision.media.enumerated() {
       if let data = media.imageData, media.acceptsImageData(data) {
@@ -152,7 +158,8 @@ final class RecipePayloadStore {
             quantityData: try encodeOptional(item.quantity), unitText: item.unitText,
             packageData: try encodeOptional(item.package), ingredientText: item.ingredientText,
             preparation: item.preparation, note: item.note, isOptional: item.isOptional,
-            scalingBehavior: item.scalingBehavior.rawValue, parseState: item.parseState.rawValue
+            scalingBehavior: item.scalingBehavior.rawValue, parseState: item.parseState.rawValue,
+            alternativeData: try encodeOptional(item.alternative)
           ))
       }
     }
@@ -250,7 +257,9 @@ final class RecipePayloadStore {
           package: try decodeOptional(
             PackageDescription.self, from: item.packageData, field: "ingredient.package"),
           ingredientText: item.ingredientText, preparation: item.preparation, note: item.note,
-          isOptional: item.isOptional, scalingBehavior: scaling, parseState: parseState
+          isOptional: item.isOptional, scalingBehavior: scaling, parseState: parseState,
+          alternative: try decodeOptional(IngredientAlternative.self, from: item.alternativeData,
+            field: "ingredient.alternative")
         )
       }
       return IngredientSection(
@@ -305,9 +314,10 @@ final class RecipePayloadStore {
       title: record.title, summary: record.summary, authorName: record.authorName,
       contentLanguage: contentLanguage,
       source: storedSource.source,
-      sourceCapture: storedSource.capture,
+      sourceCapture: storedSource.capture, sessionSource: storedSource.sessionSource,
       recipeYield: try decodeOptional(
         RecipeYield.self, from: record.yieldData, field: "revision.yield"),
+      attributedClaims: try decodeOptional([RecipeClaim].self, from: record.claimsData, field: "revision.claims"),
       prepDuration: record.prepSeconds.map(RecipeDuration.init(seconds:)),
       cookDuration: record.cookSeconds.map(RecipeDuration.init(seconds:)),
       totalDuration: record.totalSeconds.map(RecipeDuration.init(seconds:)),
@@ -316,7 +326,11 @@ final class RecipePayloadStore {
         [String].self, from: record.categoriesData, field: "revision.categories"),
       keywords: try decode([String].self, from: record.keywordsData, field: "revision.keywords"),
       media: media, equipment: equipment, ingredientSections: ingredientSections,
-      instructionSections: instructionSections
+      instructionSections: instructionSections,
+      components: try decodeOptional([RecipeComponentLink].self, from: record.componentsData,
+        field: "revision.components") ?? [],
+      mergedComponentSources: try decodeOptional([RecipeComponentMergeSource].self,
+        from: record.componentMergeSourcesData, field: "revision.mergedComponentSources")
     )
   }
 
@@ -352,6 +366,7 @@ final class RecipePayloadStore {
       && lhs.unitText == rhs.unitText && lhs.packageData == rhs.packageData
       && lhs.ingredientText == rhs.ingredientText && lhs.preparation == rhs.preparation
       && lhs.note == rhs.note && lhs.isOptional == rhs.isOptional
+      && lhs.alternativeData == rhs.alternativeData
       && lhs.scalingBehavior == rhs.scalingBehavior && lhs.parseState == rhs.parseState
   }
 
@@ -396,24 +411,19 @@ final class RecipePayloadStore {
   }
 
   private func encodeSource(
-    _ source: RecipeSource?,
-    capture: RecipeSourceCapture?
+    _ source: RecipeSource?, capture: RecipeSourceCapture?, sessionSource: RecipeSessionSource?
   ) throws -> Data? {
-    guard let capture else { return try encodeOptional(source) }
-    return try encoder.encode(StoredSource(source: source, capture: capture))
+    guard capture != nil || sessionSource != nil else { return try encodeOptional(source) }
+    return try encoder.encode(StoredSource(source: source, capture: capture, sessionSource: sessionSource))
   }
 
-  private func decodeSource(_ data: Data?) throws -> (
-    source: RecipeSource?, capture: RecipeSourceCapture?
-  ) {
-    guard let data else { return (nil, nil) }
-    if let stored = try? decoder.decode(StoredSource.self, from: data) {
-      return (stored.source, stored.capture)
+  private func decodeSource(_ data: Data?) throws -> StoredSource {
+    guard let data else { return StoredSource() }
+    if let stored = try? decoder.decode(StoredSource.self, from: data),
+       stored.capture != nil || stored.sessionSource != nil {
+      return stored
     }
-    return (
-      try decode(RecipeSource.self, from: data, field: "revision.source"),
-      nil
-    )
+    return StoredSource(source: try decode(RecipeSource.self, from: data, field: "revision.source"))
   }
 
   private func decode<Value: Decodable>(_ type: Value.Type, from data: Data, field: String) throws

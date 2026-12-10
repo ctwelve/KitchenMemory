@@ -11,7 +11,7 @@ public enum RecipeComparisonField: String, Codable, CaseIterable, Identifiable, 
   /// Independent durations and source-provided taxonomy choices.
   case preparation, cooking, total, cuisines, categories, keywords
   /// Complete ordered content collections; selecting ingredients replaces that collection.
-  case ingredients, instructions, equipment, media
+  case ingredients, instructions, equipment, media, attributedClaims, components
   /// Stable field name suitable for presenting comparison choices.
   public var id: String { rawValue }
 
@@ -37,6 +37,8 @@ public enum RecipeComparisonField: String, Codable, CaseIterable, Identifiable, 
     case .instructions: result.instructionSections = source.instructionSections
     case .equipment: result.equipment = source.equipment
     case .media: result.media = source.media
+    case .attributedClaims: result.attributedClaims = source.attributedClaims
+    case .components: result.components = source.components
     }
   }
 }
@@ -112,7 +114,8 @@ public struct RecipeReconciliation: Codable, Equatable, Sendable {
       customDisplayText: sourceItem.customDisplayText, quantity: sourceItem.quantity,
       unitText: sourceItem.unitText, package: sourceItem.package, ingredientText: sourceItem.ingredientText,
       preparation: sourceItem.preparation, note: sourceItem.note, isOptional: sourceItem.isOptional,
-      scalingBehavior: sourceItem.scalingBehavior, parseState: sourceItem.parseState
+      scalingBehavior: sourceItem.scalingBehavior, parseState: sourceItem.parseState,
+      alternative: sourceItem.alternative
     )
     if let targetIngredient {
       guard draft.ingredientSections[targetSection].ingredients.indices.contains(targetIngredient)
@@ -133,19 +136,54 @@ public struct RecipeReconciliation: Codable, Equatable, Sendable {
 
   /// Editor round-trip conversions do not count as deliberate changes.
   public func editedDraft(from session: RecipeEditSession) throws -> RecipeDraft {
-    guard var result = draft else { throw RecipeReconciliationError.missingChoice }
+    guard let draft else { throw RecipeReconciliationError.missingChoice }
+    return try Self.applyingEditorChanges(from: session, to: draft) ?? draft
+  }
+
+  // Compare the editor's projections, not a new Revision against the old one.
+  // A nil result means no authored field needs replacing.
+  static func applyingEditorChanges(from session: RecipeEditSession, to authored: RecipeDraft,
+                                    trimChangedText: Bool = false) throws -> RecipeDraft? {
+    var result = authored
     let original = RecipeEditSession(draft: result)
-    let baseline = try original.validatedDraft()
+    // A newly opened editor commonly has no authored difference. Avoid
+    // field projection and collection encoding for that trivial Save.
+    if session == original {
+      _ = try session.validatedDraft()
+      return nil
+    }
+    var baseline = try original.validatedDraft()
+    baseline.recipeYield = original.recipeYield
+    baseline.attributedClaims = original.attributedClaims
     var edited = try session.validatedDraft()
     edited.recipeYield = session.recipeYield
-    if var source = edited.source {
-      if session.sourceTitle == original.sourceTitle { source.title = result.source?.title }
-      if session.sourceAuthor == original.sourceAuthor { source.authorName = result.source?.authorName }
-      if session.sourcePublisher == original.sourcePublisher { source.publisherName = result.source?.publisherName }
-      edited.source = source
+    edited.attributedClaims = session.attributedClaims
+    baseline.source = preservingSource(baseline.source, authored: result.source, original: original, edited: original)
+    edited.source = preservingSource(edited.source, authored: result.source, original: original, edited: session)
+    let fields = try Self.differences(baseline, edited)
+    guard !fields.isEmpty else { return nil }
+    for field in fields { field.copy(from: edited, to: &result) }
+    if trimChangedText {
+      if fields.contains(.title) { result.title = result.title.trimmingCharacters(in: .whitespacesAndNewlines) }
+      if fields.contains(.summary) { result.summary = trimmedText(result.summary) }
+      if fields.contains(.author) { result.authorName = trimmedText(result.authorName) }
     }
-    for field in try Self.differences(baseline, edited) { field.copy(from: edited, to: &result) }
     return result
+  }
+
+  private static func preservingSource(_ projected: RecipeSource?, authored: RecipeSource?,
+                                       original: RecipeEditSession, edited: RecipeEditSession) -> RecipeSource? {
+    guard var source = projected else { return nil }
+    if edited.sourceTitle == original.sourceTitle { source.title = authored?.title }
+    if edited.sourceAuthor == original.sourceAuthor { source.authorName = authored?.authorName }
+    if edited.sourcePublisher == original.sourcePublisher { source.publisherName = authored?.publisherName }
+    if edited.sourceURL == original.sourceURL { source.canonicalURL = authored?.canonicalURL }
+    return source
+  }
+
+  private static func trimmedText(_ value: String?) -> String? {
+    guard let text = value?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+    return text
   }
 
   /// Retains deliberate changes from validated editor inputs without normalizing untouched authored values.
@@ -178,7 +216,13 @@ public struct RecipeReconciliation: Codable, Equatable, Sendable {
   // Revision-local row identities are not authored differences. Media identities
   // are retained references, while image delivery availability is not authority.
   private static func semanticData(_ draft: RecipeDraft) throws -> Data {
-    let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(draft))
+    var references = draft
+    references.media = draft.media?.map {
+      var reference = $0
+      reference.imageData = nil
+      return reference
+    }
+    let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(references))
     return try JSONSerialization.data(withJSONObject: normalized(object), options: [.sortedKeys])
   }
 
@@ -186,7 +230,7 @@ public struct RecipeReconciliation: Codable, Equatable, Sendable {
     if let object = value as? [String: Any] {
       return object.reduce(into: [String: Any]()) { result, pair in
         guard pair.key != "imageData", pair.key != "id" || media else { return }
-        result[pair.key] = normalized(pair.value, media: media || pair.key == "media")
+        result[pair.key] = normalized(pair.value, media: media || pair.key == "media" || pair.key == "componentLinks")
       }
     }
     if let array = value as? [Any] { return array.map { normalized($0, media: media) } }

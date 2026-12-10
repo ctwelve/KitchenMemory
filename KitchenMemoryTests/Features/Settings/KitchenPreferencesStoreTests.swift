@@ -198,6 +198,19 @@ final class KitchenPreferencesStoreTests: XCTestCase {
     XCTAssertEqual(receivedResponse, .undecided)
   }
 
+  func testSafariDestinationRetainsTheFolderIdentityUntilTheAccountChanges() throws {
+    let fixture = try makeFixture(testName: #function)
+    let folder = Folder.ID()
+    XCTAssertEqual(fixture.store.safariImportPreference, .suggested)
+    fixture.store.safariImportPreference = .folder(folder)
+    let reopened = DefaultsKitchenPreferencesStore(defaults: fixture.defaults, notificationCenter: NotificationCenter())
+    XCTAssertEqual(reopened.safariImportPreference, .folder(folder))
+    reopened.safariImportPreference = .unfiled
+    XCTAssertEqual(fixture.store.safariImportPreference, .unfiled)
+    fixture.store.receiveExternalChange(reason: NSUbiquitousKeyValueStoreAccountChange)
+    XCTAssertEqual(reopened.safariImportPreference, .suggested)
+  }
+
   private func makeFixture(
     testName: String
   ) throws -> Fixture {
