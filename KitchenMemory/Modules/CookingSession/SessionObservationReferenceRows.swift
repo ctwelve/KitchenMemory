@@ -59,7 +59,11 @@ struct SessionObservationPhotoLabel: View {
       }
     }
     .task(id: PhotoLoad(retainedPhoto: retainedPhoto, revision: storeRefresh?.revision)) {
-      loadedJPEG = retainedPhoto?.verifiedJPEG ?? (try? sessions.photoBytes(photo, sessionID: sessionID))
+      if let retainedPhoto {
+        loadedJPEG = try? retainedPhoto.resolvedJPEG(in: sessionID, using: sessions)
+      } else {
+        loadedJPEG = try? sessions.photoBytes(photo, sessionID: sessionID)
+      }
     }
   }
 

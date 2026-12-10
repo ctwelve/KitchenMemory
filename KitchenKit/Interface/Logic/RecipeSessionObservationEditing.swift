@@ -108,8 +108,7 @@ extension RecipeDrafts {
     }
     let group = draft.finishedSessionReferences[groupIndex]
     let reference = group.photos[photoIndex]
-    guard let bytes = try reference.verifiedJPEG
-      ?? reference.matchingJPEG(sessions.photoBytes(reference.photo, sessionID: group.source.sessionID)) else {
+    guard let bytes = try reference.resolvedJPEG(in: group.source.sessionID, using: sessions) else {
       throw RecipeSessionObservationError.photoBytesUnavailable
     }
     return (draft, (groupIndex, photoIndex), bytes)
@@ -126,5 +125,13 @@ public extension RecipeEditingDraft {
 extension SessionPhoto {
   func matchesGalleryPhoto(_ media: RecipeMedia) -> Bool {
     media.role == .gallery && media.assetName == RecipeMedia.privateReference(forDigest: digest)
+  }
+}
+
+public extension RecipeSessionPhotoReference {
+  /// Prefers the verified draft copy and permits later hydration through the original Session.
+  @MainActor
+  func resolvedJPEG(in sessionID: CookingSession.ID, using sessions: CookingSessions) throws -> Data? {
+    try matchingJPEG(jpeg) ?? matchingJPEG(sessions.photoBytes(photo, sessionID: sessionID))
   }
 }

@@ -144,17 +144,18 @@ struct RecipeSessionObservationTests {
     let restoredPhoto = try #require(restored.finishedSessionReferences.first?.photos.first)
     #expect(restoredPhoto.photo == finished.input.photo)
     #expect(restoredPhoto.jpeg == other.jpeg)
-    #expect(restoredPhoto.verifiedJPEG == nil)
 
     let store = FileRecipeEditingStore(url: path)
     try store.save(store.load())
     #expect(fixture.drafts().drafts.first?.finishedSessionReferences.first?.photos.first?.jpeg == other.jpeg)
 
     let (peer, _) = try fixture.observationPeer(for: finished.projection.id)
+    #expect(try restoredPhoto.resolvedJPEG(in: finished.projection.id, using: peer) == nil)
     #expect(throws: RecipeSessionObservationError.photoBytesUnavailable) {
       try reopened.incorporateSessionPhoto(restoredPhoto.id, from: reference.id, in: restored.id, using: peer)
     }
     _ = try peer.attachPhotos([finished.input], intention: finished.intention)
+    #expect(try restoredPhoto.resolvedJPEG(in: finished.projection.id, using: peer) == finished.input.jpeg)
     _ = try reopened.incorporateSessionPhoto(restoredPhoto.id, from: reference.id, in: restored.id, using: peer)
     #expect(restored.session.media?.first?.imageData == finished.input.jpeg)
   }
