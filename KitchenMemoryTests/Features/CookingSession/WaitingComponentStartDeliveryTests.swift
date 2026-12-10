@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import Foundation
-@testable import KitchenKit
+import KitchenKit
 @testable import KitchenMemory
 import CoreData
 import XCTest
@@ -253,10 +253,12 @@ private extension WaitingComponentStartDeliveryTests {
       other = Self.recipe("Salad", in: kitchen, instructions: [.init(steps: [.init(text: "Prepare")])])
       try recipes.create(kitchen, with: [child, other])
       try recipes.save(recipe: parent.recipe, revision: parent.revision)
-      let syncContext = container.newSiblingContext()
+      // Simulate a partial replica in a disposable store without importing managed classes.
+      let syncContext = container.viewContext
       let revisionID = child.revision.id.rawValue
-      let missingPayload = try XCTUnwrap(syncContext.fetch(RecipeRevisionRecord.request())
-        .first { $0.id == revisionID })
+      let request = NSFetchRequest<NSManagedObject>(entityName: "RecipeRevisionRecord")
+      request.predicate = NSPredicate(format: "id == %@", revisionID as NSUUID)
+      let missingPayload = try XCTUnwrap(syncContext.fetch(request).first)
       syncContext.delete(missingPayload)
       try syncContext.save()
     }

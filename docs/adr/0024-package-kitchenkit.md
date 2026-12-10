@@ -6,7 +6,7 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
-- Status: Accepted direction, implementation pending
+- Status: Accepted, implemented in [the package architecture](../implementation-architecture.md#compiler-boundaries)
 - Date: 2026-12-10
 - Delivery: [#347](https://github.com/ctwelve/KitchenMemory/issues/347)
 

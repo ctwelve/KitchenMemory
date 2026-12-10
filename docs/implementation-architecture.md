@@ -6,17 +6,13 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
-Kitchen Memory has one native multiplatform `KitchenMemory` application and one
-presentation-independent `KitchenKit` framework. Both platform products consume
-the same core; source folders are responsibility boundaries, not Swift modules.
-For symbol entry points, use the [KitchenKit](../KitchenKit/KitchenKit.docc/KitchenKit.md)
-and [application](../KitchenMemory/Documentation.docc/Documentation.md) DocC guides.
-
-This page describes the current build. The accepted direction is a
-[Swift package with one product](adr/0024-package-kitchenkit.md),
-[optional capabilities](adr/0025-kitchenkit-and-optional-capabilities.md)
-and [KitchenKit sharing before 1.0](adr/0026-kitchen-sharing-before-1-0.md).
-The target table below records what exists today.
+Kitchen Memory is a native multiplatform app. Both platforms use one dynamic
+[KitchenKit package product](adr/0024-package-kitchenkit.md). Follow the
+[KitchenKit](../KitchenKit/KitchenKit.docc/KitchenKit.md) and
+[application](../KitchenMemory/Documentation.docc/Documentation.md) DocC guides
+for entry points. [Optional capabilities](adr/0025-kitchenkit-and-optional-capabilities.md)
+have separate ownership. [Shared Kitchen access](adr/0026-kitchen-sharing-before-1-0.md)
+is a separate pre-1.0 requirement.
 
 ## Source organization
 
@@ -33,10 +29,44 @@ and helpers live in `Modules/`. No forwarding types are required by the layout.
 | Target | Product |
 | --- | --- |
 | `KitchenMemory` | native multiplatform application |
-| `KitchenKit` | framework |
 | `KitchenMemoryTests` | hosted unit tests |
 | `KitchenMemoryUITests` | UI navigation tests |
-| `KitchenKitTests` | unhosted unit tests |
+
+The table lists native project targets. The pinned source package supplies
+`KitchenKit`, the unhosted `KitchenKitTests` suite, its model and its DocC.
+Initialize the recorded revision with `git submodule update --init -- KitchenKit`.
+Make fixes in the package repository, qualify the commit, then update the
+gitlink and dependency inventory together. Never track a branch tip.
+
+### Compiler boundaries
+
+Clients request one product and import KitchenKit. Two package-only targets
+depend on neither the facade nor each other. KitchenEvidence implements causal
+traversal and deterministic identity without access to Recipes or repositories.
+KitchenDocuments accepts bytes and limits without knowledge of transport,
+Recipe semantics or storage. Only the facade can turn its results into review
+candidates. Keeping the built-in URL importer opt-in costs a client one
+initializer argument. Moving retrieval alone to a public product would require
+exposing discovery and normalization policy across that boundary. The app
+enables retrieval. The companion omits it and can still publish and retry
+supplied documents. The [client tour](../KitchenKit/KitchenKit.docc/KitchenKit.md)
+describes which stores can atomically retain a delivery and its drafts.
+
+Domain now owns the Recipe and selected Revision pair, placement values,
+and Smart Folder errors. The compiler check builds Domain separately with
+only its allowed dependencies. A full target trial exposed widespread
+cross-module access to internal initializers and helpers. Operations and
+persistence share transaction evidence and authority checks. Splitting them
+now would widen access or require duplicate interfaces without removing those
+dependencies. Revisit when a narrower transaction contract exists.
+
+A local comparison on the same Mac used fresh, resolved SwiftPM scratch
+directories, Debug, six jobs and the same inputs. Folding the two internal
+targets back into the main target took 36.79 s clean and 1.02 s for an
+unchanged rebuild. The split took 31.61 s and 0.66 s. These single samples
+overlapped other developer work. They give no reliable speed advantage to
+either layout. The split is worth keeping for the two enforced dependency
+rules and the unchanged client import.
 
 ### KitchenKit responsibilities
 
@@ -67,11 +97,11 @@ and accepted Start/Continue commands refresh their retained associations.
 ### Import implementation
 
 `Interface/Import/SchemaOrgRecipeImporter.swift` owns configuration and the public
-captured-HTML/JSON-LD entry points. `Modules/Import/` keeps ordered candidate
-discovery, HTML scanning, bounded JSON admission, Schema.org field/content
-normalization, and retained-output accounting separate by responsibility. These
-helpers share the same import limits; hitting a resource ceiling still invalidates
-the whole candidate result. None performs network access or persistence.
+captured-HTML/JSON-LD entry points. `Libraries/KitchenDocuments/` owns HTML
+scanning and bounded JSON admission. `Modules/Import/` owns ordered candidate
+discovery, Schema.org field and content normalization, and retained-output
+accounting. These helpers share the same import limits. Exceeding a resource
+ceiling invalidates the entire result. None performs network access or persistence.
 
 ### Application presentation taxonomy
 
@@ -146,12 +176,11 @@ native destinations and skips UI tests during feature development. The
 `KitchenMemory Release` scheme runs UI tests in `ProductionTesting` using the
 Cloud plan. The UI harness selects disposable storage through launch arguments.
 
-KitchenKit is an ordinary dynamic framework. Every project configuration sets
-`MERGED_BINARY_TYPE = none`; the application explicitly embeds and signs the
-framework in its standard Frameworks directory. App and framework select the
-Collections umbrella product independently, and optimized framework tests link
-it explicitly for `@testable` storage metadata. Hosted app tests continue to
-resolve KitchenKit through their application bundle loader.
+KitchenKit is a dynamic Swift package product. Every project configuration sets
+`MERGED_BINARY_TYPE = none`. The app embeds and signs the framework in its
+standard Frameworks directory. The app and package each declare their direct
+Collections dependency. Hosted tests link the same KitchenKit product and use
+its public interface. SwiftPM resolves dependencies for the unhosted suite.
 
 Automatic merging was removed after Xcode 27 produced duplicate debug-map
 records for shared package objects and coverage runtime objects. The controlled
@@ -262,7 +291,7 @@ The store's current schema is `KitchenMemoryV1`. KitchenKit compiles the
 [versioned Xcode model](../KitchenKit/Resources/Persistence/KitchenMemory.xcdatamodeld)
 into `KitchenMemory.momd`. The app and both schema tools call
 [`KitchenMemorySchema.loadModel()`](../KitchenKit/Interface/Persistence/KitchenMemorySchema.swift)
-to load the framework resource and apply the model's marked UUID and binary
+to load the package resource through `Bundle.module` and apply the marked UUID and binary
 defaults. Those placeholders never establish valid evidence.
 
 | Records | Identity and retention |
@@ -302,5 +331,5 @@ onboarding, and photo specifications have one owner in
 
 Hosted tests mirror application ownership. KitchenKit tests cover Domain,
 Import, Logic, Persistence, and Support; deterministic entropy seeds live in
-`KitchenKitTests/Support/`. The [CI contract](continuous-integration.md) owns
+`KitchenKit/Tests/Support/`. The [CI contract](continuous-integration.md) owns
 scheme/plan membership, destination requirements, and exact durable coverage.

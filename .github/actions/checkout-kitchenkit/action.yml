@@ -1,0 +1,26 @@
+# Kitchen Memory
+# Copyright © 2026 the Kitchen Memory contributors.
+# SPDX-License-Identifier: MIT
+name: Check out pinned KitchenKit
+description: Fetch the exact private package revision recorded by KitchenMemory.
+inputs:
+  deploy-key:
+    description: Read-only SSH deploy key for ctwelve/KitchenKit
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Read the package revision from the checked-out app
+      id: pin
+      shell: bash
+      run: |
+        revision=$(git rev-parse --verify HEAD:KitchenKit)
+        [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+        echo "revision=$revision" >> "$GITHUB_OUTPUT"
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: ctwelve/KitchenKit
+        path: KitchenKit
+        ref: ${{ steps.pin.outputs.revision }}
+        ssh-key: ${{ inputs.deploy-key }}
+        persist-credentials: false

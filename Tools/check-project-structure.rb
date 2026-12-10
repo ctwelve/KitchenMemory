@@ -23,15 +23,11 @@ module KitchenMemory
       "KitchenMemory" => "com.apple.product-type.application",
       "KitchenMemoryTests" => "com.apple.product-type.bundle.unit-test",
       "KitchenMemoryUITests" => "com.apple.product-type.bundle.ui-testing",
-      "KitchenKit" => "com.apple.product-type.framework",
-      "KitchenKitTests" => "com.apple.product-type.bundle.unit-test"
     }.freeze
     TARGET_PLATFORMS = {
       "KitchenMemory" => %w[iphoneos iphonesimulator macosx],
       "KitchenMemoryTests" => %w[iphoneos iphonesimulator macosx],
       "KitchenMemoryUITests" => %w[iphoneos iphonesimulator macosx],
-      "KitchenKit" => %w[iphoneos iphonesimulator macosx],
-      "KitchenKitTests" => %w[iphoneos iphonesimulator macosx]
     }.freeze
     IOS_COMPATIBILITY_EXCLUSIONS = {
       "SUPPORTS_MACCATALYST" => "NO",
@@ -47,7 +43,9 @@ module KitchenMemory
       "BUNDLE_LOADER" => "$(TEST_HOST)",
       "TEST_HOST" => "$(BUILT_PRODUCTS_DIR)/KitchenMemory.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/KitchenMemory"
     }.freeze
-    UNHOSTED_TEST_TARGETS = %w[KitchenKitTests].freeze
+    PACKAGE_TEST = {
+      "containerPath" => "container:KitchenKit", "identifier" => "KitchenKitTests", "name" => "KitchenKitTests"
+    }.freeze
     PROJECT_CONFIGURATION_FILES = APP_CONFIGURATIONS.to_h do |configuration|
       [configuration, "#{configuration}.xcconfig"]
     end.freeze
@@ -71,7 +69,7 @@ module KitchenMemory
         capability_settings: {
           "ENABLE_APP_SANDBOX[sdk=macosx*]" => "YES",
           "ENABLE_OUTGOING_NETWORK_CONNECTIONS[sdk=macosx*]" => "YES",
-          "ENABLE_USER_SELECTED_FILES[sdk=macosx*]" => "readonly"
+          "ENABLE_USER_SELECTED_FILES[sdk=macosx*]" => "readwrite"
         },
         production_entitlements: {
           "CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" => "KitchenMemory/Resources/KitchenMemory-iOS.entitlements",
@@ -89,8 +87,6 @@ module KitchenMemory
       "KitchenMemory" => ["KitchenMemory"],
       "KitchenMemoryTests" => ["KitchenMemoryTests"],
       "KitchenMemoryUITests" => ["KitchenMemoryUITests"],
-      "KitchenKit" => ["KitchenKit"],
-      "KitchenKitTests" => ["KitchenKitTests"]
     }.freeze
     PLATFORM_INFO_EXCEPTIONS = {
       "KitchenMemory" => "KitchenMemory"
@@ -126,6 +122,8 @@ module KitchenMemory
       KitchenMemory/Modules/Samples/
     ].freeze
     KITCHEN_KIT_SWIFT_SOURCE_HOMES = %w[
+      KitchenKit/Libraries/KitchenDocuments/Interface/
+      KitchenKit/Libraries/KitchenEvidence/Interface/
       KitchenKit/Interface/Domain/
       KitchenKit/Interface/Import/
       KitchenKit/Interface/Logic/
@@ -135,12 +133,13 @@ module KitchenMemory
       KitchenKit/Modules/Logic/
       KitchenKit/Modules/Persistence/
     ].freeze
-    PRESENTATION_FRAMEWORK_IMPORT = %r{
-      ^\s*
+    FRAMEWORK_IMPORT = %r{
+      (?:^|;)\s*
+      (?:(?:private|fileprivate|internal|package|public)\s+)?
       (?:@\w+(?:\([^)]*\))?\s+)*
       import\s+
       (?:(?:class|enum|func|let|protocol|struct|typealias|var)\s+)?
-      (?:AppKit|SwiftUI|UIKit)(?:\.|\s|$)
+      (\w+)(?:\.|\s|$)
     }x.freeze
     OBSOLETE_PROJECT_METADATA = [
       "KitchenMemory iOS",
@@ -174,7 +173,7 @@ module KitchenMemory
     PLANS = {
       "KitchenKit.xctestplan" => %w[KitchenKitTests],
       "KitchenMemory.xctestplan" => %w[KitchenMemoryTests KitchenMemoryUITests],
-      "KitchenMemoryCloud.xctestplan" => %w[KitchenKitTests KitchenMemoryTests KitchenMemoryUITests]
+      "KitchenMemoryCloud.xctestplan" => %w[KitchenMemoryTests KitchenMemoryUITests]
     }.freeze
     PLAN_POLICIES = {
       "KitchenKit.xctestplan" => {
@@ -188,7 +187,7 @@ module KitchenMemory
       },
       "KitchenMemoryCloud.xctestplan" => {
         configuration: "Test Scheme Action",
-        parallel_targets: %w[KitchenKitTests],
+        parallel_targets: [],
         variable_expansion_target: "KitchenMemory"
       },
       "KitchenMemory.xctestplan" => {
@@ -206,7 +205,7 @@ module KitchenMemory
         "AnalyzeAction" => "ProductionTesting",
         "ArchiveAction" => "Production"
       },
-      "KitchenKit" => {
+      "KitchenKitCoverage" => {
         "TestAction" => "Debug",
         "LaunchAction" => "Debug",
         "ProfileAction" => "Production",
@@ -227,7 +226,7 @@ module KitchenMemory
         plan: "KitchenMemoryCloud.xctestplan",
         runnable: true
       },
-      "KitchenKit" => {
+      "KitchenKitCoverage" => {
         product: "KitchenKit",
         plan: "KitchenKit.xctestplan",
         runnable: false
@@ -257,7 +256,6 @@ module KitchenMemory
       validate_platforms(configurations)
       validate_hosted_tests(configurations.fetch("KitchenMemoryTests"))
       validate_ui_test_hosts(configurations.fetch("KitchenMemoryUITests"))
-      validate_unhosted_tests(configurations)
       validate_app_file_settings(configurations)
       validate_synchronized_groups(objects, targets)
 
@@ -301,10 +299,41 @@ module KitchenMemory
       )
       validate_application_source_taxonomy(
         application_sources: swift_sources(root, "KitchenMemory"),
-        kitchen_kit_sources: swift_sources(root, "KitchenKit")
+        kitchen_kit_sources: %w[Interface Modules Libraries].flat_map { |dir| swift_sources(root, "KitchenKit/#{dir}").to_a }.to_h
       )
 
-      validate(project_contents: File.read(project_path), schemes: schemes, plans: plans)
+      contents = File.read(project_path)
+      unless File.file?(File.join(root, "KitchenKit/Package.swift"))
+        raise ContractError, "KitchenKit source package is missing. Initialize the pinned submodule."
+      end
+      validate_package_linkage(contents)
+      validate(project_contents: contents, schemes: schemes, plans: plans)
+    end
+
+    def validate_package_linkage(contents)
+      objects = parse_objects(contents)
+      targets = validate_targets(objects)
+      packages = objects.values.select do |object|
+        object[:isa] == "XCLocalSwiftPackageReference" && property(object[:body], "relativePath") == "KitchenKit"
+      end
+      raise ContractError, "expected one local KitchenKit package" unless packages.size == 1
+
+      products = objects.values.select do |object|
+        object[:isa] == "XCSwiftPackageProductDependency" && property(object[:body], "productName") == "KitchenKit" &&
+          reference_id(property(object[:body], "package")) == packages.first[:id]
+      end.map { |object| object[:id] }
+      builds = contents.scan(/([0-9A-F]+) \/\*[^\n]*?\*\/ = \{isa = PBXBuildFile; productRef = ([0-9A-F]+)/).to_h
+      %w[KitchenMemory KitchenMemoryTests].each do |name|
+        body = targets.fetch(name)[:body]
+        dependencies = reference_ids(body, "packageProductDependencies") & products
+        phases = reference_ids(body, "buildPhases").map { |id| objects.fetch(id) }
+        linked = phases.select { |phase| phase[:isa] == "PBXFrameworksBuildPhase" }
+                       .flat_map { |phase| reference_ids(phase[:body], "files") }
+                       .map { |id| builds[id] }.select { |id| products.include?(id) }
+        next if dependencies.size == 1 && linked == dependencies
+
+        raise ContractError, "#{name} must declare and link one product from the local KitchenKit package"
+      end
     end
 
     def swift_sources(root, directory)
@@ -333,13 +362,17 @@ module KitchenMemory
               "#{unexpected_kitchen_kit_source}"
       end
 
-      presentation_source = kitchen_kit_sources.find do |_path, contents|
-        swift_code_without_comments_and_literals(contents).match?(PRESENTATION_FRAMEWORK_IMPORT)
-      end
-      return unless presentation_source
+      kitchen_kit_sources.each do |path, contents|
+        imports = swift_code_without_comments_and_literals(contents).scan(FRAMEWORK_IMPORT).flatten
+        if (imports & %w[AppKit SwiftUI UIKit]).any?
+          raise ContractError, "presentation implementation must remain outside KitchenKit: #{path}"
+        end
+        next unless path.match?(%r{^KitchenKit/(?:(?:Interface|Modules)/Domain|Libraries)/})
 
-      raise ContractError,
-            "presentation implementation must remain outside KitchenKit: #{presentation_source.first}"
+        if (imports & %w[CoreData CloudKit SwiftData]).any?
+          raise ContractError, "storage frameworks must remain outside Domain and private libraries: #{path}"
+        end
+      end
     end
 
     def swift_code_without_comments_and_literals(contents)
@@ -557,7 +590,7 @@ module KitchenMemory
 
     def validate_hosted_framework_linkage(contents, objects, targets)
       framework_ids = parse_file_references(contents).select { |_id, path| path == "KitchenKit.framework" }.keys
-      build_file_ids = contents.scan(/([0-9A-F]+)\s+\/\*[^\n]*?\*\/\s*=\s*\{isa = PBXBuildFile; fileRef = ([0-9A-F]+)/)
+      build_file_ids = contents.scan(/([0-9A-F]+)\s+\/\*[^\n]*?\*\/\s*=\s*\{isa = PBXBuildFile; (?:fileRef|productRef) = ([0-9A-F]+)/)
         .map { |id, file_id| id if framework_ids.include?(file_id) }.compact
       phase_ids = reference_ids(targets.fetch("KitchenMemoryTests")[:body], "buildPhases")
       phase_ids.each do |id|
@@ -565,7 +598,7 @@ module KitchenMemory
         next unless phase && phase[:isa] == "PBXFrameworksBuildPhase"
         next if (reference_ids(phase[:body], "files") & build_file_ids).empty?
 
-        raise ContractError, "KitchenMemoryTests must resolve KitchenKit through its host, not merge a second copy"
+        raise ContractError, "KitchenMemoryTests must link the same dynamic package as its host"
       end
     end
 
@@ -692,19 +725,6 @@ module KitchenMemory
 
         raise ContractError,
               "KitchenMemoryTests #{configuration[:name]} must be hosted by KitchenMemory"
-      end
-    end
-
-    def validate_unhosted_tests(configurations)
-      UNHOSTED_TEST_TARGETS.each do |target_name|
-        configurations.fetch(target_name).each do |configuration|
-          hosted_settings = configuration[:settings].keys & %w[BUNDLE_LOADER TEST_HOST]
-          next if hosted_settings.empty?
-
-          raise ContractError,
-                "#{target_name} #{configuration[:name]} must remain unhosted; " \
-                "found #{hosted_settings.join(', ')}"
-        end
       end
     end
 
@@ -887,7 +907,9 @@ module KitchenMemory
         expected_default_options = {
           "performanceAntipatternCheckerEnabled" => true
         }
-        if policy[:variable_expansion_target]
+        if policy[:variable_expansion_target] == "KitchenKitTests"
+          expected_default_options["targetForVariableExpansion"] = PACKAGE_TEST
+        elsif policy[:variable_expansion_target]
           expansion_target = targets.fetch(policy[:variable_expansion_target])
           expected_default_options["targetForVariableExpansion"] = {
             "containerPath" => "container:KitchenMemory.xcodeproj",
@@ -927,6 +949,10 @@ module KitchenMemory
           unless executes_in_parallel == expected_parallel
             expectation = expected_parallel ? "parallel" : "serial"
             raise ContractError, "#{filename} target #{name} must remain #{expectation}"
+          end
+          if name == "KitchenKitTests"
+            raise ContractError, "#{filename} must reference the unhosted KitchenKit package tests" unless reference == PACKAGE_TEST
+            next
           end
           target = targets_by_id[identifier]
           raise ContractError, "#{filename} references missing target identifier #{identifier.inspect}" unless target
@@ -1062,6 +1088,13 @@ module KitchenMemory
 
     def validate_scheme_buildables(scheme_name, document, targets_by_id)
       REXML::XPath.match(document, "//BuildableReference").each do |reference|
+        if reference.attributes["BlueprintName"] == "KitchenKit"
+          unless reference.attributes["ReferencedContainer"] == "container:KitchenKit" &&
+                 reference.attributes["BlueprintIdentifier"] == "KitchenKit"
+            raise ContractError, "#{scheme_name} must build the KitchenKit package"
+          end
+          next
+        end
         next unless reference.attributes["ReferencedContainer"] == "container:KitchenMemory.xcodeproj"
 
         identifier = reference.attributes["BlueprintIdentifier"]

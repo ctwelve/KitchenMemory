@@ -24,7 +24,7 @@ export DEVELOPER_DIR
 
 xcodebuild test \
   -project "$PROJECT_ROOT/KitchenMemory.xcodeproj" \
-  -scheme KitchenKit \
+  -scheme KitchenKitCoverage \
   -destination 'platform=macOS' \
   -derivedDataPath "$DERIVED_DATA_PATH" \
   -resultBundlePath "$RESULT_BUNDLE" \

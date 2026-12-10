@@ -27,6 +27,7 @@ final class RecipeLibraryModel {
 
   let organization: RecipeOrganizationModel?
   let library: RecipeLibrary
+  let ownerID: KitchenOwner.ID?
   let editingStore: any RecipeEditingStoring
   let drafts: RecipeDrafts
   let navigation: RecipeLibraryNavigation
@@ -80,6 +81,7 @@ final class RecipeLibraryModel {
 
   init(
     library: RecipeLibrary,
+    ownerID: KitchenOwner.ID? = nil,
     samplePreferences: any SampleRecipeOnboardingStoring,
     kitchenWasCreated: Bool,
     editingStore: any RecipeEditingStoring = VolatileRecipeEditingStore(),
@@ -88,6 +90,7 @@ final class RecipeLibraryModel {
   ) {
     self.organization = organization
     self.library = library
+    self.ownerID = ownerID
     self.editingStore = editingStore
     drafts = RecipeDrafts(library: library, store: editingStore)
     self.navigation = navigation

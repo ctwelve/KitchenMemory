@@ -16,8 +16,10 @@ KM_ACCEPTANCE_DISPOSABLE_ROOT="$temporary" \
 
 shims="${KM_NUMERICS_SHIMS:-$products/../../../SourcePackages/checkouts/swift-numerics/Sources/_NumericsShims/include}"
 xcrun swiftc -swift-version 6 -parse-as-library -target arm64-apple-macos27.0 \
-  -I "$products" -F "$products" -F "$products/PackageFrameworks" \
+  -I "$products" -F "$products/PackageFrameworks" -framework KitchenKit \
   -Xcc "-fmodule-map-file=$shims/module.modulemap" -Xcc "-I$shims" \
   -Xlinker -rpath -Xlinker "$products" -Xlinker -rpath -Xlinker "$products/PackageFrameworks" \
   "$directory/CheckModel.swift" "$directory/SchemaInspection.swift" -o "$temporary/check"
+# The optimized bundle accessor looks beside a standalone executable.
+ditto "$products/KitchenKit_KitchenKit.bundle" "$temporary/KitchenKit_KitchenKit.bundle"
 "$temporary/check" "$temporary/admin.json" "$temporary/acceptance.json"

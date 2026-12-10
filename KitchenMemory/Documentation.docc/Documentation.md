@@ -74,7 +74,7 @@ The prepared graph is shared by library windows and Settings. Each
 window maps that intention to its native layout. An explicit repeat action
 applies focus in its originating window rather than broadcasting window effects.
 
-``RecipeLibraryCommands`` connects menu actions to that graph. Focused editor
+On macOS, `RecipeLibraryCommands` connects menu actions to that graph. Focused editor
 commands use the focused command capability supplied by the current view.
 ``LibraryMenuBridge`` publishes scene-focused actions and a library-window
 presence marker so a modal window cannot fall through to app-level actions. A focused native text editor retains its own responder priority and
@@ -163,7 +163,7 @@ The source comments explain how this application uses those mechanisms.
 
 - ``AdaptiveLibraryShell``
 - ``RecipeLibraryNavigation``
-- ``RecipeLibraryCommands``
+- ``LibraryCommandActions``
 - ``LibraryMenuBridge``
 
 ### Native Editing

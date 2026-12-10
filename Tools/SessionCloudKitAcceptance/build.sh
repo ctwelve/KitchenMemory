@@ -9,7 +9,7 @@ derived_data="$build_root/DerivedData"
 app="$build_root/SessionCloudKitAcceptance.app"
 products="$derived_data/Build/Products/Develop"
 numerics_shims="$derived_data/SourcePackages/checkouts/swift-numerics/Sources/_NumericsShims/include"
-framework="$products/KitchenKit.framework"
+framework="$products/PackageFrameworks/KitchenKit.framework"
 product_app="$products/KitchenMemory.app"
 executable="$app/Contents/MacOS/SessionCloudKitAcceptance"
 
@@ -19,7 +19,7 @@ xcodebuild build \
   -scheme KitchenMemory \
   -configuration Develop \
   -destination 'platform=macOS' \
-  -derivedDataPath "$derived_data"
+  -derivedDataPath "$derived_data" ENABLE_TESTABILITY=YES
 
 if [[ ! -d "$framework" || ! -f "$product_app/Contents/embedded.provisionprofile" ]]; then
   echo "The signed Kitchen Memory Develop products were not produced." >&2
@@ -30,25 +30,23 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks"
 cp "$tool_directory/Info.plist" "$app/Contents/Info.plist"
 cp "$product_app/Contents/embedded.provisionprofile" \
   "$app/Contents/embedded.provisionprofile"
-ditto "$products/PackageFrameworks/UndoKit.framework" "$app/Contents/Frameworks/UndoKit.framework"
-ditto "$framework" "$app/Contents/Frameworks/KitchenKit.framework"
 
 sdk="$(xcrun --sdk macosx --show-sdk-path)"
 xcrun swiftc \
   -swift-version 6 \
   -parse-as-library \
-  -enable-testing \
+  -enable-testing -D DEVELOP \
   -target arm64-apple-macos27.0 \
   -sdk "$sdk" \
   -I "$products" \
   -Xcc "-fmodule-map-file=$numerics_shims/module.modulemap" \
   -Xcc "-I$numerics_shims" \
-  -F "$products" \
+  -F "$products/PackageFrameworks" \
   -framework KitchenKit \
   -framework CoreData \
-  -F "$products/PackageFrameworks" \
   -Xlinker -rpath \
   -Xlinker '@executable_path/../Frameworks' \
+  "$repository_root/KitchenMemory/Modules/Composition/CloudKitDevelopmentSchemaInitializer.swift" \
   "$tool_directory"/Sources/*.swift \
   "$tool_directory/../CloudKitSchema/SchemaInspection.swift" \
   -o "$executable"
@@ -62,8 +60,7 @@ if [[ -z "$identity" ]]; then
   exit 1
 fi
 
-codesign --force --sign "$identity" --timestamp=none \
-  "$app/Contents/Frameworks/UndoKit.framework" "$app/Contents/Frameworks/KitchenKit.framework"
+bash "$tool_directory/../CloudKitSchema/embed-package.sh" "$products" "$app/Contents/Frameworks" "$app/Contents/Resources" "$identity"
 codesign --force --sign "$identity" --timestamp=none \
   --entitlements "$tool_directory/SessionCloudKitAcceptance.entitlements" \
   "$app"

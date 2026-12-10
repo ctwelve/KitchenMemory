@@ -327,7 +327,7 @@ struct PreparedCore {
     let organization = try PreparedOrganization(plan: plan, ownerID: ownerID, preferences: preferences,
       kitchenID: kitchenID, container: modelContainer)
     libraryModel = RecipeLibraryModel(
-      library: library,
+      library: library, ownerID: ownerID,
       samplePreferences: preferences,
       kitchenWasCreated: initialKitchenWasCreatedOverride ?? preparedKitchen.wasCreated,
       editingStore: plan.store.isInMemory

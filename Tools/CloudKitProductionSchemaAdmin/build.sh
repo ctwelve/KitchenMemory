@@ -9,7 +9,7 @@ archive="${KM_PRODUCTION_ARCHIVE:-}"
 derived_data="$build_root/DerivedData"
 app="$build_root/CloudKitProductionSchemaAdmin.app"
 products="$derived_data/Build/Products/Develop"
-framework="$products/KitchenKit.framework"
+framework="$products/PackageFrameworks/KitchenKit.framework"
 numerics_shims="$derived_data/SourcePackages/checkouts/swift-numerics/Sources/_NumericsShims/include"
 profile="$archive/Products/Applications/KitchenMemory.app/Contents/embedded.provisionprofile"
 executable="$app/Contents/MacOS/CloudKitProductionSchemaAdmin"
@@ -35,8 +35,6 @@ fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks"
 cp "$tool_directory/Info.plist" "$app/Contents/Info.plist"
 cp "$profile" "$app/Contents/embedded.provisionprofile"
-ditto "$products/PackageFrameworks/UndoKit.framework" "$app/Contents/Frameworks/UndoKit.framework"
-ditto "$framework" "$app/Contents/Frameworks/KitchenKit.framework"
 
 sdk="$(xcrun --sdk macosx --show-sdk-path)"
 xcrun swiftc \
@@ -47,10 +45,9 @@ xcrun swiftc \
   -I "$products" \
   -Xcc "-fmodule-map-file=$numerics_shims/module.modulemap" \
   -Xcc "-I$numerics_shims" \
-  -F "$products" \
+  -F "$products/PackageFrameworks" \
   -framework KitchenKit \
   -framework CoreData \
-  -F "$products/PackageFrameworks" \
   -Xlinker -rpath \
   -Xlinker '@executable_path/../Frameworks' \
   "$tool_directory/Sources/main.swift" \
@@ -66,8 +63,7 @@ if [[ -z "$identity" ]]; then
   exit 1
 fi
 
-codesign --force --sign "$identity" --timestamp=none \
-  "$app/Contents/Frameworks/UndoKit.framework" "$app/Contents/Frameworks/KitchenKit.framework"
+bash "$tool_directory/../CloudKitSchema/embed-package.sh" "$products" "$app/Contents/Frameworks" "$app/Contents/Resources" "$identity"
 codesign --force --sign "$identity" --timestamp=none \
   --entitlements "$tool_directory/ProductionDevelopment.entitlements" \
   "$app"

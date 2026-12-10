@@ -17,8 +17,8 @@
     ],
     "performanceAntipatternCheckerEnabled" : true,
     "targetForVariableExpansion" : {
-      "containerPath" : "container:KitchenMemory.xcodeproj",
-      "identifier" : "A1C9A4873042896F00F1F13D",
+      "containerPath" : "container:KitchenKit",
+      "identifier" : "KitchenKitTests",
       "name" : "KitchenKitTests"
     }
   },
@@ -26,8 +26,8 @@
     {
       "parallelizable" : true,
       "target" : {
-        "containerPath" : "container:KitchenMemory.xcodeproj",
-        "identifier" : "A1C9A4873042896F00F1F13D",
+        "containerPath" : "container:KitchenKit",
+        "identifier" : "KitchenKitTests",
         "name" : "KitchenKitTests"
       }
     }

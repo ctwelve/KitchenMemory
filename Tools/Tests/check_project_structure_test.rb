@@ -24,7 +24,7 @@ class CheckProjectStructureTest < Minitest::Test
     def initialize(configuration_overrides = {})
       target_names = KitchenMemory::ProjectStructure::TARGET_TYPES.keys
       group_paths = KitchenMemory::ProjectStructure::SYNCHRONIZED_GROUPS.values.flatten.uniq
-      @target_ids = identifier_map(target_names, 100)
+      @target_ids = identifier_map(target_names, 100).merge("KitchenKit" => "KitchenKit", "KitchenKitTests" => "KitchenKitTests")
       @configuration_list_ids = identifier_map(target_names, 1_000)
       @group_ids = identifier_map(group_paths, 300)
       @exception_ids = {"KitchenMemory" => format("%024X", 400)}
@@ -279,7 +279,7 @@ class CheckProjectStructureTest < Minitest::Test
         if policy[:variable_expansion_target]
           target_name = policy[:variable_expansion_target]
           default_options["targetForVariableExpansion"] = {
-            "containerPath" => "container:KitchenMemory.xcodeproj",
+            "containerPath" => target_name == "KitchenKitTests" ? "container:KitchenKit" : "container:KitchenMemory.xcodeproj",
             "identifier" => @target_ids.fetch(target_name),
             "name" => target_name
           }
@@ -299,7 +299,7 @@ class CheckProjectStructureTest < Minitest::Test
           "testTargets" => target_names.map do |target_name|
             entry = {
               "target" => {
-                "containerPath" => "container:KitchenMemory.xcodeproj",
+                "containerPath" => target_name == "KitchenKitTests" ? "container:KitchenKit" : "container:KitchenMemory.xcodeproj",
                 "identifier" => @target_ids.fetch(target_name),
                 "name" => target_name
               }
@@ -327,7 +327,7 @@ class CheckProjectStructureTest < Minitest::Test
                          <BuildableReference
                            BlueprintIdentifier="#{@target_ids.fetch(product)}"
                            BlueprintName="#{product}"
-                           ReferencedContainer="container:KitchenMemory.xcodeproj"/>
+                           ReferencedContainer="container:#{product == "KitchenKit" ? "KitchenKit" : "KitchenMemory.xcodeproj"}"/>
                        </BuildableProductRunnable>
                      RUNNABLE
                    else
@@ -347,7 +347,7 @@ class CheckProjectStructureTest < Minitest::Test
                   <BuildableReference
                     BlueprintIdentifier="#{@target_ids.fetch(product)}"
                     BlueprintName="#{product}"
-                    ReferencedContainer="container:KitchenMemory.xcodeproj"/>
+                    ReferencedContainer="container:#{product == "KitchenKit" ? "KitchenKit" : "KitchenMemory.xcodeproj"}"/>
                 </BuildActionEntry>
               </BuildActionEntries>
             </BuildAction>
@@ -376,20 +376,11 @@ class CheckProjectStructureTest < Minitest::Test
 
     result = validate(fixture)
 
-    assert_equal 5, result[:target_count]
+    assert_equal 3, result[:target_count]
     assert_equal 3, result[:scheme_count]
     assert_equal 3, result[:plan_count]
-    expected_core_groups = {
-      "KitchenKit" => ["KitchenKit"],
-      "KitchenKitTests" => ["KitchenKitTests"]
-    }
-    actual_core_groups = expected_core_groups.keys.to_h do |target_name|
-      [
-        target_name,
-        KitchenMemory::ProjectStructure::SYNCHRONIZED_GROUPS.fetch(target_name)
-      ]
-    end
-    assert_equal expected_core_groups, actual_core_groups
+    refute KitchenMemory::ProjectStructure::TARGET_TYPES.key?("KitchenKit")
+    refute KitchenMemory::ProjectStructure::TARGET_TYPES.key?("KitchenKitTests")
   end
 
   def test_rejects_root_level_application_swift_source
@@ -430,6 +421,18 @@ class CheckProjectStructureTest < Minitest::Test
       KitchenMemory::ProjectStructure.validate_application_source_taxonomy(
         application_sources: {}, kitchen_kit_sources: {"KitchenKit/Domain/Recipe.swift" => "import Foundation\n"}
       )
+    end
+  end
+
+  def test_rejects_storage_frameworks_in_domain_and_package_only_libraries
+    %w[Interface/Domain Modules/Domain Libraries/KitchenEvidence/Interface].each do |home|
+      error = assert_contract_error do
+        KitchenMemory::ProjectStructure.validate_application_source_taxonomy(
+          application_sources: {},
+          kitchen_kit_sources: {"KitchenKit/#{home}/Store.swift" => "internal import class CoreData.NSManagedObject"}
+        )
+      end
+      assert_includes error.message, "storage frameworks"
     end
   end
 
@@ -527,24 +530,24 @@ class CheckProjectStructureTest < Minitest::Test
 
     result = validate(fixture)
 
-    assert_equal 5, result[:target_count]
+    assert_equal 3, result[:target_count]
   end
 
   def test_rejects_missing_or_unexpected_native_target
     fixture = Fixture.new
-    fixture.project.sub!('name = "KitchenKit";', 'name = "OrphanedKit";')
+    fixture.project.sub!('name = "KitchenMemoryTests";', 'name = "OrphanedKit";')
 
     error = assert_contract_error { validate(fixture) }
 
     assert_includes error.message, "native targets"
-    assert_includes error.message, "missing: KitchenKit"
+    assert_includes error.message, "missing: KitchenMemoryTests"
     assert_includes error.message, "unexpected: OrphanedKit"
   end
 
   def test_rejects_wrong_target_product_type
     fixture = Fixture.new
     fixture.project.sub!(
-      'productType = "com.apple.product-type.framework";',
+      'productType = "com.apple.product-type.bundle.unit-test";',
       'productType = "com.apple.product-type.application";'
     )
 
@@ -563,13 +566,13 @@ class CheckProjectStructureTest < Minitest::Test
     assert_includes error.message, "missing: Develop"
   end
 
-  def test_rejects_incomplete_framework_configuration_matrix
+  def test_rejects_incomplete_hosted_configuration_matrix
     configurations = KitchenMemory::ProjectStructure::APP_CONFIGURATIONS - ["ProductionTesting"]
-    fixture = Fixture.new("KitchenKit" => configurations)
+    fixture = Fixture.new("KitchenMemoryTests" => configurations)
 
     error = assert_contract_error { validate(fixture) }
 
-    assert_includes error.message, "KitchenKit configurations"
+    assert_includes error.message, "KitchenMemoryTests configurations"
     assert_includes error.message, "missing: ProductionTesting"
   end
 
@@ -602,7 +605,7 @@ class CheckProjectStructureTest < Minitest::Test
   end
 
   def test_accepts_configuration_in_synchronized_folder
-    assert_equal 5, validate(anchored_configuration_fixture).fetch(:target_count)
+    assert_equal 3, validate(anchored_configuration_fixture).fetch(:target_count)
   end
 
   def test_rejects_anchored_configuration_in_wrong_folder
@@ -630,6 +633,18 @@ class CheckProjectStructureTest < Minitest::Test
     assert_includes error.message, "project Debug must set MERGED_BINARY_TYPE to none"
   end
 
+  def test_host_and_tests_must_link_the_local_package
+    contract = KitchenMemory::ProjectStructure
+    project = File.read(File.expand_path("../../KitchenMemory.xcodeproj/project.pbxproj", __dir__))
+    contract.validate_package_linkage(project)
+    without_links = project.gsub("KitchenKit in Frameworks */ = {isa = PBXBuildFile; productRef",
+                                 "KitchenKit in Frameworks */ = {isa = PBXBuildFile; fileRef")
+    error = assert_contract_error { contract.validate_package_linkage(without_links) }
+    assert_includes error.message, "declare and link one product"
+    assert_contract_error { contract.validate_package_linkage(project.sub("relativePath = KitchenKit;",
+                                                                          "relativePath = Other;")) }
+  end
+
   def test_rejects_duplicate_kitchenkit_link_in_hosted_tests
     fixture = Fixture.new
     target_id = fixture.target_ids.fetch("KitchenMemoryTests")
@@ -647,7 +662,7 @@ class CheckProjectStructureTest < Minitest::Test
       FFFFFFFFFFFFFFFFFFFFFFF3 /* KitchenKit.framework */ = {isa = PBXFileReference; path = KitchenKit.framework; };
     OBJECTS
     error = assert_contract_error { validate(fixture) }
-    assert_includes error.message, "must resolve KitchenKit through its host"
+    assert_includes error.message, "must link the same dynamic package as its host"
   end
 
   def test_rejects_hardened_runtime_in_cloud_test_host
@@ -765,7 +780,7 @@ class CheckProjectStructureTest < Minitest::Test
 
   def test_rejects_missing_user_selected_file_read_capability
     fixture = Fixture.new
-    fixture.project.sub!("\t\t\t\t\"ENABLE_USER_SELECTED_FILES[sdk=macosx*]\" = readonly;\n", "")
+    fixture.project.sub!("\t\t\t\t\"ENABLE_USER_SELECTED_FILES[sdk=macosx*]\" = readwrite;\n", "")
 
     error = assert_contract_error { validate(fixture) }
 
@@ -808,7 +823,7 @@ class CheckProjectStructureTest < Minitest::Test
 
     result = validate(fixture)
 
-    assert_equal 5, result[:target_count]
+    assert_equal 3, result[:target_count]
   end
 
   def test_rejects_missing_ios_only_launch_resource_filters
@@ -934,15 +949,13 @@ class CheckProjectStructureTest < Minitest::Test
     assert_includes error.message, "KitchenMemoryTests Debug must be hosted by KitchenMemory"
   end
 
-  def test_rejects_host_settings_on_a_core_test_target
+  def test_rejects_substitution_of_native_target_for_package_tests
     fixture = Fixture.new
-    platforms = 'SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";'
-    insertion_index = fixture.project.rindex(platforms) + platforms.length
-    fixture.project.insert(insertion_index, "\n\t\t\t\tTEST_HOST = KitchenMemory.app;")
-
+    plan = JSON.parse(fixture.plans.fetch("KitchenKit.xctestplan"))
+    plan["testTargets"].first["target"]["containerPath"] = "container:KitchenMemory.xcodeproj"
+    fixture.plans["KitchenKit.xctestplan"] = JSON.generate(plan)
     error = assert_contract_error { validate(fixture) }
-
-    assert_includes error.message, "must remain unhosted"
+    assert_includes error.message, "unhosted KitchenKit package tests"
   end
 
   def test_rejects_unexpected_shared_scheme
@@ -1028,13 +1041,13 @@ class CheckProjectStructureTest < Minitest::Test
 
   def test_rejects_framework_scheme_without_debug_package_build
     fixture = Fixture.new
-    fixture.schemes["KitchenKit.xcscheme"] = fixture.schemes.fetch("KitchenKit.xcscheme").sub(
+    fixture.schemes["KitchenKitCoverage.xcscheme"] = fixture.schemes.fetch("KitchenKitCoverage.xcscheme").sub(
       'TestAction buildConfiguration="Debug"', 'TestAction buildConfiguration="Testing"'
     )
 
     error = assert_contract_error { validate(fixture) }
 
-    assert_includes error.message, "KitchenKit TestAction must use Debug"
+    assert_includes error.message, "KitchenKitCoverage TestAction must use Debug"
   end
 
   def test_rejects_framework_plan_using_application_variable_expansion
@@ -1093,11 +1106,11 @@ class CheckProjectStructureTest < Minitest::Test
     assert_includes error.message, "KitchenMemory TestAction must use Testing"
   end
 
-  def test_requires_framework_tests_in_full_cloud_plan
+  def test_cloud_keeps_optimized_package_tests_outside_the_host_plan
     fixture = Fixture.new
-    local = JSON.parse(fixture.plans.fetch("KitchenMemory.xctestplan"))
+    package = JSON.parse(fixture.plans.fetch("KitchenKit.xctestplan"))
     cloud = JSON.parse(fixture.plans.fetch("KitchenMemoryCloud.xctestplan"))
-    cloud["testTargets"] = local.fetch("testTargets")
+    cloud["testTargets"].concat(package.fetch("testTargets"))
     fixture.plans["KitchenMemoryCloud.xctestplan"] = JSON.generate(cloud)
 
     error = assert_contract_error { validate(fixture) }
@@ -1136,7 +1149,7 @@ class CheckProjectStructureTest < Minitest::Test
 
   def test_rejects_redundant_scheme_testable_when_plan_owns_membership
     fixture = Fixture.new
-    fixture.schemes["KitchenKit.xcscheme"] = fixture.schemes.fetch("KitchenKit.xcscheme").sub(
+    fixture.schemes["KitchenKitCoverage.xcscheme"] = fixture.schemes.fetch("KitchenKitCoverage.xcscheme").sub(
       "</TestPlans>",
       <<~XML.chomp
         </TestPlans>
@@ -1145,7 +1158,7 @@ class CheckProjectStructureTest < Minitest::Test
             <BuildableReference
               BlueprintIdentifier="#{fixture.target_ids.fetch('KitchenKitTests')}"
               BlueprintName="KitchenKitTests"
-              ReferencedContainer="container:KitchenMemory.xcodeproj"/>
+              ReferencedContainer="container:KitchenKit"/>
           </TestableReference>
         </Testables>
       XML
@@ -1158,7 +1171,7 @@ class CheckProjectStructureTest < Minitest::Test
 
   def test_rejects_automatic_plan_creation_alongside_explicit_plan
     fixture = Fixture.new
-    fixture.schemes["KitchenKit.xcscheme"] = fixture.schemes.fetch("KitchenKit.xcscheme").sub(
+    fixture.schemes["KitchenKitCoverage.xcscheme"] = fixture.schemes.fetch("KitchenKitCoverage.xcscheme").sub(
       '<TestAction buildConfiguration="Debug">',
       '<TestAction buildConfiguration="Debug" shouldAutocreateTestPlan="YES">'
     )
@@ -1170,14 +1183,14 @@ class CheckProjectStructureTest < Minitest::Test
 
   def test_rejects_kitchenkit_profile_using_missing_release_configuration
     fixture = Fixture.new
-    fixture.schemes["KitchenKit.xcscheme"] = fixture.schemes.fetch("KitchenKit.xcscheme").sub(
+    fixture.schemes["KitchenKitCoverage.xcscheme"] = fixture.schemes.fetch("KitchenKitCoverage.xcscheme").sub(
       '<ProfileAction buildConfiguration="Production">',
       '<ProfileAction buildConfiguration="Release">'
     )
 
     error = assert_contract_error { validate(fixture) }
 
-    assert_includes error.message, "KitchenKit ProfileAction must use Production"
+    assert_includes error.message, "KitchenKitCoverage ProfileAction must use Production"
   end
 
   def test_rejects_runnable_product_in_kitchenkit_launch_action
@@ -1187,10 +1200,10 @@ class CheckProjectStructureTest < Minitest::Test
         <BuildableReference
           BlueprintIdentifier="#{fixture.target_ids.fetch('KitchenKit')}"
           BlueprintName="KitchenKit"
-          ReferencedContainer="container:KitchenMemory.xcodeproj"/>
+          ReferencedContainer="container:KitchenKit"/>
       </BuildableProductRunnable>
     RUNNABLE
-    fixture.schemes["KitchenKit.xcscheme"] = fixture.schemes.fetch("KitchenKit.xcscheme").sub(
+    fixture.schemes["KitchenKitCoverage.xcscheme"] = fixture.schemes.fetch("KitchenKitCoverage.xcscheme").sub(
       '<LaunchAction buildConfiguration="Debug">',
       %(<LaunchAction buildConfiguration="Debug">#{runnable})
     )

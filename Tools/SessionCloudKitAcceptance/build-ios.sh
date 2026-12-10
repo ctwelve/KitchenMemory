@@ -8,7 +8,7 @@ build_root="${KM_ACCEPTANCE_IOS_BUILD_ROOT:-/private/tmp/KitchenMemorySessionAcc
 derived_data="$build_root/DerivedData"
 app="$build_root/SessionCloudKitAcceptance.app"
 products="$derived_data/Build/Products/Develop-iphoneos"
-framework="$products/KitchenKit.framework"
+framework="$products/PackageFrameworks/KitchenKit.framework"
 numerics_shims="$derived_data/SourcePackages/checkouts/swift-numerics/Sources/_NumericsShims/include"
 product_app="$products/KitchenMemory.app"
 executable="$app/SessionCloudKitAcceptance"
@@ -19,7 +19,7 @@ xcodebuild build \
   -scheme KitchenMemory \
   -configuration Develop \
   -destination 'generic/platform=iOS' \
-  -derivedDataPath "$derived_data"
+  -derivedDataPath "$derived_data" ENABLE_TESTABILITY=YES
 
 if [[ ! -d "$framework" || ! -f "$product_app/embedded.mobileprovision" ]]; then
   echo "The signed Kitchen Memory iPhone Develop products were not produced." >&2
@@ -29,8 +29,6 @@ fi
 mkdir -p "$app/Frameworks"
 cp "$tool_directory/Info-iOS.plist" "$app/Info.plist"
 cp "$product_app/embedded.mobileprovision" "$app/embedded.mobileprovision"
-ditto "$products/PackageFrameworks/UndoKit.framework" "$app/Frameworks/UndoKit.framework"
-ditto "$framework" "$app/Frameworks/KitchenKit.framework"
 
 sdk="$(xcrun --sdk iphoneos --show-sdk-path)"
 xcrun --sdk iphoneos swiftc \
@@ -42,10 +40,9 @@ xcrun --sdk iphoneos swiftc \
   -I "$products" \
   -Xcc "-fmodule-map-file=$numerics_shims/module.modulemap" \
   -Xcc "-I$numerics_shims" \
-  -F "$products" \
+  -F "$products/PackageFrameworks" \
   -framework KitchenKit \
   -framework CoreData \
-  -F "$products/PackageFrameworks" \
   -Xlinker -rpath \
   -Xlinker '@executable_path/Frameworks' \
   "$tool_directory"/Sources/*.swift \
@@ -61,8 +58,7 @@ if [[ -z "$identity" ]]; then
   exit 1
 fi
 
-codesign --force --sign "$identity" --timestamp=none \
-  "$app/Frameworks/UndoKit.framework" "$app/Frameworks/KitchenKit.framework"
+bash "$tool_directory/../CloudKitSchema/embed-package.sh" "$products" "$app/Frameworks" "$app" "$identity"
 codesign --force --sign "$identity" --timestamp=none \
   --entitlements "$tool_directory/SessionCloudKitAcceptance-iOS.entitlements" \
   "$app"

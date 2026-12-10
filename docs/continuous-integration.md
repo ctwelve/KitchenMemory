@@ -14,26 +14,59 @@ sets the Xcode 27 and macOS/iOS 27 baseline.
 
 | Scheme and plan | Scheme build product | Plan test targets | Native destination |
 | --- | --- | --- | --- |
-| `KitchenKit` with `KitchenKit.xctestplan` | `KitchenKit` | `KitchenKitTests` | native macOS for canonical coverage; iOS as needed |
-| `KitchenMemory Release` with `KitchenMemoryCloud.xctestplan` | `KitchenMemory` | `KitchenKitTests`, `KitchenMemoryTests`, `KitchenMemoryUITests` | Cloud iOS or native macOS, `ProductionTesting` |
+| `KitchenKitCoverage` with `KitchenKit.xctestplan` | `KitchenKit` | `KitchenKitTests` | native macOS for canonical coverage, both platforms for optimized Cloud tests |
+| `KitchenMemory Release` with `KitchenMemoryCloud.xctestplan` | `KitchenMemory` | `KitchenMemoryTests`, `KitchenMemoryUITests` | Cloud iOS or native macOS, `ProductionTesting` |
 | `KitchenMemory` with `KitchenMemory.xctestplan` | `KitchenMemory` | `KitchenMemoryTests`, `KitchenMemoryUITests` (disabled) | iOS device, Simulator, or native macOS |
 
 Each shared scheme has one top-level product buildable; Xcode adds dependencies
 through ordinary resolution. Its selected plan is the sole owner of test-target
 membership: `KitchenKit.xctestplan` contains the unhosted framework target,
 the default local and GitHub plan runs hosted tests, and the
-Cloud release plan includes framework, hosted, and serial UI tests. Development
-application tests use `Testing`; the standalone `KitchenKit` Test action uses
+Cloud release plan includes hosted and serial UI tests. Development
+application tests use `Testing`; the standalone `KitchenKitCoverage` Test action uses
 `Debug`. `KitchenMemory Release` uses `ProductionTesting` for Test
 and `Production` for Archive. This explicit release scheme preserves ordinary
 local test settings while exercising optimized code in Cloud.
 
-`KitchenMemoryTests` resolves KitchenKit through its application bundle loader.
-Do not add KitchenKit to that hosted target's Link Binary With Libraries phase:
-this keeps the host responsible for the shared framework. Under the former
-automatic-merging configuration, a second link caused duplicate runtime types
-and failed optimized type checks. The unhosted
-`KitchenKitTests` target still links KitchenKit directly.
+`KitchenMemoryTests` and the app link the same dynamic KitchenKit product.
+The app embeds and signs that product. Hosted tests use its public API.
+The unhosted package suite also exercises internal implementation. Xcode
+builds package dependencies without test access in `ProductionTesting`.
+For each Cloud test platform, `ci_post_clone.sh` runs the complete unhosted
+suite first with the KitchenKitCoverage scheme, `ProductionTesting` and an
+explicit `ENABLE_TESTABILITY=YES` override. The override and temporary build
+products belong only to that invocation. Both native Mac and iOS Simulator
+are required. [The runner](../Tools/run-optimized-package-tests.sh) builds
+for testing, stages compiled resource bundles with the unsigned test frameworks
+and runs the tests without rebuilding. SwiftPM’s optimized resource accessor
+ignores the Debug bundle-path override. A failure stops the workflow before
+the hosted and UI suites.
+Archive actions use their own unmodified Production settings.
+
+### Private KitchenKit access
+
+GitHub Actions checks out KitchenMemory with its ordinary repository token.
+The [package checkout](../.github/actions/checkout-kitchenkit/action.yml)
+reads the exact KitchenKit commit from that tree, then checks out only
+`ctwelve/KitchenKit` at that revision using `KITCHENKIT_DEPLOY_KEY`. Neither
+checkout persists credentials. The Linux repository checks exercise this
+path on drafts without waiting for an Xcode runner. All native jobs use the
+same checkout. The decision and reporting jobs need only the parent.
+
+To rotate access, add a dedicated read-only SSH deploy key to KitchenKit.
+Set its private half as the KitchenMemory Actions repository secret
+`KITCHENKIT_DEPLOY_KEY`. Confirm the new key works in Repository contracts,
+then remove the previous deploy key. Keep private keys out of files tracked
+by Git, job logs and artifacts. Fork pull requests cannot receive the key.
+
+Xcode Cloud uses its own GitHub connection and the HTTPS URL in `.gitmodules`.
+In Xcode’s Report navigator, open Cloud, Control-click KitchenMemory and choose
+Manage Repositories. Under Additional, add `https://github.com/ctwelve/KitchenKit.git`.
+Grant the existing Xcode Cloud GitHub app access to KitchenKit if prompted.
+Check the post-clone log for the pinned checkout before accepting a Cloud build.
+See [Apple’s dependency setup](https://developer.apple.com/documentation/xcode/making-dependencies-available-to-xcode-cloud).
+
+### Test runner isolation
 
 Only the disposable `ProductionTesting` app disables hardened runtime, following
 [Apple's macOS Cloud test-runner workaround](https://developer.apple.com/xcode-cloud/release-notes/)
@@ -107,7 +140,7 @@ a draft must become review-ready and satisfy validation before merging. A skippe
 signing lane, failure, or cancellation cannot pass a full run. Diagnostics and
 validation evidence are retained for seven days.
 
-The workflow uses GitHub's `xcode-27` hosted image and explicitly selects
+Native jobs use GitHub's `xcode-27` hosted image and explicitly select
 `/Applications/Xcode_27.0.app`. The simulator is discovered from the installed
 runtimes, not pinned to a device UUID or model name. Package versions come from
 `Package.resolved`; each build job checks the reviewed software inventory
@@ -141,9 +174,10 @@ for the project's team. Do not use a distribution identity. The helper imports
 it only into a temporary keychain on a disposable GitHub-hosted runner, restores
 the original keychain search list, and removes it even after failure.
 
-Fork pull requests never receive this identity. Their unsigned checks can run,
-but the aggregate remains red until a maintainer reviews the change and runs it
-from an in-repository branch. No `pull_request_target` execution is used.
+Fork pull requests receive neither this identity nor private package access.
+Only jobs that need the parent alone can run. A maintainer must review the
+change and run it from an in-repository branch to qualify it. No
+`pull_request_target` execution is used.
 
 ### Branch cleanup
 
@@ -336,7 +370,7 @@ Tools/run-core-framework-coverage.sh
 ```
 
 The runner creates a unique evidence directory under `/private/tmp`, prints its
-location, runs the shared `KitchenKit` scheme and its explicit plan with
+location, runs the shared `KitchenKitCoverage` scheme and its explicit plan with
 explicit code coverage in `Debug`, and invokes the checker only after Xcode succeeds. This
 macOS result is the canonical exact line-coverage artifact for KitchenKit. It
 does not replace either app correctness lane or the separately selected UI
@@ -347,7 +381,7 @@ and retired low-level text/history APIs must fail access checking. This gate use
 neither `@testable` nor access-control overrides.
 
 The standalone plan supplies `PACKAGE_RESOURCE_BUNDLE_PATH=$(BUILT_PRODUCTS_DIR)`
-for UndoKit's generated Swift-package resource accessor. That accessor honors the
+for the KitchenKit and UndoKit Swift package resource accessors. That accessor honors the
 override only when the package is compiled with `DEBUG`; Xcode maps the custom
 `Testing` configuration to an optimized package build without that condition.
 Using `Debug` keeps the framework suite unhosted while locating the package's
@@ -362,11 +396,14 @@ To check an existing result bundle directly, pass it to:
 Tools/check-core-framework-coverage.sh /path/to/Tests.xcresult
 ```
 
-The script reads Xcode's integer covered and executable line counts rather than
-its rounded percentage. It prints evidence for KitchenKit and fails when the
-target or current source is missing, when even one executable line is uncovered,
-or when source, tests, project membership, or resolved dependencies changed
-after the bundle's recorded build start.
+Keep the adjacent clean DerivedData directory with the result bundle. The
+checker uses the Xcode compile log to verify each source and its target, then
+reads LLVM integer line counts in the linked dynamic product with the matching
+profile. Xcode's target summary can omit statically linked package sources.
+Every measured line must run, including those in both private targets.
+Missing targets, stale inputs or profiles, and changed project or package
+membership invalidate the evidence. The core lane also runs the two-process
+companion. The macOS build lane opens an exported ZIP and checks its JSON.
 
 The narrow Apple-runtime exceptions are `PersonalCloudStatusMonitor`,
 `CloudKitAccountChecker`, and `CloudKitKitchenOwnerIDResolver` under
@@ -382,7 +419,7 @@ so a source move cannot silently change the accounting.
 ### Deterministic property-test corpora
 
 Property tests load named entropy seeds from
-`KitchenKitTests/Support/PropertyTestSeeds.json`. Failure messages record
+`KitchenKit/Tests/Support/PropertyTestSeeds.json`. Failure messages record
 the seed and case number so a generated input can be replayed exactly. The test
 harness verifies catalog integrity, proves that changed seeds produce different
 raw and derived corpora, and pins a known-answer vector so an accidental generator
@@ -411,7 +448,7 @@ from current-topology assertions, not from local-link checks.
 
 ## Build settings baseline
 
-All five targets and all five configurations share a macOS/iOS 27.0 minimum.
+All three project targets and all five configurations share a macOS/iOS 27.0 minimum.
 This alpha compatibility decision is recorded in [ADR 0021](adr/0021-adopt-platform-27-during-alpha.md).
 
 The project checker rejects lower project defaults or divergent target overrides.
@@ -426,20 +463,16 @@ shown by Xcode 27 during this audit. Do not copy settings from Folio wholesale:
 KitchenMemory's Swift, multiplatform framework build has different
 requirements from Folio's Objective-C Suite installation.
 
-KitchenKit is an ordinary dynamic framework, embedded and signed in the app's
+KitchenKit is a dynamic package product, embedded and signed in the app's
 standard Frameworks directory. All project configurations explicitly set
 `MERGED_BINARY_TYPE = none`, and the project checker rejects automatic merging.
 The app uses its platform-standard Frameworks runpaths. The former `@loader_path/../ReexportedBinaries` workaround is removed;
 it applied to Xcode's automatic-merging development layout.
 
-One non-default header search path remains deliberate:
-
-- KitchenKit's `_NumericsShims` header search paths cover ordinary and Archive
-  package-checkout layouts. Removing them on 2026-09-24 reproduced `Unable to
-  resolve module dependency: '_NumericsShims'` during Xcode dependency scanning.
-  Retain them until both a clean normal build and an Archive build succeed
-  without them. SwiftPM pins and the ordinary-consumer interface check make
-  dependency-layout changes visible rather than silently accepting stale code.
+SwiftPM handles the transitive Numerics module map during normal builds and
+archives. Standalone scripts invoking `swiftc` directly locate the resolved
+headers and package products explicitly. Only the standalone signed tools
+copy the required frameworks and package resource bundles themselves.
 
 `Tools/StartupMeasurements/measure.py` sets `DYLD_FRAMEWORK_PATH` only for its
 local measurement subprocess. It is not a shipped app setting or CI environment.
@@ -469,10 +502,9 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
 
 ## SwiftLint
 
-SwiftLint is a pinned Swift package build-tool plugin attached to the application,
-KitchenKit, and test targets. Consequently, linting runs for the source
-files Xcode is already building, both locally and in Xcode Cloud. There is no
-separate cloud lint installation or script.
+SwiftLint is a pinned Swift package build-tool plugin attached to the native
+application and test targets. The independent package has no dependency on
+the app's build plugins.
 
 The root `.swiftlint.yml` is the development policy: violations retain their
 configured severities instead of being promoted globally. File length warns

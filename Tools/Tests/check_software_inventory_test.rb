@@ -162,4 +162,23 @@ class CheckSoftwareInventoryTest < Minitest::Test
 
     assert_includes error.message, "missing: another-package"
   end
+
+  def test_package_pin_must_match_checkout_inventory_and_app_dependencies
+    revision = "a" * 40
+    package = {
+      "SPDXID" => "SPDXRef-Package-KitchenKit", "versionInfo" => revision,
+      "downloadLocation" => "https://github.com/ctwelve/KitchenKit", "licenseDeclared" => "MIT",
+      "checksums" => [{"algorithm" => "SHA1", "checksumValue" => revision}]
+    }
+    pins = JSON.parse(RESOLVED).fetch("pins")
+    inputs = {
+      index_entry: "160000 #{revision} 0\tKitchenKit\n", checkout: revision,
+      inventory: {"packages" => [package]}, package_pins: pins, app_pins: pins
+    }
+    contract = KitchenMemory::SoftwareInventory
+    contract.validate_kitchenkit(**inputs)
+    {index_entry: "", checkout: "b" * 40, inventory: {"packages" => []}, app_pins: []}.each do |key, value|
+      assert_raises(contract::ContractError) { contract.validate_kitchenkit(**inputs.merge(key => value)) }
+    end
+  end
 end

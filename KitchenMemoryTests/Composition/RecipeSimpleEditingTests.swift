@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import Foundation
-@testable import KitchenKit
+import KitchenKit
 @testable import KitchenMemory
 import SwiftUI
 import XCTest
@@ -12,7 +12,7 @@ import XCTest
 final class RecipeSimpleEditingTests: XCTestCase {
   func testPrecisionBindingReconcilesImmediatelyAndIgnoresRemovedIdentities() throws {
     let salt = IngredientLineParser.parse("1 tsp salt")
-    let draft = RecipeEditingDraft(draft: RecipeDraft(title: "Soup", ingredientSections: [
+    let draft = try makeIngredientEditingDraft(RecipeDraft(title: "Soup", ingredientSections: [
       IngredientSection(ingredients: [salt]),
     ]))
     let editor = RecipeEditingModel(draft: draft)
@@ -33,7 +33,7 @@ final class RecipeSimpleEditingTests: XCTestCase {
   }
 
   func testTextUndoRestoresSectionIdentityAndModesShareTheDraft() throws {
-    let draft = RecipeEditingDraft(draft: RecipeDraft(title: "Soup"))
+    let draft = try makeIngredientEditingDraft(RecipeDraft(title: "Soup"))
     let editor = RecipeEditingModel(draft: draft)
     let input = draft.beginIngredientTextEditing()
     let paste = "# Sauce\n2 cups tomatoes\n"
@@ -56,4 +56,14 @@ final class RecipeSimpleEditingTests: XCTestCase {
     XCTAssertEqual(editor.session.ingredientText?.text, paste)
     XCTAssertIdentical(editor.draft, draft)
   }
+}
+
+/// Enter the same accepted editing state as a reviewed import, using the public authoring interface.
+@MainActor
+func makeIngredientEditingDraft(_ content: RecipeDraft) throws -> RecipeEditingDraft {
+  let drafts = try AppRuntime.testing(.init(library: .empty)).libraryModel.drafts
+  let candidate = RecipeImportOption(id: .init(blockIndex: 0, objectIndex: 0), draft: content, concerns: [])
+  let draft = try XCTUnwrap(drafts.review(candidate))
+  guard drafts.accept(draft.id) else { throw CocoaError(.fileWriteUnknown) }
+  return draft
 }

@@ -24,7 +24,7 @@ class CITest < Minitest::Test
 
   def test_core_has_exact_coverage_and_consumer_checks_after_tests
     jobs = commands('core')
-    assert_equal %w[test coverage interface], jobs.map(&:first)
+    assert_equal %w[test coverage companion interface], jobs.map(&:first)
     assert_includes jobs.first.last, 'test'
     refute_includes jobs.first.last, 'test-without-building'
     result = jobs.first.last[jobs.first.last.index('-resultBundlePath') + 1]
@@ -33,7 +33,33 @@ class CITest < Minitest::Test
     assert_equal result, jobs[1].last.last
   end
 
+  def test_cloud_runs_optimized_package_tests_for_each_platform_and_never_for_archive
+    script = File.expand_path('../../ci_scripts/ci_post_clone.sh', __dir__)
+    # Exercise the real branch selection without contacting Git, Xcode or user preferences.
+    stubs = <<~'SH'
+      git() { :; }
+      defaults() { :; }
+      mktemp() { echo /tmp/evidence; }
+      ruby() { :; }
+      sh() { echo "$*"; return "$XCODE_RESULT"; }
+      . "$0"
+    SH
+    run = lambda do |platform, action, result|
+      env = {'CI_PRODUCT_PLATFORM' => platform, 'CI_XCODEBUILD_ACTION' => action, 'XCODE_RESULT' => result.to_s}
+      Open3.capture3(env, 'sh', '-c', stubs, script)
+    end
+    %w[macOS iOS].each do |platform|
+      output, error, status = run.call(platform, 'build-for-testing', 0)
+      assert status.success?, error
+      assert_equal "Tools/run-optimized-package-tests.sh #{platform} /tmp/evidence", output.strip
+      refute run.call(platform, 'build-for-testing', 1).last.success?
+      assert_empty run.call(platform, 'archive', 0).first
+    end
+    assert_equal 2, run.call(nil, 'build-for-testing', 0).first.lines.size
+  end
+
   def test_daily_build_checks_production_without_archiving
+    assert_equal %w[production export], commands('mac-build').map(&:first)
     jobs = commands('ios-build')
     assert_equal %w[production], jobs.map(&:first)
     assert_includes jobs.last.last, 'Production'
@@ -42,6 +68,37 @@ class CITest < Minitest::Test
 
   def workflow(name)
     YAML.load_file(File.expand_path("../../.github/workflows/#{name}.yml", __dir__))
+  end
+
+  def test_only_package_consumers_receive_the_read_only_deploy_key
+    jobs = workflow('development').fetch('jobs')
+    assert_equal 'ubuntu-latest', jobs.fetch('repository').fetch('runs-on')
+    jobs.each do |name, job|
+      steps = job.fetch('steps')
+      checkout = steps.find { |step| step.fetch('uses', '').start_with?('actions/checkout@') }
+      assert_equal({'persist-credentials' => false}, checkout.fetch('with'))
+      package = steps.select { |step| step['uses'] == './.github/actions/checkout-kitchenkit' }
+      if %w[repository build core-tests ios-tests analysis mac-tests].include?(name)
+        assert_equal 1, package.size, name
+        assert_equal 1, steps.index(package.first), name
+        assert_equal({'deploy-key' => '${{ secrets.KITCHENKIT_DEPLOY_KEY }}'}, package.first.fetch('with'))
+      else
+        assert_empty package, name
+        refute_includes job.to_s, 'KITCHENKIT_DEPLOY_KEY'
+      end
+    end
+  end
+
+  def test_checkout_uses_the_parent_gitlink_and_limits_ssh_to_the_private_repository
+    action = YAML.load_file(File.expand_path('../../.github/actions/checkout-kitchenkit/action.yml', __dir__))
+    pin, fetch = action.fetch('runs').fetch('steps')
+    assert_includes pin.fetch('run'), 'git rev-parse --verify HEAD:KitchenKit'
+    assert_match(/\Aactions\/checkout@[0-9a-f]{40}\z/, fetch.fetch('uses'))
+    assert_equal({
+      'repository' => 'ctwelve/KitchenKit', 'path' => 'KitchenKit',
+      'ref' => '${{ steps.pin.outputs.revision }}', 'ssh-key' => '${{ inputs.deploy-key }}',
+      'persist-credentials' => false
+    }, fetch.fetch('with'))
   end
 
   def test_every_stack_base_and_merge_queue_receive_checks
