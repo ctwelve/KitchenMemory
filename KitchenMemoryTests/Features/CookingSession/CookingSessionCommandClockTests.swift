@@ -82,18 +82,9 @@ private final class CommandClockProbe: CookingSessionServing {
       sessionIDsByRecipe[recipeID, default: []].insert(sessionID)
     }
     return fixtureHistoryRead(
-      sessions: try sessions(),
+      sessions: projection.map { [.session($0)] } ?? [],
       sessionIDsByRecipe: sessionIDsByRecipe
     )
-  }
-
-  func sessions() throws -> [SessionProjectionResult] {
-    projection.map { [.session($0)] } ?? []
-  }
-
-  func sessions(for recipeID: Recipe.ID) throws -> [SessionProjectionResult] {
-    guard let projection, recipeIDBySessionID[projection.id] == recipeID else { return [] }
-    return [.session(projection)]
   }
 
   func unresolvedDeletionIDs(for sessionID: CookingSession.ID) throws -> [SessionDeletion.ID] {

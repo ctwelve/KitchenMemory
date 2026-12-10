@@ -276,8 +276,6 @@ private final class PhotoContinuationInterruption: CookingSessionServing {
   init(_ base: CookingSessions) { self.base = base }
 
   func history() throws -> CookingSessionHistoryRead { try base.history() }
-  func sessions() throws -> [SessionProjectionResult] { try base.sessions() }
-  func sessions(for recipeID: Recipe.ID) throws -> [SessionProjectionResult] { try base.sessions(for: recipeID) }
   func unresolvedDeletionIDs(for sessionID: CookingSession.ID) throws -> [SessionDeletion.ID] {
     try base.unresolvedDeletionIDs(for: sessionID)
   }

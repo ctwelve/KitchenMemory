@@ -119,6 +119,47 @@ struct RecipeSessionObservationTests {
     #expect(try peer.photoBytes(input.photo, sessionID: finished.id) == input.jpeg)
   }
 
+  @Test func restoredDraftRejectsADifferentJPEGAndCanUseTheVerifiedSessionPhotoLater() throws {
+    let fixture = try ObservationFixture()
+    defer { fixture.remove() }
+    let finished = try fixture.finishPhoto()
+    let selection = RecipeSessionObservationSelection(photos: [finished.input.photo.id])
+    let drafts = fixture.drafts()
+    let draft = try drafts.editFromFinishedSession(finished.projection.id, choosing: selection, using: fixture.sessions)
+    let reference = try #require(draft.finishedSessionReferences.first)
+    #expect(reference.photos.first?.jpeg == finished.input.jpeg)
+
+    let other = try SessionPhotoInput(jpeg: makeSessionPhotoJPEGFixture(red: 0))
+    try #require(other.photo.digest != finished.input.photo.digest)
+    let path = fixture.base.directory.appending(path: "Drafts.json")
+    let document = try String(contentsOf: path, encoding: .utf8)
+    let encoder = JSONEncoder()
+    let retained = try #require(String(bytes: try encoder.encode(finished.input.jpeg), encoding: .utf8))
+    let mismatched = try #require(String(bytes: try encoder.encode(other.jpeg), encoding: .utf8))
+    try #require(document.contains(retained))
+    try document.replacingOccurrences(of: retained, with: mismatched).write(to: path, atomically: true, encoding: .utf8)
+
+    let reopened = fixture.drafts()
+    let restored = try #require(reopened.drafts.first)
+    let restoredPhoto = try #require(restored.finishedSessionReferences.first?.photos.first)
+    #expect(restoredPhoto.photo == finished.input.photo)
+    #expect(restoredPhoto.jpeg == other.jpeg)
+
+    let store = FileRecipeEditingStore(url: path)
+    try store.save(store.load())
+    #expect(fixture.drafts().drafts.first?.finishedSessionReferences.first?.photos.first?.jpeg == other.jpeg)
+
+    let (peer, _) = try fixture.observationPeer(for: finished.projection.id)
+    #expect(try restoredPhoto.resolvedJPEG(in: finished.projection.id, using: peer) == nil)
+    #expect(throws: RecipeSessionObservationError.photoBytesUnavailable) {
+      try reopened.incorporateSessionPhoto(restoredPhoto.id, from: reference.id, in: restored.id, using: peer)
+    }
+    _ = try peer.attachPhotos([finished.input], intention: finished.intention)
+    #expect(try restoredPhoto.resolvedJPEG(in: finished.projection.id, using: peer) == finished.input.jpeg)
+    _ = try reopened.incorporateSessionPhoto(restoredPhoto.id, from: reference.id, in: restored.id, using: peer)
+    #expect(restored.session.media?.first?.imageData == finished.input.jpeg)
+  }
+
   @Test func missingCookedRevisionNeverFallsBackToTheCurrentRevisionOrSnapshot() throws {
     let fixture = try ObservationFixture()
     defer { fixture.remove() }
