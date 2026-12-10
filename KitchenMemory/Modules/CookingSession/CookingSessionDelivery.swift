@@ -218,7 +218,7 @@ final class CookingSessionDelivery {
         }
         persistCommands()
       } catch let error as CookingSessionLogicError {
-        if case .start = pending, [.recipeNotFound, .recipeRevisionNotFound].contains(error) {
+        if case .start = pending, error.canRetrySessionStart {
           // Retained-root lookup has already succeeded. These failures prove
           // admission never attempted a write, even after a parked Start was retried.
           outbox.retireHead()

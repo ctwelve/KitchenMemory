@@ -42,6 +42,54 @@ struct SessionComponentWorkingRatioTests {
     #expect(try fixture.recipes.recipe(id: fixture.parent.id)?.revision.components == fixture.links)
   }
 
+  @Test func replacingOneNestedRatioPreservesEveryOtherOccurrenceAcrossBothStarts() throws {
+    let fixture = try Fixture(includeNested: true)
+    let nestedLink = try #require(fixture.nestedLink)
+    let original = fixture.choices() + [
+      .init(path: [fixture.links[0].id, nestedLink.id], multiplier: .init(numerator: 5)),
+      .init(path: [fixture.links[1].id, nestedLink.id], multiplier: .init(numerator: 4)),
+    ]
+    let replacement = RecipeComponentWorkingRatio(path: original[2].path, multiplier: .init(numerator: 7))
+    let ratios = RecipeComponentWorkingRatio.merging(original, with: [replacement])
+    let time = Date(timeIntervalSince1970: 1_000)
+    let recipeSessionID = CookingSession.ID()
+    let planSessionID = CookingSession.ID()
+    let plan = try fixture.plans.create(
+      id: .init(), selection: .init(recipeID: fixture.parent.id, revisionID: fixture.parent.revision.id)
+    )
+
+    _ = try fixture.cooking.start(fixture.intention(id: recipeSessionID, time: time, choices: ratios))
+    let linked = try fixture.plans.startCooking(
+      plan.id, sessionID: planSessionID, startedAt: time,
+      componentWorkingRatios: ratios, expectedSelection: .init(plan: plan)
+    )
+
+    #expect(linked.sessionIDs == [planSessionID])
+    let expected = [3, 21, 2, 8].map { RationalQuantity(numerator: $0) }
+    for id in [recipeSessionID, planSessionID] {
+      guard case let .session(cook)? = try fixture.cooking.session(id: id) else {
+        Issue.record("Each route must capture the complete execution snapshot")
+        continue
+      }
+      #expect(cook.snapshot.components.map(\.relativeScale) == expected)
+    }
+  }
+
+  @Test func onlyMissingContentWithoutATerminalGraphIssueMakesStartWait() {
+    let path = [RecipeComponentLink.ID()]
+    let missing = RecipeComponentIssue.unavailable(path: path, recipe: .init(), revision: .init())
+    let scaleRequired = RecipeComponentIssue.workingScaleRequired(path: path)
+    #expect(RecipeComponentError.invalidGraph([scaleRequired, missing]).canRetrySessionStart)
+    #expect(!RecipeComponentError.invalidGraph([scaleRequired]).canRetrySessionStart)
+    #expect(!RecipeComponentError.invalidGraph([missing, .invalidLink(path: path)]).canRetrySessionStart)
+    #expect(!RecipeComponentError.invalidGraph([]).canRetrySessionStart)
+    #expect(!RecipeComponentError.workingScalesRequired([]).canRetrySessionStart)
+    #expect(CookingSessionLogicError.recipeNotFound.canRetrySessionStart)
+    #expect(CookingSessionLogicError.recipeRevisionNotFound.canRetrySessionStart)
+    #expect(!CookingSessionLogicError.recipeReadFailed.canRetrySessionStart)
+    #expect(!CookingSessionLogicError.sessionWriteFailed.canRetrySessionStart)
+  }
+
   @Test func anInvalidOrForeignWorkingChoiceCannotPublishASession() throws {
     let fixture = try Fixture()
     let id = CookingSession.ID()
@@ -52,11 +100,22 @@ struct SessionComponentWorkingRatioTests {
     let undefined = RecipeComponentWorkingRatio(
       path: [fixture.links[0].id], multiplier: .init(numerator: 1, denominator: 0)
     )
+    let plan = try fixture.plans.create(
+      id: .init(), selection: .init(recipeID: fixture.parent.id, revisionID: fixture.parent.revision.id)
+    )
+    let plannedID = CookingSession.ID()
+    let operationID = PlannedCookOperation.ID()
     for proposed in [choices + [foreign], choices + [choices[0]], [zero, choices[1]], [undefined, choices[1]]] {
       #expect(throws: CookingSessionLogicError.invalidIntention) {
         try fixture.cooking.start(fixture.intention(id: id, time: time, choices: proposed))
       }
+      #expect(throws: CookingSessionLogicError.invalidIntention) {
+        try fixture.plans.startCooking(plan.id, sessionID: plannedID, operationID: operationID,
+          startedAt: time, componentWorkingRatios: proposed, expectedSelection: .init(plan: plan))
+      }
       #expect(try fixture.cooking.session(id: id) == nil)
+      #expect(try fixture.cooking.session(id: plannedID) == nil)
+      #expect(try fixture.plans.plan(id: plan.id)?.sessionLinks.isEmpty == true)
     }
     guard case .accepted = try fixture.cooking.start(fixture.intention(id: id, time: time, choices: choices)) else {
       Issue.record("Correcting an invalid choice should admit the same unpublished Start")
@@ -131,8 +190,9 @@ private extension SessionComponentWorkingRatioTests {
     let plans: PlannedCooks
     let parent: StoredRecipe
     let links: [RecipeComponentLink]
+    let nestedLink: RecipeComponentLink?
 
-    init() throws {
+    init(includeNested: Bool = false) throws {
       let container = try KitchenMemorySchema.makeContainer(inMemory: true)
       recipes = CoreDataRecipeRepository(modelContainer: container)
       cooking = CookingSessions(kitchenID: kitchen.id, recipeRepository: recipes,
@@ -147,9 +207,19 @@ private extension SessionComponentWorkingRatioTests {
         originalText: "4 carrots", quantity: .init(kind: .exact, lowerBound: .init(numerator: 4)),
         ingredientText: "carrots"
       )
+      let nestedLinks: [RecipeComponentLink]
+      if includeNested {
+        let spice = try library.create(from: .init(title: "Spice"))
+        let pin = RecipeComponentLink(recipeID: spice.id, revisionID: spice.revision.id,
+                                     quantity: .init(originalText: "Season to taste"))
+        nestedLinks = [pin]
+      } else {
+        nestedLinks = []
+      }
+      nestedLink = nestedLinks.first
       let component = try library.create(from: .init(
         title: "Sauce", recipeYield: .init(quantity: amount, unitText: "cup", originalText: "1 cup"),
-        ingredientSections: [.init(ingredients: [ingredient])]
+        ingredientSections: [.init(ingredients: [ingredient])], components: nestedLinks
       ))
       links = (0..<2).map { _ in
         RecipeComponentLink(recipeID: component.id, revisionID: component.revision.id,

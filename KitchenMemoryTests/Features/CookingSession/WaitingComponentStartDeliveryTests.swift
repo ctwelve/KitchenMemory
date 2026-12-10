@@ -22,6 +22,7 @@ final class WaitingComponentStartDeliveryTests: XCTestCase {
     let waiting = fixture.makeStart(ratio: ratio, at: startedAt)
     XCTAssertFalse(model.submitCommand { waiting })
     XCTAssertNil(try fixture.cooking.session(id: waiting.sessionID))
+    XCTAssertTrue(model.pendingCommands.isEmpty)
 
     let relaunched = fixture.loadPresentation()
     XCTAssertEqual(relaunched.currentSessionID, unrelated.id)
@@ -43,8 +44,70 @@ final class WaitingComponentStartDeliveryTests: XCTestCase {
     XCTAssertEqual(accepted.id, waiting.sessionID)
     XCTAssertEqual(accepted.startedAt, startedAt)
     XCTAssertEqual(accepted.snapshot.components.map(\.relativeScale), [ratio])
-    XCTAssertEqual(try fixture.evidence.evidence(id: waiting.sessionID)?.roots.count, 1)
+    let evidence = try XCTUnwrap(fixture.evidence.evidence(id: waiting.sessionID))
+    XCTAssertEqual(evidence.roots.map(\.recipeRevisionID), [fixture.parent.revision.id])
     XCTAssertEqual(try fixture.cooking.sessions(for: fixture.parent.id).count, 1)
+  }
+
+  func testExplicitRetryRetiresWaitingStartEvenWhenNavigationIsVetoed() throws {
+    let defaults = try makeTestUserDefaults(suiteNamePrefix: #function).defaults
+    let fixture = try Fixture(defaults: defaults)
+    let waiting = fixture.makeStart(ratio: .init(numerator: 2), at: Date(timeIntervalSince1970: 1_000))
+    XCTAssertFalse(fixture.loadPresentation().submitCommand { waiting })
+
+    let navigation = RecipeLibraryNavigation()
+    let destination = RecipeLibraryNavigation.Destination.editor(UUID())
+    XCTAssertTrue(navigation.move(to: destination))
+    navigation.prepareToLeaveEditor = { false }
+    let reopened = fixture.loadPresentation(navigation: navigation)
+    XCTAssertEqual(reopened.issue, .waitingComponentStart(waiting.sessionID))
+    try fixture.receiveComponent()
+
+    reopened.retryCurrentIssue()
+
+    XCTAssertEqual(navigation.destination, destination)
+    XCTAssertTrue(reopened.delivery.waitingComponentStarts.isEmpty)
+    XCTAssertTrue(reopened.pendingCommands.isEmpty)
+    XCTAssertNil(fixture.loadPresentation().issue)
+    reopened.retryCurrentIssue()
+    XCTAssertEqual(try fixture.evidence.evidence(id: waiting.sessionID)?.roots.count, 1)
+  }
+
+  func testResetRetiresDirectStartScalePrompt() throws {
+    let defaults = try makeTestUserDefaults(suiteNamePrefix: #function).defaults
+    let fixture = try Fixture(defaults: defaults)
+    try fixture.receiveComponent()
+    let model = fixture.loadPresentation()
+    XCTAssertFalse(model.start(from: fixture.parent))
+    let prompt = try XCTUnwrap(model.componentStart)
+
+    model.resetAfterKitchenReset()
+    model.startWithComponentScales(prompt, scales: [.init(path: [fixture.link.id], multiplier: .init(numerator: 2))])
+
+    XCTAssertNil(try fixture.cooking.session(id: prompt.command.sessionID))
+    XCTAssertTrue(model.pendingCommands.isEmpty)
+  }
+
+  func testUncertainStartWriteRemainsOrderedAcrossRelaunch() throws {
+    let defaults = try makeTestUserDefaults(suiteNamePrefix: #function).defaults
+    let fixture = try Fixture(defaults: defaults)
+    try fixture.receiveComponent()
+    let service = NavigationRetryService(base: fixture.cooking)
+    service.refusesStart = true
+    let command = fixture.makeStart(ratio: .init(numerator: 2), at: Date(timeIntervalSince1970: 1_000))
+    XCTAssertFalse(fixture.loadPresentation(service: service).submitCommand { command })
+
+    let reopened = fixture.loadPresentation(service: service)
+    XCTAssertEqual(reopened.pendingCommands, [command])
+    XCTAssertTrue(reopened.delivery.waitingComponentStarts.isEmpty)
+    XCTAssertFalse(reopened.start(from: fixture.other))
+    XCTAssertEqual(reopened.pendingCommands, [command])
+
+    service.refusesStart = false
+    reopened.retryCurrentIssue()
+    XCTAssertTrue(reopened.pendingCommands.isEmpty)
+    XCTAssertEqual(reopened.currentSessionID, command.sessionID)
+    XCTAssertEqual(try fixture.evidence.evidence(id: command.sessionID)?.roots.count, 1)
   }
 
   func testDeletedParentRemainsCancelableAndCannotBlockAnotherCookAfterRetry() throws {
@@ -129,9 +192,12 @@ private extension WaitingComponentStartDeliveryTests {
       try syncContext.save()
     }
 
-    func loadPresentation() -> CookingSessionPresentationModel {
-      let model = CookingSessionPresentationModel(sessions: cooking,
-        store: DefaultsCookingSessionPresentationStore(defaults: defaults))
+    func loadPresentation(
+      navigation: RecipeLibraryNavigation = RecipeLibraryNavigation(),
+      service: (any CookingSessionServing)? = nil
+    ) -> CookingSessionPresentationModel {
+      let model = CookingSessionPresentationModel(sessions: service ?? cooking,
+        store: DefaultsCookingSessionPresentationStore(defaults: defaults), navigation: navigation)
       model.loadIfNeeded()
       return model
     }

@@ -29,16 +29,9 @@ extension CookingSessionPresentationModel {
     isShowingIssue = false
     _ = submitCommand {
       .start(sessionID: sessionID, recipeID: recipeID, revisionID: revisionID, startedAt: date,
-             workingRatios: mergeComponentScales(prior, scales))
+             workingRatios: RecipeComponentWorkingRatio.merging(prior, with: scales))
     }
   }
-}
-
-func mergeComponentScales(
-  _ previous: [RecipeComponentWorkingRatio]?, _ additions: [RecipeComponentWorkingRatio]
-) -> [RecipeComponentWorkingRatio] {
-  let replaced = Set(additions.map(\.path))
-  return (previous ?? []).filter { !replaced.contains($0.path) } + additions
 }
 
 struct CookingSessionComponentScaleSheet: View {

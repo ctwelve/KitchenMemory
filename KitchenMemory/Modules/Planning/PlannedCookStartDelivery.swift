@@ -47,7 +47,7 @@ final class PlannedCookStartDelivery {
     guard var intention = pending[prompt.planID], intention == prompt.intention else {
       throw PlannedCookStartDeliveryError.stalePrompt
     }
-    intention.workingRatios = mergeComponentScales(intention.workingRatios, ratios)
+    intention.workingRatios = RecipeComponentWorkingRatio.merging(intention.workingRatios, with: ratios)
     pending[prompt.planID] = intention
     try store.save(pending)
     return try deliver(intention, for: prompt.planID, pending: pending)

@@ -91,11 +91,40 @@ struct RecipeComponentTests {
     #expect(fixture.library.resolveComponents(in: stew.revision).issues == [label])
     let sessions = CookingSessions(kitchenID: fixture.kitchen.id, recipeRepository: fixture.repository,
       sessionRepository: CoreDataCookingSessionRepository(modelContainer: fixture.container))
-    #expect(throws: RecipeComponentError.invalidGraph([label])) {
-      try sessions.start(.init(sessionID: .init(), recipeID: stew.id, recipeRevisionID: stew.revision.id,
-                               startedAt: Date()))
+    let direct = StartCookingSessionIntention(
+      sessionID: .init(), recipeID: stew.id, recipeRevisionID: stew.revision.id, startedAt: Date()
+    )
+    let plannedSessionID = CookingSession.ID()
+    let operationID = PlannedCookOperation.ID()
+    let selection = PlannedCookStartSelection(plan: try #require(try plans.plan(id: planID)))
+    let startPlanned = {
+      try plans.startCooking(planID, sessionID: plannedSessionID, operationID: operationID,
+                             startedAt: direct.startedAt, expectedSelection: selection)
     }
-    #expect(throws: RecipeComponentError.invalidGraph([label])) { try plans.startCooking(planID) }
+    let attempts: [() throws -> Void] = [{ _ = try sessions.start(direct) }, { _ = try startPlanned() }]
+    for start in attempts {
+      do {
+        try start()
+        Issue.record("Missing pinned content must prevent Start")
+      } catch let error as RecipeComponentError {
+        #expect(error == .invalidGraph([label]))
+        #expect(error.canRetrySessionStart)
+      }
+    }
+    #expect(try sessions.session(id: direct.sessionID) == nil)
+    #expect(try sessions.session(id: plannedSessionID) == nil)
+    #expect(try plans.plan(id: planID)?.sessionLinks.isEmpty == true)
+
+    try fixture.repository.save(recipe: spice.recipe, revision: spice.revision)
+
+    guard case .accepted = try sessions.start(direct) else {
+      Issue.record("Arrival of the pinned revision must admit the same direct Start")
+      return
+    }
+    let linked = try startPlanned()
+    #expect(linked.sessionIDs == [plannedSessionID])
+    #expect(try sessions.session(id: plannedSessionID) != nil)
+    #expect(try startPlanned() == linked)
   }
 
   @Test func incompatibleAuthoredUnitsNeedAnExplicitOccurrenceScaleAndSurviveCanonicalRoundTrip() throws {
