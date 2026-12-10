@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import Foundation
-import KitchenKit
+@testable import KitchenKit
 import CoreData
 @testable import KitchenMemory
 import XCTest
@@ -14,12 +14,12 @@ final class LocalCookingWorkScopeTests: XCTestCase {
     let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: root) }
-    let container = try KitchenMemorySchema.makeContainer(inMemory: false,
-      storeURL: root.appending(path: "Library.store"))
-    let localURL = try XCTUnwrap(container.persistentStoreCoordinator.persistentStores.first?.url)
-    // A description does not open CloudKit or change the existing store's metadata.
-    let cloud = NSPersistentStoreDescription(url: localURL)
-    cloud.cloudKitContainerOptions = NSPersistentCloudKitContainerOptions(containerIdentifier: "iCloud.scope-regression")
+    // Inspect both launch configurations without opening the person's default library.
+    let local = try KitchenMemorySchema.makeConfiguration(
+      inMemory: false, storeURL: nil, synchronization: .localOnly)
+    let cloud = try KitchenMemorySchema.makeConfiguration(
+      inMemory: false, storeURL: nil, synchronization: .personalCloud(containerIdentifier: "iCloud.scope-regression"))
+    let localURL = try XCTUnwrap(local.url)
     let cloudURL = try XCTUnwrap(cloud.url)
     XCTAssertEqual(localURL, cloudURL, "Transport changes do not select a different library file")
     let owner = KitchenOwner.ID(rawValue: "test-owner")

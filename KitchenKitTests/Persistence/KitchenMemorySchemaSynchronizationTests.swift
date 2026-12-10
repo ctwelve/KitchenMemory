@@ -514,7 +514,8 @@ final class KitchenMemorySchemaSynchronizationTests: XCTestCase {
       context.rollback()
     }
     let reopened = try KitchenMemorySchema.makeContainer(storeURL: fixture.storeURL)
-    try assertFixtureGraph(CoreDataRecipeRepository(modelContainer: reopened), fixture: fixture, title: "Interrupted Soup")
+    try assertFixtureGraph(CoreDataRecipeRepository(modelContainer: reopened),
+      fixture: fixture, title: "Interrupted Soup")
   }
 
   private func assertFixtureGraph(
