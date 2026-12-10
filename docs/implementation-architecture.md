@@ -243,7 +243,7 @@ required. Session repository transactions preserve the complete V3 append
 boundaries and delegate product meaning to the evidence projector.
 
 The store's current schema is `KitchenMemoryV1`. KitchenKit compiles the
-[versioned Xcode model](../KitchenKit/Modules/Persistence/KitchenMemory.xcdatamodeld)
+[versioned Xcode model](../KitchenKit/Resources/Persistence/KitchenMemory.xcdatamodeld)
 into `KitchenMemory.momd`. The app and both schema tools call
 [`KitchenMemorySchema.loadModel()`](../KitchenKit/Interface/Persistence/KitchenMemorySchema.swift)
 to load the framework resource and apply the model's marked UUID and binary

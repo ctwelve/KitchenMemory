@@ -159,7 +159,7 @@ module KitchenMemory
         end
       end.uniq
       errors.concat(compare("KitchenKit responsibilities", table_values(architecture, "KitchenKit responsibilities"), responsibilities))
-      model = File.join(root, "KitchenKit/Modules/Persistence/KitchenMemory.xcdatamodeld")
+      model = File.join(root, "KitchenKit/Resources/Persistence/KitchenMemory.xcdatamodeld")
       current = REXML::Document.new(File.read(File.join(model, ".xccurrentversion")))
       selected = REXML::XPath.first(current, "/plist/dict/key[.='_XCCurrentVersionName']/following-sibling::string[1]")&.text
       contents = File.join(model, selected.to_s, "contents")

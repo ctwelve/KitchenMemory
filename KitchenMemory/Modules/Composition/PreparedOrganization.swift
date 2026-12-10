@@ -13,9 +13,8 @@ struct PreparedOrganization {
 
   init(plan: AppLaunchPlan, ownerID: KitchenOwner.ID, preferences: any KitchenPreferencesStoring,
        kitchenID: Kitchen.ID, container: NSPersistentContainer) throws {
-    let storeID = plan.store.isInMemory ? "in-memory"
-      : try LocalCookingWorkScope.storeIdentity(
-        for: container.persistentStoreCoordinator.persistentStores.compactMap(\.url))
+    let storeID = try LocalCookingWorkScope.storeIdentity(
+      for: container, inMemory: plan.store.isInMemory)
     let scope = ownerID.rawValue + "." + storeID
     let defaults: UserDefaults
     if plan.store.isInMemory {

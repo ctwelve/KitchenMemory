@@ -145,10 +145,8 @@ private func prepareCookingPresentation(
   let localWorkRoot = plan.store.isInMemory
     ? FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     : URL.applicationSupportDirectory
-  let storeID = try plan.store.isInMemory
-    ? "in-memory"
-    : LocalCookingWorkScope.storeIdentity(
-        for: core.modelContainer.persistentStoreCoordinator.persistentStores.compactMap(\.url))
+  let storeID = try LocalCookingWorkScope.storeIdentity(
+    for: core.modelContainer, inMemory: plan.store.isInMemory)
   let scope = LocalCookingWorkScope(
     ownerID: core.ownerID, storeID: storeID, kitchenID: core.kitchenID, baseURL: localWorkRoot)
   let plannedStarts = PlannedCookStartDelivery(service: core.plannedCooks,

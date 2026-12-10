@@ -25,14 +25,13 @@ final class LocalCookingWorkScopeTests: XCTestCase {
     local.url = root.appending(path: defaultURL.lastPathComponent)
     cloud.url = root.appending(path: try XCTUnwrap(cloud.url).lastPathComponent)
     let container = try KitchenMemorySchema.loadContainer(description: local)
-    let localURL = try XCTUnwrap(container.persistentStoreCoordinator.persistentStores.first?.url)
     let cloudURL = try XCTUnwrap(cloud.url)
     let owner = KitchenOwner.ID(rawValue: "test-owner")
     let kitchen = Kitchen.ID()
     let first = try LocalCookingWorkScope(ownerID: owner,
       storeID: LocalCookingWorkScope.storeIdentity(for: [cloudURL]), kitchenID: kitchen, baseURL: root)
     let second = try LocalCookingWorkScope(ownerID: owner,
-      storeID: LocalCookingWorkScope.storeIdentity(for: [localURL]), kitchenID: kitchen, baseURL: root)
+      storeID: LocalCookingWorkScope.storeIdentity(for: container, inMemory: false), kitchenID: kitchen, baseURL: root)
     XCTAssertEqual(first.photoDirectory, second.photoDirectory)
     XCTAssertEqual(first.plannedStartFile, second.plannedStartFile)
     XCTAssertEqual(first.defaultsNamespace, second.defaultsNamespace)
@@ -45,9 +44,8 @@ final class LocalCookingWorkScopeTests: XCTestCase {
     XCTAssertTrue(openTimers(at: first.timerFile).timers.isEmpty)
     let another = try KitchenMemorySchema.makeContainer(inMemory: false,
       storeURL: root.appending(path: "Other.store"))
-    XCTAssertNotEqual(try LocalCookingWorkScope.storeIdentity(for: [localURL]),
-      try LocalCookingWorkScope.storeIdentity(
-        for: another.persistentStoreCoordinator.persistentStores.compactMap(\.url)))
+    XCTAssertNotEqual(try LocalCookingWorkScope.storeIdentity(for: container, inMemory: false),
+      try LocalCookingWorkScope.storeIdentity(for: another, inMemory: false))
   }
 
   func testOwnerStoreAndKitchenIsolateLocalTimerFilesAcrossReopenAndReset() throws {

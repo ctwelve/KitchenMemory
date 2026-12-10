@@ -102,7 +102,7 @@ class DocumentationContractTest < Minitest::Test
     paths = %w[docs/implementation-architecture.md docs/localization-architecture.md
       docs/continuous-integration.md KitchenMemory.xcodeproj/project.pbxproj
       Configurations/LocalizationContract.json]
-    paths.concat(Dir.chdir(ROOT) { Dir.glob("KitchenKit/Modules/Persistence/*.xcdatamodeld/{.xccurrentversion,*.xcdatamodel/contents}") })
+    paths.concat(Dir.chdir(ROOT) { Dir.glob("KitchenKit/Resources/Persistence/*.xcdatamodeld/{.xccurrentversion,*.xcdatamodel/contents}") })
     paths.concat(Dir.glob(File.join(ROOT, "*.xctestplan")).map { |path| path.delete_prefix(ROOT + "/") })
     paths.concat(Dir.glob(File.join(ROOT, "KitchenMemory.xcodeproj/xcshareddata/xcschemes/*.xcscheme")).map { |path| path.delete_prefix(ROOT + "/") })
     files = paths.to_h { |path| [path, File.read(File.join(ROOT, path))] }
@@ -129,7 +129,7 @@ class DocumentationContractTest < Minitest::Test
   def test_target_and_schema_changes_need_documentation
     with_topology do |root, docs|
       mutate(root, "KitchenMemory.xcodeproj/project.pbxproj") { |text| text.sub("name = KitchenKit;", "name = NewCore;") }
-      mutate(root, "KitchenKit/Modules/Persistence/KitchenMemory.xcdatamodeld/.xccurrentversion") do |text|
+      mutate(root, "KitchenKit/Resources/Persistence/KitchenMemory.xcdatamodeld/.xccurrentversion") do |text|
         text.sub(/KitchenMemoryV\d+\.xcdatamodel/, "KitchenMemoryV999.xcdatamodel")
       end
       errors = Contract.topology_errors(root, docs)
