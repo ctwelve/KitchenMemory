@@ -18,6 +18,7 @@ live at fixed Git commits below; recheck their evidence before renewed adoption.
 
 - Localization — [language study and review rubric](global-language-expansion.md), [qualification](../localization-expansion-qualification.md) and [sign-off](https://github.com/ctwelve/KitchenMemory/issues/205).
 - Managed storage: [CloudKit schema evolution](cloudkit-production-schema-evolution.md), [Cooking Session reconciliation facts](managed-cloudkit-session-reconciliation.md). These retain platform constraints and uncompleted service experiments.
+- Import delivery — [request identity, replay and first Save](import-request-identity.md).
 - Acquisition ([planning #196](https://github.com/ctwelve/KitchenMemory/issues/196)): [photographs and scans](recipe-photo-and-scan-acquisition.md), [privacy-preserving AI assistance](privacy-preserving-ai-assistance.md).
 - Portability ([planning #194](https://github.com/ctwelve/KitchenMemory/issues/194)): [Recipe documents and Kitchen archives](recipe-and-kitchen-interchange.md).
 - Future assistance: [allergen awareness and substitution](allergen-awareness-and-substitution.md). This remains a research recommendation; no safety or medical capability is authorized.
