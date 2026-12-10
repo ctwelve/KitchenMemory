@@ -86,6 +86,92 @@ final class CookingTimersTests: XCTestCase {
     XCTAssertEqual(alerts.desired, [CookingTimerAlertRequest(id: timerID, deadline: origin.addingTimeInterval(70))])
   }
 
+  func testFailedWriteLeavesCountdownAndAlertUntilTheChangeIsAccepted() async throws {
+    let origin = Date(timeIntervalSince1970: 1_900_000_000)
+    let store = TimerStorageProbe()
+    let alerts = TimerAlertProbe()
+    alerts.permitted = true
+    let timers = CookingTimers(store: store, alerts: alerts, clock: { origin })
+    let timer = try XCTUnwrap(timers.start(name: "Bread", duration: 60,
+      sessionID: UUID(), instructionID: nil, now: origin))
+    await timers.refreshAlerts()
+
+    var persistedAtRemoval: CookingTimer.Status?
+    let pauseTime = origin.addingTimeInterval(20)
+    alerts.onRemove = { persistedAtRemoval = (try? store.load())?.first?.status(at: pauseTime) }
+    store.refusesWrites = true
+    XCTAssertFalse(timers.pause(timer, now: pauseTime))
+    XCTAssertTrue(timers.storageFailed)
+    XCTAssertEqual(timers.timers.first?.status(at: pauseTime), .running(40))
+    XCTAssertNil(persistedAtRemoval)
+    XCTAssertEqual(alerts.desired, [CookingTimerAlertRequest(id: timer, deadline: origin.addingTimeInterval(60))])
+
+    store.refusesWrites = false
+    XCTAssertTrue(timers.pause(timer, now: pauseTime))
+    XCTAssertFalse(timers.storageFailed)
+    XCTAssertEqual(persistedAtRemoval, .paused(40))
+    await timers.refreshAlerts()
+    XCTAssertEqual(alerts.desired, [])
+  }
+
+  func testSchedulingFailureRetainsAcceptedTimerAndReopenSkipsExpiredAlert() async throws {
+    let origin = Date(timeIntervalSince1970: 1_900_000_000)
+    let store = VolatileCookingTimerStore()
+    let alerts = TimerAlertProbe()
+    alerts.permitted = true
+    alerts.rejectsScheduling = true
+    let timers = CookingTimers(store: store, alerts: alerts, clock: { origin })
+    let timer = try XCTUnwrap(timers.start(name: "Bread", duration: 60,
+      sessionID: UUID(), instructionID: nil, now: origin))
+    await timers.refreshAlerts()
+    XCTAssertTrue(timers.alertFailed)
+    XCTAssertEqual(try store.load().map(\.id), [timer])
+    XCTAssertEqual(timers.timers.first?.status(at: origin), .running(60))
+
+    alerts.rejectsScheduling = false
+    await timers.refreshAlerts()
+    XCTAssertFalse(timers.alertFailed)
+    XCTAssertEqual(alerts.desired, [CookingTimerAlertRequest(id: timer, deadline: origin.addingTimeInterval(60))])
+
+    let reopened = CookingTimers(store: store, alerts: alerts, clock: { origin.addingTimeInterval(61) })
+    await reopened.refreshAlerts()
+    XCTAssertEqual(reopened.timers.first?.status(at: origin.addingTimeInterval(61)), .elapsed(1))
+    XCTAssertEqual(alerts.desired, [])
+  }
+
+  func testHostedFinishAppliesOnlyExplicitTimerChoice() throws {
+    for choice in [CookingTimerFinishChoice.keepRunning, .cancelRunning] {
+      let app = try AppRuntime.testing(.init(library: .empty))
+      let recipe = try app.libraryModel.library.create(from: .init(title: "Soup", ingredientLines: []))
+      let model = app.sessionModel
+      model.loadIfNeeded()
+      XCTAssertTrue(model.start(from: recipe))
+      let session = try XCTUnwrap(model.currentSession)
+      let origin = Date(timeIntervalSince1970: 1_900_000_000)
+      let timers = app.cookingTimers
+      let active = try XCTUnwrap(timers.start(name: "Active", duration: 90, sessionID: session.id.rawValue,
+        instructionID: nil, now: origin))
+      let paused = try XCTUnwrap(timers.start(name: "Paused", duration: 90, sessionID: session.id.rawValue,
+        instructionID: nil, now: origin))
+      XCTAssertTrue(timers.pause(paused, now: origin))
+      let elapsed = try XCTUnwrap(timers.start(name: "Elapsed", duration: 10, sessionID: session.id.rawValue,
+        instructionID: nil, now: origin))
+      let unrelated = try XCTUnwrap(timers.start(name: "Other", duration: 90, sessionID: UUID(),
+        instructionID: nil, now: origin))
+
+      choice.finish(sessionID: session.id.rawValue, timers: timers, now: origin.addingTimeInterval(15)) {
+        XCTAssertTrue(model.finishCurrentSession())
+      }
+
+      guard case let .session(finished)? = try app.cookingSessions.session(id: session.id) else {
+        return XCTFail("Expected the accepted Finished Session")
+      }
+      XCTAssertEqual(finished.lifecycle, .finished)
+      let remaining = Set(timers.timers.map(\.id))
+      XCTAssertEqual(remaining, choice == .keepRunning ? [active, paused, elapsed, unrelated] : [paused, elapsed, unrelated])
+    }
+  }
+
   func testLocalFinishCancellationLeavesPausedElapsedAndOtherSessionTimersAlone() throws {
     let origin = Date(timeIntervalSince1970: 1_900_000_000)
     let timers = CookingTimers(store: VolatileCookingTimerStore(), alerts: InertCookingTimerAlerts())
@@ -163,9 +249,29 @@ private final class TimerAlertProbe: CookingTimerAlerting {
   var permitted = false
   var desired: [CookingTimerAlertRequest]?
   var removed: Set<UUID> = []
+  var rejectsScheduling = false
+  var onRemove: (() -> Void)?
 
   func access() async -> CookingTimerAlertAccess { permitted ? .available : .denied }
   func requestAccess() async throws { permitted = true }
-  func reconcile(_ desired: [CookingTimerAlertRequest], now: Date) async throws { self.desired = desired }
-  func remove(_ ids: Set<UUID>) { removed.formUnion(ids) }
+  func reconcile(_ desired: [CookingTimerAlertRequest], now: Date) async throws {
+    if rejectsScheduling { throw CocoaError(.featureUnsupported) }
+    self.desired = desired
+  }
+  func remove(_ ids: Set<UUID>) {
+    removed.formUnion(ids)
+    onRemove?()
+  }
+}
+
+@MainActor
+private final class TimerStorageProbe: CookingTimerStoring {
+  var refusesWrites = false
+  private var timers: [CookingTimer] = []
+
+  func load() throws -> [CookingTimer] { timers }
+  func save(_ timers: [CookingTimer]) throws {
+    if refusesWrites { throw CocoaError(.fileWriteUnknown) }
+    self.timers = timers
+  }
 }
