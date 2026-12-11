@@ -18,7 +18,7 @@
                BlueprintIdentifier = "KitchenKit"
                BuildableName = "KitchenKit"
                BlueprintName = "KitchenKit"
-               ReferencedContainer = "container:KitchenKit">
+               ReferencedContainer = "container:../../.build/SourcePackages/checkouts/KitchenKit">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -59,7 +59,7 @@
             BlueprintIdentifier = "KitchenKit"
             BuildableName = "KitchenKit"
             BlueprintName = "KitchenKit"
-            ReferencedContainer = "container:KitchenKit">
+            ReferencedContainer = "container:../../.build/SourcePackages/checkouts/KitchenKit">
          </BuildableReference>
       </MacroExpansion>
    </ProfileAction>

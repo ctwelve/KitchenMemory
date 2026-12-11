@@ -6,6 +6,7 @@
 # SPDX-License-Identifier: MIT
 
 require "json"
+require_relative "kitchenkit-package"
 require "rexml/document"
 
 module KitchenMemory
@@ -375,7 +376,7 @@ module KitchenMemory
       sources = Dir.glob(File.join(root, "KitchenMemory/**/*.swift")).to_h { |path| [path, File.read(path)] }
       errors.concat(source_errors(sources, catalogs.fetch("Localizable").fetch("strings"), contract.fetch("retainedKeys"), contract.fetch("literalExceptions")))
       errors.concat(default_name_errors(sources))
-      framework_paths = Dir.glob(File.join(root, "KitchenKit/**/*"))
+      framework_paths = Dir.glob(File.join(root, KitchenKitPackage::PATH, "**/*"))
       framework_sources = framework_paths.grep(/\.swift\z/).to_h { |path| [path, File.read(path)] }
       errors.concat(framework_errors(framework_sources, framework_paths))
       errors

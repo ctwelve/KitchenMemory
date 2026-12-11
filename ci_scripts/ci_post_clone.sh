@@ -8,10 +8,7 @@ set -eu
 
 repository_path=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 
-# The linked package and its tests are pinned by the parent commit.
-git -C "$repository_path" submodule update --init -- KitchenKit
-
-# Share the same repository contracts with local checks and GitHub Actions.
+# Resolve the locked Swift package for the source contracts and standalone tests.
 ruby "$repository_path/Tools/check-repository.rb"
 
 # The host plan cannot enable test access in an optimized package dependency.

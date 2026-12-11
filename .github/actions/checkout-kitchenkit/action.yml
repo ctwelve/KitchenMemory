@@ -14,13 +14,14 @@ runs:
       id: pin
       shell: bash
       run: |
-        revision=$(git rev-parse --verify HEAD:KitchenKit)
+        revision=$(ruby Tools/kitchenkit-package.rb --revision)
         [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
         echo "revision=$revision" >> "$GITHUB_OUTPUT"
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: ctwelve/KitchenKit
-        path: KitchenKit
+        path: .build/SourcePackages/checkouts/KitchenKit
+        fetch-depth: 0
         ref: ${{ steps.pin.outputs.revision }}
         ssh-key: ${{ inputs.deploy-key }}
         persist-credentials: false

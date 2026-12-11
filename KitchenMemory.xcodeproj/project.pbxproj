@@ -51,8 +51,6 @@
 		A1C4E7AD302A63B900E2C0DB /* KitchenMemoryTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KitchenMemoryTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1C4E7B7302A63B900E2C0DB /* KitchenMemoryUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KitchenMemoryUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1C9B48130429B4600F1F13D /* KitchenMemory.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = KitchenMemory.xctestplan; sourceTree = "<group>"; };
-		A1F62A8E30434D9C0005E9A5 /* KitchenKit.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = KitchenKit.xctestplan; sourceTree = "<group>"; };
-		D34700000000000000000003 /* KitchenKit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = KitchenKit; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -147,8 +145,6 @@
 				A1C9B48130429B4600F1F13D /* KitchenMemory.xctestplan */,
 				A1C4E7B0302A63B900E2C0DB /* KitchenMemoryTests */,
 				A1C4E7BA302A63B900E2C0DB /* KitchenMemoryUITests */,
-				D34700000000000000000003 /* KitchenKit */,
-				A1F62A8E30434D9C0005E9A5 /* KitchenKit.xctestplan */,
 				A1C4E79F302A63B800E2C0DB /* Products */,
 			);
 			sourceTree = "<group>";
@@ -296,7 +292,7 @@
 			mainGroup = A1C4E795302A63B800E2C0DB;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				D34700000000000000000001 /* XCLocalSwiftPackageReference "KitchenKit" */,
+				D34700000000000000000001 /* XCRemoteSwiftPackageReference "KitchenKit" */,
 				A12691A8302E7ECF004E6195 /* XCRemoteSwiftPackageReference "SwiftLintPlugins" */,
 				A18D21B7303D644B00009405 /* XCRemoteSwiftPackageReference "Defaults" */,
 				D30000000000000000000004 /* XCRemoteSwiftPackageReference "swift-collections" */,
@@ -1320,13 +1316,6 @@
 		};
 /* End XCConfigurationList section */
 
-/* Begin XCLocalSwiftPackageReference section */
-		D34700000000000000000001 /* XCLocalSwiftPackageReference "KitchenKit" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = KitchenKit;
-		};
-/* End XCLocalSwiftPackageReference section */
-
 /* Begin XCRemoteSwiftPackageReference section */
 		A11537F03086CA4400A44573 /* XCRemoteSwiftPackageReference "UndoKit" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -1360,6 +1349,14 @@
 				minimumVersion = 1.7.0;
 			};
 		};
+		D34700000000000000000001 /* XCRemoteSwiftPackageReference "KitchenKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/ctwelve/KitchenKit.git";
+			requirement = {
+				kind = revision;
+				revision = a7e84f43931236f7d51f5b6cf507f2c5db4cd779;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -1380,12 +1377,12 @@
 		};
 		D34700000000000000000002 /* KitchenKit */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = D34700000000000000000001 /* XCLocalSwiftPackageReference "KitchenKit" */;
+			package = D34700000000000000000001 /* XCRemoteSwiftPackageReference "KitchenKit" */;
 			productName = KitchenKit;
 		};
 		D34700000000000000000005 /* KitchenKit */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = D34700000000000000000001 /* XCLocalSwiftPackageReference "KitchenKit" */;
+			package = D34700000000000000000001 /* XCRemoteSwiftPackageReference "KitchenKit" */;
 			productName = KitchenKit;
 		};
 		E23600000000000000000003 /* UndoKit */ = {

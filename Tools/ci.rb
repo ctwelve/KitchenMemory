@@ -8,6 +8,7 @@ require 'fileutils'
 require 'json'
 require 'open3'
 require 'rbconfig'
+require_relative 'kitchenkit-package'
 
 module KitchenMemory
   module CI
@@ -34,7 +35,8 @@ module KitchenMemory
       framework = lane == 'core'
       scheme = framework ? 'KitchenKitCoverage' : 'KitchenMemory'
       derived = File.join(output, 'DerivedData')
-      common = ['xcodebuild', '-project', 'KitchenMemory.xcodeproj', '-scheme', scheme,
+      container = framework ? ['-workspace', KitchenKitPackage::WORKSPACE] : ['-project', 'KitchenMemory.xcodeproj']
+      common = ['xcodebuild', *container, '-scheme', scheme, '-scmProvider', 'system',
                 '-destination', destination, '-derivedDataPath', derived,
                 '-onlyUsePackageVersionsFromResolvedFile', '-skipPackagePluginValidation', '-skipMacroValidation']
       if lane.end_with?('-analyze')
@@ -70,10 +72,20 @@ module KitchenMemory
         # executed lines. Keep both in one fresh result bundle.
         jobs = [['test', testing + ['test', '-resultBundlePath', result] + signing]]
         jobs << ['coverage', ['sh', 'Tools/check-core-framework-coverage.sh', result]]
-        jobs << ['companion', ['bash', 'KitchenKit/Examples/verify-client.sh']]
+        jobs << ['companion', ['bash', File.join(KitchenKitPackage::PATH, 'Examples/verify-client.sh')]]
         jobs << ['interface', [RbConfig.ruby, 'Tools/check-ingredient-authoring-interface.rb', File.join(derived, 'Build/Products/Debug')]]
       end
       jobs
+    end
+
+    # Let system Git serve only the private package from the verified Actions
+    # checkout. No credentials are retained or forwarded to Xcode or its plugins.
+    def package_environment
+      {
+        'GIT_CONFIG_COUNT' => '1',
+        'GIT_CONFIG_KEY_0' => "url.file://#{File.expand_path(KitchenKitPackage::PATH)}/.git.insteadOf",
+        'GIT_CONFIG_VALUE_0' => KitchenKitPackage::URL
+      }
     end
 
     def run(jobs, output)
@@ -82,7 +94,7 @@ module KitchenMemory
         File.open(log, 'w') do |file|
           file.sync = true
           file.puts(command.inspect)
-          Open3.popen2e(*command) do |input, stream, waiter|
+          Open3.popen2e(package_environment, *command) do |input, stream, waiter|
             input.close
             stream.each_line { |line| print line; file.write(line) }
             raise "#{name} failed; see #{log}" unless waiter.value.success?

@@ -6,7 +6,7 @@ Copyright © 2026 the Kitchen Memory contributors.
 SPDX-License-Identifier: MIT
 -->
 
-The [structured editor commands](../KitchenKit/Interface/Logic/RecipeDraftHistoryCommand.swift)
+The [structured editor commands](https://github.com/ctwelve/KitchenKit/blob/main/Interface/Logic/RecipeDraftHistoryCommand.swift)
 cover ingredients, alternatives, interpretation, instructions, equipment, yield,
 claims and component links. [Photo edits](recipe-media.md#structured-photo-history)
 use the same timeline.

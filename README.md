@@ -98,8 +98,8 @@ vulnerability reporting.
 
 Current source requires [Xcode 27 and macOS or iOS/iPadOS 27](docs/adr/0021-adopt-platform-27-during-alpha.md).
 Building requires read access to the private [KitchenKit package](https://github.com/ctwelve/KitchenKit).
-Clone with `--recurse-submodules` or run `git submodule update --init -- KitchenKit`
-after checkout. Repeat the update when the pinned revision changes.
+Clone KitchenMemory normally. Xcode resolves the private Swift package at the
+revision in the project and `Package.resolved` using your GitHub access.
 Open `KitchenMemory.xcodeproj` in Xcode. Run the **KitchenMemory** scheme on
 an iPhone, iPad, iOS Simulator, or My Mac destination. Development builds use
 separate app sandboxes and `iCloud.net.ctwelve.dev.KitchenMemory`; the Production

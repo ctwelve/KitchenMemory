@@ -26,7 +26,7 @@ remains separate from [consumer qualification](history.md#completed-feature-chec
 
 Drafts, Planning and Smart Folders register separate typed operations and
 pending files in the same session. For the shared Recipe and Session codec,
-[`RecipeOrganizationHistoryChange`](../KitchenKit/Interface/Persistence/RecipeOrganizationHistoryRepository.swift)
+[`RecipeOrganizationHistoryChange`](https://github.com/ctwelve/KitchenKit/blob/main/Interface/Persistence/RecipeOrganizationHistoryRepository.swift)
 reads the original single Folder shape and the following explicit versions.
 
 | Version | Change |

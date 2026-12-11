@@ -279,7 +279,7 @@ class CheckProjectStructureTest < Minitest::Test
         if policy[:variable_expansion_target]
           target_name = policy[:variable_expansion_target]
           default_options["targetForVariableExpansion"] = {
-            "containerPath" => target_name == "KitchenKitTests" ? "container:KitchenKit" : "container:KitchenMemory.xcodeproj",
+            "containerPath" => target_name == "KitchenKitTests" ? KitchenMemory::KitchenKitPackage::CONTAINER : "container:KitchenMemory.xcodeproj",
             "identifier" => @target_ids.fetch(target_name),
             "name" => target_name
           }
@@ -299,7 +299,7 @@ class CheckProjectStructureTest < Minitest::Test
           "testTargets" => target_names.map do |target_name|
             entry = {
               "target" => {
-                "containerPath" => target_name == "KitchenKitTests" ? "container:KitchenKit" : "container:KitchenMemory.xcodeproj",
+                "containerPath" => target_name == "KitchenKitTests" ? KitchenMemory::KitchenKitPackage::CONTAINER : "container:KitchenMemory.xcodeproj",
                 "identifier" => @target_ids.fetch(target_name),
                 "name" => target_name
               }
@@ -327,7 +327,7 @@ class CheckProjectStructureTest < Minitest::Test
                          <BuildableReference
                            BlueprintIdentifier="#{@target_ids.fetch(product)}"
                            BlueprintName="#{product}"
-                           ReferencedContainer="container:#{product == "KitchenKit" ? "KitchenKit" : "KitchenMemory.xcodeproj"}"/>
+                           ReferencedContainer="#{product == "KitchenKit" ? KitchenMemory::KitchenKitPackage::CONTAINER : "container:KitchenMemory.xcodeproj"}"/>
                        </BuildableProductRunnable>
                      RUNNABLE
                    else
@@ -347,7 +347,7 @@ class CheckProjectStructureTest < Minitest::Test
                   <BuildableReference
                     BlueprintIdentifier="#{@target_ids.fetch(product)}"
                     BlueprintName="#{product}"
-                    ReferencedContainer="container:#{product == "KitchenKit" ? "KitchenKit" : "KitchenMemory.xcodeproj"}"/>
+                    ReferencedContainer="#{product == "KitchenKit" ? KitchenMemory::KitchenKitPackage::CONTAINER : "container:KitchenMemory.xcodeproj"}"/>
                 </BuildActionEntry>
               </BuildActionEntries>
             </BuildAction>
@@ -633,16 +633,18 @@ class CheckProjectStructureTest < Minitest::Test
     assert_includes error.message, "project Debug must set MERGED_BINARY_TYPE to none"
   end
 
-  def test_host_and_tests_must_link_the_local_package
+  def test_host_and_tests_must_link_the_locked_remote_package
     contract = KitchenMemory::ProjectStructure
     project = File.read(File.expand_path("../../KitchenMemory.xcodeproj/project.pbxproj", __dir__))
-    contract.validate_package_linkage(project)
+    revision = KitchenMemory::KitchenKitPackage.revision
+    contract.validate_package_linkage(project, revision)
     without_links = project.gsub("KitchenKit in Frameworks */ = {isa = PBXBuildFile; productRef",
                                  "KitchenKit in Frameworks */ = {isa = PBXBuildFile; fileRef")
-    error = assert_contract_error { contract.validate_package_linkage(without_links) }
+    error = assert_contract_error { contract.validate_package_linkage(without_links, revision) }
     assert_includes error.message, "declare and link one product"
-    assert_contract_error { contract.validate_package_linkage(project.sub("relativePath = KitchenKit;",
-                                                                          "relativePath = Other;")) }
+    assert_contract_error { contract.validate_package_linkage(project, "0" * 40) }
+    assert_contract_error { contract.validate_package_linkage(project.sub("kind = revision;", "kind = branch;"), revision) }
+    assert_contract_error { contract.validate_package_linkage(project.sub("ctwelve/KitchenKit.git", "other/KitchenKit.git"), revision) }
   end
 
   def test_rejects_duplicate_kitchenkit_link_in_hosted_tests
@@ -1158,7 +1160,7 @@ class CheckProjectStructureTest < Minitest::Test
             <BuildableReference
               BlueprintIdentifier="#{fixture.target_ids.fetch('KitchenKitTests')}"
               BlueprintName="KitchenKitTests"
-              ReferencedContainer="container:KitchenKit"/>
+              ReferencedContainer="container:../../.build/SourcePackages/checkouts/KitchenKit"/>
           </TestableReference>
         </Testables>
       XML
@@ -1200,7 +1202,7 @@ class CheckProjectStructureTest < Minitest::Test
         <BuildableReference
           BlueprintIdentifier="#{fixture.target_ids.fetch('KitchenKit')}"
           BlueprintName="KitchenKit"
-          ReferencedContainer="container:KitchenKit"/>
+          ReferencedContainer="container:../../.build/SourcePackages/checkouts/KitchenKit"/>
       </BuildableProductRunnable>
     RUNNABLE
     fixture.schemes["KitchenKitCoverage.xcscheme"] = fixture.schemes.fetch("KitchenKitCoverage.xcscheme").sub(

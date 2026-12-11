@@ -13,7 +13,7 @@ records supply evidence, not current instructions; the live GitHub issue graph
 owns implementation scope and prerequisites.
 
 Repository documentation owns architecture, product contracts, policy, and
-history. The existing [KitchenKit](../../KitchenKit/KitchenKit.docc/KitchenKit.md)
+history. The existing [KitchenKit](https://github.com/ctwelve/KitchenKit/blob/main/KitchenKit.docc/KitchenKit.md)
 and [application](../../KitchenMemory/Documentation.docc/Documentation.md) DocC
 catalogs explain actual symbols, ownership, and code entry points. Keep those
 small newcomer guides complementary to repository docs.

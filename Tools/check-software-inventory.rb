@@ -6,7 +6,7 @@
 # SPDX-License-Identifier: MIT
 
 require "json"
-require "open3"
+require_relative "kitchenkit-package"
 require_relative "check-release-version"
 
 module KitchenMemory
@@ -66,6 +66,7 @@ module KitchenMemory
 
       pins = resolved.fetch("pins")
       pins_by_identity = pins.to_h { |pin| [pin.fetch("identity"), pin] }
+      raise ContractError, "duplicate package in Package.resolved" unless pins_by_identity.size == pins.size
       assert_exact_set(
         "resolved package identities",
         inventory_by_identity.keys,
@@ -75,7 +76,8 @@ module KitchenMemory
       pins_by_identity.each do |identity, pin|
         package = inventory_by_identity.fetch(identity)
         state = pin.fetch("state")
-        assert_equal("#{identity} version", package["versionInfo"], state.fetch("version"))
+        version = identity == "kitchenkit" ? KitchenKitPackage.revision(pins) : state.fetch("version")
+        assert_equal("#{identity} version", package["versionInfo"], version)
         assert_equal("#{identity} source", package["downloadLocation"], pin.fetch("location"))
         checksum = package.fetch("checksums").find { |entry| entry["algorithm"] == "SHA1" }
         raise ContractError, "#{identity} must record its resolved revision as SHA1" unless checksum
@@ -95,17 +97,12 @@ module KitchenMemory
       raise ContractError, error.message
     end
 
-    def validate_kitchenkit(index_entry:, checkout:, inventory:, package_pins:, app_pins:)
-      revision = index_entry[/\A160000 ([0-9a-f]{40}) 0\tKitchenKit$/, 1]
-      raise ContractError, "KitchenKit must be a pinned submodule" unless revision
-
+    def validate_kitchenkit(checkout:, inventory:, package_pins:, app_pins:)
+      revision = KitchenKitPackage.revision(app_pins)
       assert_equal("KitchenKit checkout", checkout, revision)
-      package = inventory.fetch("packages").find { |item| item["SPDXID"] == "SPDXRef-Package-KitchenKit" }
+      package = inventory.fetch("packages").find { |item| resolved_identity(item) == "kitchenkit" }
       raise ContractError, "missing KitchenKit package in the SBOM" unless package
 
-      assert_equal("KitchenKit version", package["versionInfo"], revision)
-      assert_equal("KitchenKit source", package["downloadLocation"], "https://github.com/ctwelve/KitchenKit")
-      assert_equal("KitchenKit checksum", package["checksums"], [{"algorithm" => "SHA1", "checksumValue" => revision}])
       assert_equal("KitchenKit license", package["licenseDeclared"], "MIT")
       assert_equal("KitchenKit dependency pins outside the app graph", package_pins - app_pins, [])
     end
@@ -138,14 +135,7 @@ end
 
 if __FILE__ == $PROGRAM_NAME
   root = File.expand_path("..", __dir__)
-  resolved_path = File.join(
-    root,
-    "KitchenMemory.xcodeproj",
-    "project.xcworkspace",
-    "xcshareddata",
-    "swiftpm",
-    "Package.resolved"
-  )
+  resolved_path = File.join(root, KitchenMemory::KitchenKitPackage::LOCK)
 
   begin
     result = KitchenMemory::SoftwareInventory.validate(
@@ -153,14 +143,10 @@ if __FILE__ == $PROGRAM_NAME
       sbom_contents: File.read(File.join(root, "SBOM.spdx.json")),
       project_contents: File.read(File.join(root, "KitchenMemory.xcodeproj", "project.pbxproj"))
     )
-    entry, status = Open3.capture2("git", "-C", root, "ls-files", "--stage", "--", "KitchenKit")
-    abort "Cannot read KitchenKit gitlink" unless status.success?
-    checkout, status = Open3.capture2("git", "-C", File.join(root, "KitchenKit"), "rev-parse", "HEAD")
-    abort "Initialize the KitchenKit submodule first" unless status.success?
     KitchenMemory::SoftwareInventory.validate_kitchenkit(
-      index_entry: entry, checkout: checkout.strip,
+      checkout: KitchenMemory::KitchenKitPackage.checkout,
       inventory: JSON.parse(File.read(File.join(root, "SBOM.spdx.json"))),
-      package_pins: JSON.parse(File.read(File.join(root, "KitchenKit/Package.resolved"))).fetch("pins"),
+      package_pins: JSON.parse(File.read(File.join(root, KitchenMemory::KitchenKitPackage::PATH, "Package.resolved"))).fetch("pins"),
       app_pins: JSON.parse(File.read(resolved_path)).fetch("pins")
     )
     puts "Validated Kitchen Memory #{result[:marketing_version]} software inventory: " \

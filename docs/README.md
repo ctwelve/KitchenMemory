@@ -17,7 +17,7 @@ dependencies. The root [README](../README.md) covers the published alpha and dow
 | --- | --- |
 | Understand the product | [Product brief](product-brief.md), then [doctrine](product-doctrine.md) |
 | Name or change concepts | [Domain vocabulary](../CONTEXT.md), [domain architecture](domain-architecture.md), relevant [decisions](adr/README.md) |
-| Find code ownership | [Implementation architecture](implementation-architecture.md), then the [KitchenKit](../KitchenKit/KitchenKit.docc/KitchenKit.md) or [app](../KitchenMemory/Documentation.docc/Documentation.md) DocC guide |
+| Find code ownership | [Implementation architecture](implementation-architecture.md), then the [KitchenKit](https://github.com/ctwelve/KitchenKit/blob/main/KitchenKit.docc/KitchenKit.md) or [app](../KitchenMemory/Documentation.docc/Documentation.md) DocC guide |
 | Build or validate | [CI and test contract](continuous-integration.md); [Xcode agent workflow](agents/xcode.md) for signed native tests; [Tools](../Tools/README.md) for repository verification and scoped development utilities |
 | Prepare or publish a release | [Release engineering](release-engineering.md), [preparation loop](release-preparation.md) |
 | Maintain these docs | [Routing and validation contract](documentation-maintenance.md) |

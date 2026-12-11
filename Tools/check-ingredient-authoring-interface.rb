@@ -5,6 +5,7 @@
 
 require 'open3'
 require 'tmpdir'
+require_relative 'kitchenkit-package'
 require 'json'
 
 abort 'Usage: ruby Tools/check-ingredient-authoring-interface.rb <macOS build products>' unless ARGV.length == 1
@@ -65,7 +66,8 @@ Dir.mktmpdir('KitchenMemoryIngredientInterface') do |directory|
     next if File.basename(path).match?(/\A(?:KitchenKit|KitchenDocuments|KitchenMemory|UndoKit)/)
     File.symlink(path, File.join(isolated, File.basename(path)))
   end
-  domain = Dir[File.expand_path('../KitchenKit/{Interface,Modules}/Domain/*.swift', __dir__)]
+  checkout = File.join(KitchenMemory::KitchenKitPackage::ROOT, KitchenMemory::KitchenKitPackage::PATH)
+  domain = Dir[File.join(checkout, '{Interface,Modules}/Domain/*.swift')]
   abort 'No domain sources found' if domain.empty?
   domain_command = command[0...-1].dup
   domain_command[domain_command.index('-I') + 1] = isolated

@@ -36,7 +36,7 @@
       "name": "KitchenKit",
       "SPDXID": "SPDXRef-Package-KitchenKit",
       "versionInfo": "a7e84f43931236f7d51f5b6cf507f2c5db4cd779",
-      "downloadLocation": "https://github.com/ctwelve/KitchenKit",
+      "downloadLocation": "https://github.com/ctwelve/KitchenKit.git",
       "filesAnalyzed": false,
       "checksums": [
         {
@@ -53,6 +53,11 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:github/ctwelve/KitchenKit@a7e84f43931236f7d51f5b6cf507f2c5db4cd779"
+        },
+        {
+          "referenceCategory": "OTHER",
+          "referenceType": "resolved-package-identity",
+          "referenceLocator": "kitchenkit"
         }
       ]
     },

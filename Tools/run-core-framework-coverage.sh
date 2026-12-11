@@ -12,7 +12,7 @@ if [ "$#" -ne 0 ]; then
 fi
 
 SCRIPT_DIRECTORY=$(CDPATH= cd "$(dirname "$0")" && pwd)
-PROJECT_ROOT=$(dirname "$SCRIPT_DIRECTORY")
+ruby "$SCRIPT_DIRECTORY/kitchenkit-package.rb" --resolve
 COVERAGE_RUN_DIRECTORY=$(mktemp -d "/private/tmp/KitchenMemoryCoreCoverage.XXXXXX")
 DERIVED_DATA_PATH="$COVERAGE_RUN_DIRECTORY/DerivedData"
 RESULT_BUNDLE="$COVERAGE_RUN_DIRECTORY/Tests.xcresult"
@@ -23,7 +23,7 @@ DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}
 export DEVELOPER_DIR
 
 xcodebuild test \
-  -project "$PROJECT_ROOT/KitchenMemory.xcodeproj" \
+  -workspace "$SCRIPT_DIRECTORY/PackageTests/KitchenKitCoverage.xcworkspace" -onlyUsePackageVersionsFromResolvedFile \
   -scheme KitchenKitCoverage \
   -destination 'platform=macOS' \
   -derivedDataPath "$DERIVED_DATA_PATH" \

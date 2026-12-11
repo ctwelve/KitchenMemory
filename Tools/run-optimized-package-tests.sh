@@ -5,6 +5,7 @@
 
 set -eu
 cd "$(dirname "$0")/.."
+ruby Tools/kitchenkit-package.rb --resolve
 build=${2:?Supply disposable DerivedData for the unhosted tests}
 case "$1" in
   macOS)
@@ -21,7 +22,7 @@ case "$1" in
 esac
 
 package_action() {
-  xcodebuild "$1" -project KitchenMemory.xcodeproj -scheme KitchenKitCoverage \
+  xcodebuild "$1" -workspace Tools/PackageTests/KitchenKitCoverage.xcworkspace -scheme KitchenKitCoverage \
     -testPlan KitchenKit -configuration ProductionTesting -destination "$destination" \
     -derivedDataPath "$build" -onlyUsePackageVersionsFromResolvedFile \
     -skipPackagePluginValidation -skipMacroValidation -parallel-testing-enabled NO \
