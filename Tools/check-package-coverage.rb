@@ -6,6 +6,7 @@
 
 require "json"
 require "open3"
+require_relative "kitchenkit-package"
 
 # xccov can attribute static Swift package targets to the test bundle or
 # omit them altogether. Read the coverage map of the linked dynamic product.
@@ -22,7 +23,8 @@ end
 check(ARGV.size == 1, "supply the Tests.xcresult path")
 result = File.expand_path(ARGV.first)
 root = File.expand_path("..", __dir__)
-Dir.chdir(root)
+# Compare the compiler's KitchenKit-relative paths with the exact source checkout.
+Dir.chdir(File.dirname(File.join(root, KitchenMemory::KitchenKitPackage::PATH)))
 adapters = %w[
   KitchenKit/Interface/Persistence/Cloud/PersonalCloudStatusMonitor.swift
   KitchenKit/Interface/Persistence/Cloud/CloudKitAccountChecker.swift
@@ -34,10 +36,12 @@ check(File.readable?(result), "unreadable result bundle")
 metadata = JSON.parse(capture("xcresulttool", "get", "build-results", "--compact", "--path", result))
 start = Float(metadata.fetch("startTime"))
 inputs = Dir["KitchenKit/{Interface,Modules,Libraries,Resources,Tests}/**/*", "KitchenKit/Package.*",
-             "KitchenKit/Resources/**/.xccurrentversion",
-             "Configurations/**/*", "KitchenKit.xctestplan", "KitchenMemory.xcodeproj/project.pbxproj",
-             "KitchenMemory.xcodeproj/xcshareddata/xcschemes/KitchenKitCoverage.xcscheme",
-             "KitchenMemory.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"]
+             "KitchenKit/Resources/**/.xccurrentversion"]
+inputs.concat(Dir.chdir(root) do
+  Dir["Tools/PackageTests/**/*.xcscheme", "Tools/PackageTests/*.xctestplan",
+      "Tools/PackageTests/*.xcworkspace/contents.xcworkspacedata", KitchenMemory::KitchenKitPackage::LOCK]
+    .map { |path| File.join(root, path) }
+end)
 inputs.each do |path|
   check(File.mtime(path).to_f < start, "coverage input changed after build start: #{path}") if File.file?(path)
 end

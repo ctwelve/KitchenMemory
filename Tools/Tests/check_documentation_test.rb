@@ -101,8 +101,10 @@ class DocumentationContractTest < Minitest::Test
   def with_topology
     paths = %w[docs/implementation-architecture.md docs/localization-architecture.md
       docs/continuous-integration.md KitchenMemory.xcodeproj/project.pbxproj
-      Configurations/LocalizationContract.json]
-    paths.concat(Dir.chdir(ROOT) { Dir.glob("KitchenKit/Resources/Persistence/*.xcdatamodeld/{.xccurrentversion,*.xcdatamodel/contents}") })
+      Configurations/LocalizationContract.json Tools/PackageTests/KitchenKit.xctestplan
+      Tools/PackageTests/KitchenKitCoverage.xcworkspace/xcshareddata/xcschemes/KitchenKitCoverage.xcscheme]
+    model = "#{KitchenMemory::KitchenKitPackage::PATH}/Resources/Persistence/*.xcdatamodeld"
+    paths.concat(Dir.chdir(ROOT) { Dir.glob("#{model}/{.xccurrentversion,*.xcdatamodel/contents}") })
     paths.concat(Dir.glob(File.join(ROOT, "*.xctestplan")).map { |path| path.delete_prefix(ROOT + "/") })
     paths.concat(Dir.glob(File.join(ROOT, "KitchenMemory.xcodeproj/xcshareddata/xcschemes/*.xcscheme")).map { |path| path.delete_prefix(ROOT + "/") })
     files = paths.to_h { |path| [path, File.read(File.join(ROOT, path))] }
@@ -111,7 +113,7 @@ class DocumentationContractTest < Minitest::Test
     files["docs/adr/0009.md"] = "# Old decision\nKitchenMemoryMacOS"
     with_tree(files) do |root, docs|
       %w[Interface Modules].each do |home|
-        %w[Domain Import Logic Persistence].each { |name| FileUtils.mkdir_p(File.join(root, "KitchenKit", home, name)) }
+        %w[Domain Import Logic Persistence].each { |name| FileUtils.mkdir_p(File.join(root, KitchenMemory::KitchenKitPackage::PATH, home, name)) }
       end
       yield root, docs
     end
@@ -129,7 +131,7 @@ class DocumentationContractTest < Minitest::Test
   def test_target_and_schema_changes_need_documentation
     with_topology do |root, docs|
       mutate(root, "KitchenMemory.xcodeproj/project.pbxproj") { |text| text.sub("name = KitchenMemoryTests;", "name = NewCore;") }
-      mutate(root, "KitchenKit/Resources/Persistence/KitchenMemory.xcdatamodeld/.xccurrentversion") do |text|
+      mutate(root, ".build/SourcePackages/checkouts/KitchenKit/Resources/Persistence/KitchenMemory.xcdatamodeld/.xccurrentversion") do |text|
         text.sub(/KitchenMemoryV\d+\.xcdatamodel/, "KitchenMemoryV999.xcdatamodel")
       end
       errors = Contract.topology_errors(root, docs)
@@ -145,7 +147,7 @@ class DocumentationContractTest < Minitest::Test
         value["locales"] << "nl-NL"
         JSON.generate(value)
       end
-      FileUtils.mkdir_p(File.join(root, "KitchenKit/Modules/NewBoundary"))
+      FileUtils.mkdir_p(File.join(root, KitchenMemory::KitchenKitPackage::PATH, "Modules/NewBoundary"))
       errors = Contract.topology_errors(root, docs)
       assert errors.any? { |error| error.start_with?("locale inventory") }
       assert errors.any? { |error| error.start_with?("KitchenKit responsibilities") }

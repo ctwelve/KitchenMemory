@@ -6,6 +6,7 @@
 # SPDX-License-Identifier: MIT
 
 require "json"
+require_relative "kitchenkit-package"
 require "pathname"
 require "set"
 require "uri"
@@ -154,12 +155,12 @@ module KitchenMemory
       locales = JSON.parse(read.call("Configurations/LocalizationContract.json")).fetch("locales")
       errors.concat(compare("locale inventory", table_values(localization, "Supported locales"), locales))
       responsibilities = %w[Interface Modules].flat_map do |home|
-        Dir.children(File.join(root, "KitchenKit", home)).select do |name|
-          File.directory?(File.join(root, "KitchenKit", home, name))
+        Dir.children(File.join(root, KitchenKitPackage::PATH, home)).select do |name|
+          File.directory?(File.join(root, KitchenKitPackage::PATH, home, name))
         end
       end.uniq
       errors.concat(compare("KitchenKit responsibilities", table_values(architecture, "KitchenKit responsibilities"), responsibilities))
-      model = File.join(root, "KitchenKit/Resources/Persistence/KitchenMemory.xcdatamodeld")
+      model = File.join(root, KitchenKitPackage::PATH, "Resources/Persistence/KitchenMemory.xcdatamodeld")
       current = REXML::Document.new(File.read(File.join(model, ".xccurrentversion")))
       selected = REXML::XPath.first(current, "/plist/dict/key[.='_XCCurrentVersionName']/following-sibling::string[1]")&.text
       contents = File.join(model, selected.to_s, "contents")
@@ -168,7 +169,7 @@ module KitchenMemory
       end
       errors << "current schema differs from implementation guide" unless schema && architecture.include?("The store's current schema is `#{schema}`")
       ci = read.call("docs/continuous-integration.md")
-      plans = Dir.glob(File.join(root, "*.xctestplan"))
+      plans = Dir.glob(File.join(root, "{,#{KitchenKitPackage::TESTS}/}*.xctestplan"))
       rows = ci.lines.select { |line| line.start_with?("| `") }
       errors.concat(compare("test plan inventory", rows.map { |line| line[/with `([^`]+\.xctestplan)`/, 1] }.compact, plans.map { |path| File.basename(path) }))
       plans.each do |path|
@@ -178,7 +179,8 @@ module KitchenMemory
         expected = JSON.parse(File.read(path)).fetch("testTargets").map { |test| test.fetch("target").fetch("name") }
         errors.concat(compare("#{name} test targets", cells.fetch(3, "").scan(/`([^`]+)`/).flatten, expected))
         scheme = cells.fetch(1, "")[/`([^`]+)`/, 1]
-        scheme_path = File.join(root, "KitchenMemory.xcodeproj/xcshareddata/xcschemes/#{scheme}.xcscheme")
+        container = name == "KitchenKit.xctestplan" ? KitchenKitPackage::WORKSPACE : "KitchenMemory.xcodeproj"
+        scheme_path = File.join(root, container, "xcshareddata/xcschemes/#{scheme}.xcscheme")
         if File.file?(scheme_path)
           xml = REXML::Document.new(File.read(scheme_path))
           references = REXML::XPath.match(xml, "//TestPlanReference").map { |node| node.attributes["reference"] }
@@ -200,7 +202,7 @@ module KitchenMemory
 
     def validate(root)
       root = File.expand_path(root)
-      patterns = %w[*.md docs/**/*.md Tools/**/*.md KitchenKit/**/*.docc/*.md KitchenMemory/**/*.docc/*.md]
+      patterns = %w[*.md docs/**/*.md Tools/**/*.md KitchenMemory/**/*.docc/*.md]
       documents = patterns.flat_map { |pattern| Dir.glob(File.join(root, pattern)) }.uniq.to_h { |path| [path, File.read(path)] }
       errors = link_errors(documents, root) + navigation_errors(documents, root)
       return errors unless errors.empty?

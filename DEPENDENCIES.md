@@ -9,10 +9,10 @@ SPDX-License-Identifier: MIT
 This inventory covers KitchenKit, third-party source packages and executable build tools
 resolved by the committed Xcode workspace, plus pinned GitHub Actions. The machine-readable source of truth
 is [`SBOM.spdx.json`](SBOM.spdx.json); `Package.resolved` remains the resolver's
-pin record for SwiftPM dependencies. The KitchenKit gitlink records the private
-package revision. CI compares it with its checkout and SPDX entry, and checks
-that its dependency pins agree with the workspace. CI rejects disagreement among those files and the application's
-committed marketing version.
+pin record for SwiftPM dependencies. Xcode selects KitchenKit by exact Git
+revision. CI checks the project requirement, resolved revision, source checkout,
+SPDX entry, and the package’s own dependency pins against the workspace.
+The application version must also match the inventory.
 
 Kitchen Memory does not download executable code or optional modules at runtime.
 Apple operating-system frameworks are supplied by the supported platform and

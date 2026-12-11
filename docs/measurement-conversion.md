@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 Measurement conversion is an opt-in reading aid for Cooking Sessions. It does
 not amend the Recipe Revision, Execution Snapshot, Working Scale, or Session
 Facts. Device-local controls decide whether to request a conversion. The
-[KitchenKit entry point](../KitchenKit/Interface/Logic/IngredientMeasurementConversion.swift)
+[KitchenKit entry point](https://github.com/ctwelve/KitchenKit/blob/main/Interface/Logic/IngredientMeasurementConversion.swift)
 classifies the retained measurement and returns exact input, interpreted source
 and target definitions, and formatted numbers. The app owns unit labels,
 approximation wording, and how the result is placed alongside the ingredient.

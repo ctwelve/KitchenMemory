@@ -89,16 +89,30 @@ class CITest < Minitest::Test
     end
   end
 
-  def test_checkout_uses_the_parent_gitlink_and_limits_ssh_to_the_private_repository
+  def test_checkout_uses_the_swiftpm_lock_and_limits_ssh_to_the_private_repository
     action = YAML.load_file(File.expand_path('../../.github/actions/checkout-kitchenkit/action.yml', __dir__))
     pin, fetch = action.fetch('runs').fetch('steps')
-    assert_includes pin.fetch('run'), 'git rev-parse --verify HEAD:KitchenKit'
+    assert_includes pin.fetch('run'), 'ruby Tools/kitchenkit-package.rb --revision'
     assert_match(/\Aactions\/checkout@[0-9a-f]{40}\z/, fetch.fetch('uses'))
     assert_equal({
-      'repository' => 'ctwelve/KitchenKit', 'path' => 'KitchenKit',
+      'repository' => 'ctwelve/KitchenKit', 'path' => KitchenMemory::KitchenKitPackage::PATH, 'fetch-depth' => 0,
       'ref' => '${{ steps.pin.outputs.revision }}', 'ssh-key' => '${{ inputs.deploy-key }}',
       'persist-credentials' => false
     }, fetch.fetch('with'))
+  end
+
+  def test_app_resolves_the_private_remote_through_the_verified_checkout_only
+    command = commands('mac-build').first.last
+    assert_includes command, '-project'
+    assert_equal 'system', command[command.index('-scmProvider') + 1]
+    assert_includes command, '-onlyUsePackageVersionsFromResolvedFile'
+    env = KitchenMemory::CI.package_environment
+    assert_equal 'https://github.com/ctwelve/KitchenKit.git', env.fetch('GIT_CONFIG_VALUE_0')
+    assert_match %r{/.build/SourcePackages/checkouts/KitchenKit/\.git\.insteadOf$}, env.fetch('GIT_CONFIG_KEY_0')
+    test = commands('core').first.last
+    assert_includes test, '-workspace'
+    assert_equal KitchenMemory::KitchenKitPackage::WORKSPACE, test[test.index('-workspace') + 1]
+    refute_includes test, '-project'
   end
 
   def test_every_stack_base_and_merge_queue_receive_checks

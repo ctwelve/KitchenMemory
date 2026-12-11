@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
 
 Kitchen Memory is a native multiplatform app. Both platforms use one dynamic
 [KitchenKit package product](adr/0024-package-kitchenkit.md). Follow the
-[KitchenKit](../KitchenKit/KitchenKit.docc/KitchenKit.md) and
+[KitchenKit](https://github.com/ctwelve/KitchenKit/blob/main/KitchenKit.docc/KitchenKit.md) and
 [application](../KitchenMemory/Documentation.docc/Documentation.md) DocC guides
 for entry points. [Optional capabilities](adr/0025-kitchenkit-and-optional-capabilities.md)
 have separate ownership. [Shared Kitchen access](adr/0026-kitchen-sharing-before-1-0.md)
@@ -34,9 +34,12 @@ and helpers live in `Modules/`. No forwarding types are required by the layout.
 
 The table lists native project targets. The pinned source package supplies
 `KitchenKit`, the unhosted `KitchenKitTests` suite, its model and its DocC.
-Initialize the recorded revision with `git submodule update --init -- KitchenKit`.
-Make fixes in the package repository, qualify the commit, then update the
-gitlink and dependency inventory together. Never track a branch tip.
+Xcode resolves the private [KitchenKit repository](https://github.com/ctwelve/KitchenKit)
+as a remote Swift package. Make fixes in that repository and qualify the commit.
+Update the project’s exact revision, regenerate `Package.resolved`, and update
+the [dependency inventory](../DEPENDENCIES.md) together. The app and hosted tests
+link the same product. [Source checks and unhosted tests](continuous-integration.md#private-kitchenkit-access)
+use a separate workspace for that revision.
 
 ### Compiler boundaries
 
@@ -49,7 +52,7 @@ candidates. Keeping the built-in URL importer opt-in costs a client one
 initializer argument. Moving retrieval alone to a public product would require
 exposing discovery and normalization policy across that boundary. The app
 enables retrieval. The companion omits it and can still publish and retry
-supplied documents. The [client tour](../KitchenKit/KitchenKit.docc/KitchenKit.md)
+supplied documents. The [client tour](https://github.com/ctwelve/KitchenKit/blob/main/KitchenKit.docc/KitchenKit.md)
 describes which stores can atomically retain a delivery and its drafts.
 
 Domain now owns the Recipe and selected Revision pair, placement values,
@@ -288,9 +291,9 @@ required. Session repository transactions preserve the complete V3 append
 boundaries and delegate product meaning to the evidence projector.
 
 The store's current schema is `KitchenMemoryV1`. KitchenKit compiles the
-[versioned Xcode model](../KitchenKit/Resources/Persistence/KitchenMemory.xcdatamodeld)
+[versioned Xcode model](https://github.com/ctwelve/KitchenKit/tree/main/Resources/Persistence/KitchenMemory.xcdatamodeld)
 into `KitchenMemory.momd`. The app and both schema tools call
-[`KitchenMemorySchema.loadModel()`](../KitchenKit/Interface/Persistence/KitchenMemorySchema.swift)
+[`KitchenMemorySchema.loadModel()`](https://github.com/ctwelve/KitchenKit/blob/main/Interface/Persistence/KitchenMemorySchema.swift)
 to load the package resource through `Bundle.module` and apply the marked UUID and binary
 defaults. Those placeholders never establish valid evidence.
 

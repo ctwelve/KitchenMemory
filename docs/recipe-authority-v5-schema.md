@@ -16,7 +16,7 @@ The [current Core Data model](implementation-architecture.md#persistence)
 has its own version and requires separate CloudKit qualification.
 
 [Issue #104](https://github.com/ctwelve/KitchenMemory/issues/104) selected this
-model. The [repository](../KitchenKit/Interface/Persistence/CoreDataRecipeRepository.swift)
+model. The [repository](https://github.com/ctwelve/KitchenKit/blob/main/Interface/Persistence/CoreDataRecipeRepository.swift)
 implements authority commands, projection and backfill. See [reconciliation](recipe-reconciliation.md),
 [disposition](recipe-disposition.md) and [retention](recipe-retention.md) for current behavior.
 
@@ -283,7 +283,7 @@ and CloudKit data when adopting this shape; #136 does not promise that a store
 created by an earlier alpha model will migrate in place.
 
 For a readable legacy graph without Save, Selection or Prune evidence, the
-[authority writer](../KitchenKit/Modules/Persistence/RecipeAuthorityWriter.swift)
+[authority writer](https://github.com/ctwelve/KitchenKit/blob/main/Modules/Persistence/RecipeAuthorityWriter.swift)
 performs the following backfill in an isolated transaction.
 
 1. Write one deterministic `RecipeSaveRecord` per legacy Revision, using that

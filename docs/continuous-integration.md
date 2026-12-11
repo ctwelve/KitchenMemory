@@ -45,13 +45,23 @@ Archive actions use their own unmodified Production settings.
 
 ### Private KitchenKit access
 
-GitHub Actions checks out KitchenMemory with its ordinary repository token.
-The [package checkout](../.github/actions/checkout-kitchenkit/action.yml)
-reads the exact KitchenKit commit from that tree, then checks out only
-`ctwelve/KitchenKit` at that revision using `KITCHENKIT_DEPLOY_KEY`. Neither
-checkout persists credentials. The Linux repository checks exercise this
-path on drafts without waiting for an Xcode runner. All native jobs use the
-same checkout. The decision and reporting jobs need only the parent.
+Xcode resolves the remote package for normal app builds. The app project
+owns only the development and Cloud plans. The unhosted plan and scheme
+live together in [Tools/PackageTests](../Tools/PackageTests). Its coverage
+workspace opens the locked package as the root so Xcode can discover its tests.
+
+For source checks, `ruby Tools/check-repository.rb` resolves the app’s committed
+`Package.resolved` into `.build/SourcePackages` when needed. The package runners
+use the same [resolver](../Tools/kitchenkit-package.rb). Run
+`ruby Tools/kitchenkit-package.rb --resolve` before opening the standalone
+workspace manually. Keep edits in the independent KitchenKit repository.
+
+The [GitHub Actions checkout](../.github/actions/checkout-kitchenkit/action.yml)
+reads the exact revision from the app lockfile and uses `KITCHENKIT_DEPLOY_KEY`
+only to check out `ctwelve/KitchenKit` there. Both checkouts disable credential
+persistence. The Linux contracts verify the checkout on drafts. Native jobs
+use system Git to serve that one remote URL from the verified checkout during
+the job. The decision and reporting jobs need only the app repository.
 
 To rotate access, add a dedicated read-only SSH deploy key to KitchenKit.
 Set its private half as the KitchenMemory Actions repository secret
@@ -59,7 +69,7 @@ Set its private half as the KitchenMemory Actions repository secret
 then remove the previous deploy key. Keep private keys out of files tracked
 by Git, job logs and artifacts. Fork pull requests cannot receive the key.
 
-Xcode Cloud uses its own GitHub connection and the HTTPS URL in `.gitmodules`.
+Xcode Cloud uses its own GitHub connection and the project’s HTTPS package URL.
 In Xcode’s Report navigator, open Cloud, Control-click KitchenMemory and choose
 Manage Repositories. Under Additional, add `https://github.com/ctwelve/KitchenKit.git`.
 Grant the existing Xcode Cloud GitHub app access to KitchenKit if prompted.
@@ -436,9 +446,10 @@ separately from deterministic delivery tests.
 
 ## Repository contracts
 
-`ci_scripts/ci_post_clone.sh` runs the dependency-free Ruby checker tests and
-validates project structure, localization, software inventory, release versions,
-and [documentation](documentation-maintenance.md) before package/plugin code.
+`ci_scripts/ci_post_clone.sh` resolves the locked sources, runs the Ruby checker
+tests, and validates project structure, localization, software inventory,
+release versions and [documentation](documentation-maintenance.md) before building
+the package or running build plugins.
 Run the same checks locally with `ruby Tools/check-repository.rb`.
 
 The existing project checker owns target, source taxonomy, scheme/plan, resource,

@@ -30,9 +30,6 @@ def extract(repo, revision, destination):
 
 out.mkdir(parents=True)
 extract(root, sha, out)
-entry = subprocess.check_output(['git', 'ls-tree', sha, 'KitchenKit'], cwd=root, text=True).split()
-if entry[:2] == ['160000', 'commit']:
-    extract(root / 'KitchenKit', entry[2], out / 'KitchenKit')
 
 def replace(path, before, after, count=1):
     file = out / path
@@ -40,6 +37,27 @@ def replace(path, before, after, count=1):
     if text.count(before) != count:
         raise RuntimeError(f'Instrumentation anchor changed: {path}')
     file.write_text(text.replace(before, after))
+
+# A measurement needs an editable model loader. Overlay only the disposable
+# project, never the app's SwiftPM checkout or a developer's package repository.
+entry = subprocess.check_output(['git', 'ls-tree', sha, 'KitchenKit'], cwd=root, text=True).split()
+if not entry or entry[:2] == ['160000', 'commit']:
+    project = 'KitchenMemory.xcodeproj/project.pbxproj'
+    if entry:  # Historical app commits recorded the package as a gitlink.
+        revision = entry[2]
+    else:
+        revision = subprocess.check_output(
+            ['ruby', 'Tools/kitchenkit-package.rb', '--revision'], cwd=out, text=True).strip()
+        replace(project, f'''isa = XCRemoteSwiftPackageReference;
+            repositoryURL = "https://github.com/ctwelve/KitchenKit.git";
+            requirement = {{
+                kind = revision;
+                revision = {revision};
+            }};'''.replace('    ', '\t'), 'isa = XCLocalSwiftPackageReference;\n\t\t\trelativePath = KitchenKit;')
+    checkout = root / '.build/SourcePackages/checkouts/KitchenKit'
+    if not checkout.is_dir():
+        subprocess.run(['ruby', 'Tools/kitchenkit-package.rb', '--resolve'], cwd=root, check=True)
+    extract(checkout, revision, out / 'KitchenKit')
 
 app = 'KitchenMemory/Modules/Composition/'
 replace('KitchenMemory/KitchenMemoryApp.swift', '    _startup = StateObject',

@@ -5,8 +5,10 @@
 # SPDX-License-Identifier: MIT
 
 require 'rbconfig'
+require_relative 'kitchenkit-package'
 
 Dir.chdir(File.expand_path('..', __dir__))
+KitchenMemory::KitchenKitPackage.resolve
 checks = Dir['Tools/Tests/*_test.rb'].sort + %w[
   Tools/check-documentation.rb
   Tools/check-localization.rb

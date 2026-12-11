@@ -1,5 +1,5 @@
 {
-  "originHash" : "26b2a7236bd9ea527dbb5fff638fe8a3b4b0caeba0b46baa856a0a731e9a40c1",
+  "originHash" : "1b8285e94b8657efcc2cb742abaf5a1ed0ef20edb9bb2ac9216f35d7ac388437",
   "pins" : [
     {
       "identity" : "defaults",
@@ -8,6 +8,14 @@
       "state" : {
         "revision" : "00a7465a0668a87fa159e779b9d80f1f9652357e",
         "version" : "9.0.9"
+      }
+    },
+    {
+      "identity" : "kitchenkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/ctwelve/KitchenKit.git",
+      "state" : {
+        "revision" : "a7e84f43931236f7d51f5b6cf507f2c5db4cd779"
       }
     },
     {

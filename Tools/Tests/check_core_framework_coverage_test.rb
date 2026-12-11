@@ -25,9 +25,10 @@ class CoreFrameworkCoverageTest < Minitest::Test
         KitchenKit/Tests/Test.swift
         Configurations/Testing.xcconfig
         KitchenMemory.xcodeproj/project.pbxproj
-        KitchenMemory.xcodeproj/xcshareddata/xcschemes/KitchenKitCoverage.xcscheme
+        Tools/PackageTests/KitchenKitCoverage.xcworkspace/xcshareddata/xcschemes/KitchenKitCoverage.xcscheme
         KitchenMemory.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
       ]
+      paths.map! { |path| path.start_with?("KitchenKit/") ? ".build/SourcePackages/checkouts/#{path}" : path }
       paths.each do |relative|
         path = File.join(root, relative)
         FileUtils.mkdir_p(File.dirname(path))
@@ -37,6 +38,7 @@ class CoreFrameworkCoverageTest < Minitest::Test
       FileUtils.mkdir_p(File.join(root, "Tools"))
       FileUtils.cp(File.expand_path("../check-core-framework-coverage.sh", __dir__), File.join(root, "Tools"))
       FileUtils.cp(File.expand_path("../check-package-coverage.rb", __dir__), File.join(root, "Tools"))
+      FileUtils.cp(File.expand_path("../kitchenkit-package.rb", __dir__), File.join(root, "Tools"))
       %w[ProfileData/Mac/Coverage.profdata Products/Debug/PackageFrameworks/KitchenKit.framework/KitchenKit].each do |file|
         path = File.join(root, "DerivedData/Build", file)
         FileUtils.mkdir_p(File.dirname(path))

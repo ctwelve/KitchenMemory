@@ -9,7 +9,10 @@ analytics or retained timing history. Only the `Develop` configuration and
 
 Run `python3 Tools/StartupMeasurements/prepare.py --ref <commit> --output
 /private/tmp/KitchenMemoryStartup-<name>` from the checkout. The output must be
-new. Anchor checks reject source changes that would invalidate instrumentation.
+new. The tool reads the selected app revision’s package pin and archives that
+KitchenKit revision into the disposable project for instrumentation. It resolves
+the current package checkout first if needed. Anchor checks reject source changes
+that would invalidate instrumentation.
 `startup-source.json` records the source commit and overlay hashes.
 
 Build the copied project's `KitchenMemory` scheme, `Develop` configuration,

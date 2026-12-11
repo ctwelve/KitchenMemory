@@ -7,6 +7,7 @@
 
 require "json"
 require "optparse"
+require_relative "kitchenkit-package"
 require "rexml/document"
 require "rexml/xpath"
 
@@ -44,7 +45,7 @@ module KitchenMemory
       "TEST_HOST" => "$(BUILT_PRODUCTS_DIR)/KitchenMemory.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/KitchenMemory"
     }.freeze
     PACKAGE_TEST = {
-      "containerPath" => "container:KitchenKit", "identifier" => "KitchenKitTests", "name" => "KitchenKitTests"
+      "containerPath" => KitchenKitPackage::CONTAINER, "identifier" => "KitchenKitTests", "name" => "KitchenKitTests"
     }.freeze
     PROJECT_CONFIGURATION_FILES = APP_CONFIGURATIONS.to_h do |configuration|
       [configuration, "#{configuration}.xcconfig"]
@@ -289,34 +290,49 @@ module KitchenMemory
 
     def validate_repository(root)
       project_path = File.join(root, "KitchenMemory.xcodeproj", "project.pbxproj")
-      scheme_pattern = File.join(root, "KitchenMemory.xcodeproj", "xcshareddata", "xcschemes", "*.xcscheme")
-      plan_pattern = File.join(root, "*.xctestplan")
+      scheme_pattern = File.join(root, "{KitchenMemory.xcodeproj,#{KitchenKitPackage::WORKSPACE}}/xcshareddata/xcschemes/*.xcscheme")
+      plan_pattern = File.join(root, "{,#{KitchenKitPackage::TESTS}/}*.xctestplan")
       schemes = Dir[scheme_pattern].each_with_object({}) { |path, result| result[path] = File.read(path) }
       plans = Dir[plan_pattern].each_with_object({}) { |path, result| result[path] = File.read(path) }
       validate_info_plist_sources(
         ios_contents: File.read(File.join(root, "KitchenMemory", "Resources", "Info-iOS.plist")),
         macos_contents: File.read(File.join(root, "KitchenMemory", "Resources", "Info-macOS.plist"))
       )
+      checkouts = File.dirname(File.join(root, KitchenKitPackage::PATH))
       validate_application_source_taxonomy(
         application_sources: swift_sources(root, "KitchenMemory"),
-        kitchen_kit_sources: %w[Interface Modules Libraries].flat_map { |dir| swift_sources(root, "KitchenKit/#{dir}").to_a }.to_h
+        kitchen_kit_sources: %w[Interface Modules Libraries].flat_map do |dir|
+          swift_sources(checkouts, "KitchenKit/#{dir}").to_a
+        end.to_h
       )
 
       contents = File.read(project_path)
-      unless File.file?(File.join(root, "KitchenKit/Package.swift"))
-        raise ContractError, "KitchenKit source package is missing. Initialize the pinned submodule."
+      unless File.file?(File.join(root, KitchenKitPackage::PATH, "Package.swift"))
+        raise ContractError, "Resolve the locked sources with ruby Tools/kitchenkit-package.rb --resolve."
       end
-      validate_package_linkage(contents)
+      workspace = File.read(File.join(root, KitchenKitPackage::WORKSPACE, "contents.xcworkspacedata"))
+      locations = REXML::XPath.match(REXML::Document.new(workspace), "//FileRef").map { |ref| ref.attributes["location"] }
+      unless locations == ["group:../../#{KitchenKitPackage::PATH}"] && !contents.include?("KitchenKit.xctestplan")
+        raise ContractError, "Only the standalone workspace may own KitchenKit source tests"
+      end
+      validate_package_linkage(contents, KitchenKitPackage.revision)
       validate(project_contents: contents, schemes: schemes, plans: plans)
     end
 
-    def validate_package_linkage(contents)
+    def validate_package_linkage(contents, revision)
       objects = parse_objects(contents)
       targets = validate_targets(objects)
       packages = objects.values.select do |object|
-        object[:isa] == "XCLocalSwiftPackageReference" && property(object[:body], "relativePath") == "KitchenKit"
+        object[:isa] == "XCRemoteSwiftPackageReference" && property(object[:body], "repositoryURL") == KitchenKitPackage::URL
       end
-      raise ContractError, "expected one local KitchenKit package" unless packages.size == 1
+      local = objects.values.any? do |object|
+        object[:isa] == "XCLocalSwiftPackageReference" && File.basename(property(object[:body], "relativePath").to_s) == "KitchenKit"
+      end
+      project = objects.values.find { |object| object[:isa] == "PBXProject" }
+      unless packages.one? && !local && project && reference_ids(project[:body], "packageReferences").include?(packages.first[:id]) &&
+             property(packages.first[:body], "kind") == "revision" && property(packages.first[:body], "revision") == revision
+        raise ContractError, "expected one remote KitchenKit package at the locked revision"
+      end
 
       products = objects.values.select do |object|
         object[:isa] == "XCSwiftPackageProductDependency" && property(object[:body], "productName") == "KitchenKit" &&
@@ -332,7 +348,7 @@ module KitchenMemory
                        .map { |id| builds[id] }.select { |id| products.include?(id) }
         next if dependencies.size == 1 && linked == dependencies
 
-        raise ContractError, "#{name} must declare and link one product from the local KitchenKit package"
+        raise ContractError, "#{name} must declare and link one product from the remote KitchenKit package"
       end
     end
 
@@ -1089,7 +1105,7 @@ module KitchenMemory
     def validate_scheme_buildables(scheme_name, document, targets_by_id)
       REXML::XPath.match(document, "//BuildableReference").each do |reference|
         if reference.attributes["BlueprintName"] == "KitchenKit"
-          unless reference.attributes["ReferencedContainer"] == "container:KitchenKit" &&
+          unless reference.attributes["ReferencedContainer"] == KitchenKitPackage::CONTAINER &&
                  reference.attributes["BlueprintIdentifier"] == "KitchenKit"
             raise ContractError, "#{scheme_name} must build the KitchenKit package"
           end

@@ -12,11 +12,12 @@ are not shipping product modules.
 
 | Task | Entry point |
 | --- | --- |
-| Shared local, GitHub, and Cloud checks | `check-repository.rb` |
+| Shared local, GitHub, and Cloud checks | `check-repository.rb` resolves the locked package for source checks |
+| Prepare the standalone test workspace | `ruby Tools/kitchenkit-package.rb --resolve` from the repository root, then open `Tools/PackageTests/KitchenKitCoverage.xcworkspace` |
 | GitHub daily CI | `ci.rb`, `ci-signing.rb`, `check-ci-signing.rb`; [CI policy](../docs/continuous-integration.md) |
 | Structural/source contracts | `check-project-structure.rb`, `check-localization.rb`, `check-software-inventory.rb`, `check-release-version.rb` |
 | Documentation links and currentness | [Documentation maintenance](../docs/documentation-maintenance.md), `check-documentation.rb` |
-| Synthetic checker regression tests | `Tests/*_test.rb`; the Cloud post-clone script runs them before package code |
+| Synthetic checker regression tests | `Tests/*_test.rb`; the Cloud post-clone script runs them before building the package |
 | Exact durable coverage | `run-core-framework-coverage.sh`; [coverage contract](../docs/continuous-integration.md#kitchenkit-coverage-gate) |
 | Native application/UI tests | [Xcode agent workflow](../docs/agents/xcode.md); Xcode manages runner signing |
 | Synthetic startup measurements | [StartupMeasurements](StartupMeasurements/README.md) |
