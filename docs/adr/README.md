@@ -38,6 +38,7 @@ amends them.
 - [0024: Distribute KitchenKit as one Swift package product](0024-package-kitchenkit.md)
 - [0025: Keep Kitchen meaning and integrity independent of optional capabilities](0025-kitchenkit-and-optional-capabilities.md)
 - [0026: Require working Kitchen sharing in KitchenKit before 1.0](0026-kitchen-sharing-before-1-0.md)
+- [0027: Choose modules for safety, correctness and clarity](0027-module-ownership.md)
 
 ## Superseded architecture decisions
 
