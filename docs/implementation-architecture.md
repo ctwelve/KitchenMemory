@@ -43,6 +43,9 @@ use a separate workspace for that revision.
 
 ### Compiler boundaries
 
+Use [ADR 0027](adr/0027-module-ownership.md) to decide when a module needs
+its own compiler target across Kitchen Memory products.
+
 Clients request one product and import KitchenKit. Two package-only targets
 depend on neither the facade nor each other. KitchenEvidence implements causal
 traversal and deterministic identity without access to Recipes or repositories.
