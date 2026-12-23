@@ -322,6 +322,14 @@ module KitchenMemory
     def validate_package_linkage(contents, revision)
       objects = parse_objects(contents)
       targets = validate_targets(objects)
+      undo = objects.values.select do |object|
+        object[:isa] == "XCRemoteSwiftPackageReference" &&
+          property(object[:body], "repositoryURL") == "https://github.com/Folio-Suite/UndoKit"
+      end
+      unless undo.one? && property(undo.first[:body], "kind") == "upToNextMinorVersion" &&
+             property(undo.first[:body], "minimumVersion") == "1.1.0"
+        raise ContractError, "expected UndoKit 1.1.x starting at 1.1.0"
+      end
       packages = objects.values.select do |object|
         object[:isa] == "XCRemoteSwiftPackageReference" && property(object[:body], "repositoryURL") == KitchenKitPackage::URL
       end

@@ -13,7 +13,7 @@ module KitchenMemory
   module SoftwareInventory
     RESOLVED_IDENTITY_REFERENCE = "resolved-package-identity"
     APP_PACKAGE_ID = "SPDXRef-Package-KitchenMemory"
-    APP_PACKAGE_URL_PREFIX = "pkg:github/ctwelve/KitchenMemory@"
+    APP_PACKAGE_URL_PREFIX = "pkg:github/ctwelve/kitchenmemory@"
 
     class ContractError < StandardError; end
 
@@ -46,9 +46,7 @@ module KitchenMemory
       app = packages_by_id.fetch(APP_PACKAGE_ID)
       assert_equal("Kitchen Memory SBOM version", app["versionInfo"], marketing_version)
       assert_equal("Kitchen Memory declared license", app["licenseDeclared"], "MIT")
-      app_package_url = app.fetch("externalRefs", []).find do |entry|
-        entry["referenceType"] == "purl"
-      end&.fetch("referenceLocator")
+      app_package_url = reference(app, "PACKAGE-MANAGER", "purl")
       assert_equal(
         "Kitchen Memory package URL",
         app_package_url,
@@ -79,10 +77,10 @@ module KitchenMemory
         version = identity == "kitchenkit" ? KitchenKitPackage.revision(pins) : state.fetch("version")
         assert_equal("#{identity} version", package["versionInfo"], version)
         assert_equal("#{identity} source", package["downloadLocation"], pin.fetch("location"))
-        checksum = package.fetch("checksums").find { |entry| entry["algorithm"] == "SHA1" }
-        raise ContractError, "#{identity} must record its resolved revision as SHA1" unless checksum
-
-        assert_equal("#{identity} revision", checksum["checksumValue"], state.fetch("revision"))
+        repo = pin.fetch("location").delete_prefix("https://github.com/").delete_suffix(".git").downcase
+        assert_equal("#{identity} package URL", reference(package, "PACKAGE-MANAGER", "purl"), "pkg:github/#{repo}@#{version}")
+        assert_equal("#{identity} revision", reference(package, "PERSISTENT-ID", "gitoid"),
+                     "gitoid:commit:sha1:#{state.fetch('revision')}")
         if [nil, "", "NOASSERTION"].include?(package["licenseDeclared"])
           raise ContractError, "#{identity} must record a reviewed declared license"
         end
@@ -107,11 +105,34 @@ module KitchenMemory
       assert_equal("KitchenKit dependency pins outside the app graph", package_pins - app_pins, [])
     end
 
-    def resolved_identity(package)
-      reference = package.fetch("externalRefs", []).find do |entry|
-        entry["referenceType"] == RESOLVED_IDENTITY_REFERENCE
+    def validate_undokit(inventory:, notices:)
+      package = inventory.fetch("packages").find { |item| resolved_identity(item) == "undokit" }
+      raise ContractError, "missing UndoKit package" unless package
+
+      version = package["versionInfo"]
+      raise ContractError, "expected a stable UndoKit 1.1.x release" unless version.to_s.match?(/\A1\.1\.(0|[1-9]\d*)\z/)
+
+      assert_equal("UndoKit license", package["licenseDeclared"], "MIT")
+      assert_equal("UndoKit distribution notice", notices.lines.grep(/^===== UndoKit /).map(&:strip),
+                   ["===== UndoKit #{version} (MIT) ====="])
+      consumers = inventory.fetch("relationships").select do |edge|
+        edge["relationshipType"] == "DEPENDS_ON" && edge["relatedSpdxElement"] == package["SPDXID"]
       end
-      reference&.fetch("referenceLocator")
+      assert_exact_set("UndoKit consumers", consumers.map { |edge| edge["spdxElementId"] },
+                       [APP_PACKAGE_ID, "SPDXRef-Package-KitchenKit"])
+    end
+
+    def reference(package, category, type)
+      refs = package.fetch("externalRefs", []).select { |entry| entry["referenceType"] == type }
+      return if refs.empty?
+      unless refs.one? && refs.first["referenceCategory"] == category
+        raise ContractError, "#{package['name']} must have one #{category} #{type} reference"
+      end
+      refs.first.fetch("referenceLocator")
+    end
+
+    def resolved_identity(package)
+      reference(package, "OTHER", RESOLVED_IDENTITY_REFERENCE)
     end
 
     def assert_equal(label, actual, expected)
@@ -138,21 +159,27 @@ if __FILE__ == $PROGRAM_NAME
   resolved_path = File.join(root, KitchenMemory::KitchenKitPackage::LOCK)
 
   begin
+    sbom_contents = File.read(File.join(root, "SBOM.spdx.json"))
+    inventory = JSON.parse(sbom_contents)
     result = KitchenMemory::SoftwareInventory.validate(
       resolved_contents: File.read(resolved_path),
-      sbom_contents: File.read(File.join(root, "SBOM.spdx.json")),
+      sbom_contents: sbom_contents,
       project_contents: File.read(File.join(root, "KitchenMemory.xcodeproj", "project.pbxproj"))
     )
     KitchenMemory::SoftwareInventory.validate_kitchenkit(
       checkout: KitchenMemory::KitchenKitPackage.checkout,
-      inventory: JSON.parse(File.read(File.join(root, "SBOM.spdx.json"))),
+      inventory: inventory,
       package_pins: JSON.parse(File.read(File.join(root, KitchenMemory::KitchenKitPackage::PATH, "Package.resolved"))).fetch("pins"),
       app_pins: JSON.parse(File.read(resolved_path)).fetch("pins")
+    )
+    KitchenMemory::SoftwareInventory.validate_undokit(
+      inventory: inventory,
+      notices: File.read(File.join(root, "KitchenMemory/Resources/ThirdPartyNotices.txt"))
     )
     puts "Validated Kitchen Memory #{result[:marketing_version]} software inventory: " \
          "#{result[:package_count]} components, " \
          "#{result[:resolved_package_count]} resolved packages."
-  rescue KitchenMemory::SoftwareInventory::ContractError, Errno::ENOENT => error
+  rescue KitchenMemory::SoftwareInventory::ContractError, JSON::ParserError, KeyError, Errno::ENOENT => error
     warn "Software inventory contract failed: #{error.message}"
     exit 1
   end

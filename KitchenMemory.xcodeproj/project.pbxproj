@@ -1321,8 +1321,8 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/Folio-Suite/UndoKit";
 			requirement = {
-				kind = exactVersion;
-				version = 0.2.2;
+				kind = upToNextMinorVersion;
+				minimumVersion = 1.1.0;
 			};
 		};
 		A12691A8302E7ECF004E6195 /* XCRemoteSwiftPackageReference "SwiftLintPlugins" */ = {
@@ -1354,7 +1354,7 @@
 			repositoryURL = "https://github.com/ctwelve/KitchenKit.git";
 			requirement = {
 				kind = revision;
-				revision = a7e84f43931236f7d51f5b6cf507f2c5db4cd779;
+				revision = d113b3c44a8d7628e7eeb46f761866bd6499d10a;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

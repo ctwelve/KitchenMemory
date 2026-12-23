@@ -5,10 +5,26 @@
 import Foundation
 import KitchenKit
 @testable import KitchenMemory
+import UndoKit
 import XCTest
 
 @MainActor
 final class OrganizationHistoryDeliveryTests: XCTestCase {
+  func testEmptyUndoAndRedoLeaveTheSceneAvailableWithoutReportingFailure() async throws {
+    let app = try AppRuntime.testing()
+    let presentation = app.organizationHistory.presentation(for: UUID())
+    await presentation.open()
+    let undo = await presentation.history.undo()
+    let redo = await presentation.history.redo()
+    XCTAssertEqual(undo, .noChange)
+    XCTAssertEqual(redo, .noChange)
+    presentation.receive(undo)
+    presentation.receive(redo)
+    XCTAssertTrue(presentation.ready)
+    XCTAssertFalse(presentation.failed)
+    await presentation.disconnect()
+  }
+
   func testDiscardDeliveredBeforeRegistryConstructionBlocksOldSceneRestoration() async throws {
     let directory: URL
     let model: RecipeOrganizationModel

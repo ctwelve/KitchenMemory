@@ -410,7 +410,7 @@ extension OrganizationHistoryRegistry {
       if admission.isAdmitted, !FileManager.default.fileExists(atPath: disposed.path),
          let presentation = presentations[sceneID] {
         switch recoveryResult {
-        case nil, .accepted, .rejected:
+        case nil, .accepted, .noChange, .rejected:
           if settled { presentation.failed = false }
         default: break
         }

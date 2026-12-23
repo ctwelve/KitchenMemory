@@ -15,7 +15,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ctwelve/KitchenKit.git",
       "state" : {
-        "revision" : "a7e84f43931236f7d51f5b6cf507f2c5db4cd779"
+        "revision" : "d113b3c44a8d7628e7eeb46f761866bd6499d10a"
       }
     },
     {
@@ -68,8 +68,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Folio-Suite/UndoKit",
       "state" : {
-        "revision" : "9d04950fb314846e701890ac3095d28056820918",
-        "version" : "0.2.2"
+        "revision" : "b3bddbc8d85917e862b01da6b2560d8a6fc3d0ed",
+        "version" : "1.1.0"
       }
     }
   ],

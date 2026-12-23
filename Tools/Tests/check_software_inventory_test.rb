@@ -61,8 +61,9 @@ class CheckSoftwareInventoryTest < Minitest::Test
           "licenseDeclared" => "MIT",
           "externalRefs" => [
             {
+              "referenceCategory" => "PACKAGE-MANAGER",
               "referenceType" => "purl",
-              "referenceLocator" => "pkg:github/ctwelve/KitchenMemory@#{package_url_version}"
+              "referenceLocator" => "pkg:github/ctwelve/kitchenmemory@#{package_url_version}"
             }
           ]
         },
@@ -72,9 +73,19 @@ class CheckSoftwareInventoryTest < Minitest::Test
           "versionInfo" => dependency_version,
           "downloadLocation" => "https://github.com/sindresorhus/Defaults",
           "licenseDeclared" => "MIT",
-          "checksums" => [{ "algorithm" => "SHA1", "checksumValue" => revision }],
           "externalRefs" => [
             {
+              "referenceCategory" => "PACKAGE-MANAGER",
+              "referenceType" => "purl",
+              "referenceLocator" => "pkg:github/sindresorhus/defaults@#{dependency_version}"
+            },
+            {
+              "referenceCategory" => "PERSISTENT-ID",
+              "referenceType" => "gitoid",
+              "referenceLocator" => "gitoid:commit:sha1:#{revision}"
+            },
+            {
+              "referenceCategory" => "OTHER",
               "referenceType" => "resolved-package-identity",
               "referenceLocator" => "defaults"
             }
@@ -142,6 +153,46 @@ class CheckSoftwareInventoryTest < Minitest::Test
     end
   end
 
+  def test_rejects_stale_dependency_url_and_commit_disguised_as_an_archive_checksum
+    assert_raises(KitchenMemory::SoftwareInventory::ContractError) do
+      validate(sbom.sub("defaults@9.0.9", "defaults@9.0.8"))
+    end
+    inventory = JSON.parse(sbom)
+    package = inventory["packages"].last
+    package["externalRefs"].reject! { |ref| ref["referenceType"] == "gitoid" }
+    revision = JSON.parse(RESOLVED).dig("pins", 0, "state", "revision")
+    package["checksums"] = [{ "algorithm" => "SHA1", "checksumValue" => revision }]
+    assert_raises(KitchenMemory::SoftwareInventory::ContractError) { validate(JSON.generate(inventory)) }
+  end
+
+  def test_undokit_requires_the_reviewed_release_line_notice_and_both_consumers
+    contract = KitchenMemory::SoftwareInventory
+    package = {
+      "SPDXID" => "SPDXRef-Package-UndoKit", "versionInfo" => "1.1.0", "licenseDeclared" => "MIT",
+      "externalRefs" => [{ "referenceCategory" => "OTHER", "referenceType" => "resolved-package-identity",
+                           "referenceLocator" => "undokit" }]
+    }
+    edges = %w[KitchenMemory KitchenKit].map do |name|
+      { "spdxElementId" => "SPDXRef-Package-#{name}", "relationshipType" => "DEPENDS_ON",
+        "relatedSpdxElement" => package["SPDXID"] }
+    end
+    inventory = { "packages" => [package], "relationships" => edges }
+    check = lambda do |version|
+      contract.validate_undokit(inventory: inventory, notices: "===== UndoKit #{version} (MIT) =====\n")
+    end
+    check.call("1.1.0")
+    package["versionInfo"] = "1.1.1"
+    check.call("1.1.1")
+    assert_raises(contract::ContractError) { check.call("0.2.1") }
+    %w[1.0.2 1.2.0 1.1.1-beta].each do |version|
+      package["versionInfo"] = version
+      assert_raises(contract::ContractError) { check.call(version) }
+    end
+    package["versionInfo"] = "1.1.0"
+    edges.pop
+    assert_raises(contract::ContractError) { check.call("1.1.0") }
+  end
+
   def test_rejects_missing_resolved_package
     resolved = JSON.generate(
       "pins" => JSON.parse(RESOLVED).fetch("pins") + [
@@ -173,8 +224,14 @@ class CheckSoftwareInventoryTest < Minitest::Test
     package = {
       "SPDXID" => "SPDXRef-Package-KitchenKit", "versionInfo" => revision,
       "downloadLocation" => pin["location"], "licenseDeclared" => "MIT",
-      "checksums" => [{"algorithm" => "SHA1", "checksumValue" => revision}],
-      "externalRefs" => [{"referenceType" => "resolved-package-identity", "referenceLocator" => "kitchenkit"}]
+      "externalRefs" => [
+        { "referenceCategory" => "OTHER", "referenceType" => "resolved-package-identity",
+          "referenceLocator" => "kitchenkit" },
+        { "referenceCategory" => "PACKAGE-MANAGER", "referenceType" => "purl",
+          "referenceLocator" => "pkg:github/ctwelve/kitchenkit@#{revision}" },
+        { "referenceCategory" => "PERSISTENT-ID", "referenceType" => "gitoid",
+          "referenceLocator" => "gitoid:commit:sha1:#{revision}" }
+      ]
     }
     inventory = JSON.parse(sbom)
     inventory["packages"] << package
