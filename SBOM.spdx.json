@@ -3,7 +3,7 @@
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
   "name": "Kitchen Memory 0.3.18 source dependency inventory",
-  "documentNamespace": "https://github.com/ctwelve/KitchenMemory/sbom/0.3.18/2026-12-23-undokit-1.1.0-kitchenkit-d113b3c44a8d",
+  "documentNamespace": "https://github.com/ctwelve/KitchenMemory/sbom/0.3.18/2026-12-23-undokit-1.1.0-kitchenkit-9f08ade51000",
   "creationInfo": {
     "created": "2026-12-23T17:41:43Z",
     "creators": [
@@ -35,7 +35,7 @@
     {
       "name": "KitchenKit",
       "SPDXID": "SPDXRef-Package-KitchenKit",
-      "versionInfo": "d113b3c44a8d7628e7eeb46f761866bd6499d10a",
+      "versionInfo": "9f08ade51000e7896a71b086317d69f9f05dff6c",
       "downloadLocation": "https://github.com/ctwelve/KitchenKit.git",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -46,7 +46,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:github/ctwelve/kitchenkit@d113b3c44a8d7628e7eeb46f761866bd6499d10a"
+          "referenceLocator": "pkg:github/ctwelve/kitchenkit@9f08ade51000e7896a71b086317d69f9f05dff6c"
         },
         {
           "referenceCategory": "OTHER",
@@ -56,7 +56,7 @@
         {
           "referenceCategory": "PERSISTENT-ID",
           "referenceType": "gitoid",
-          "referenceLocator": "gitoid:commit:sha1:d113b3c44a8d7628e7eeb46f761866bd6499d10a"
+          "referenceLocator": "gitoid:commit:sha1:9f08ade51000e7896a71b086317d69f9f05dff6c"
         }
       ]
     },

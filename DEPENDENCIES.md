@@ -25,7 +25,7 @@ package inventory.
 
 | Component | Version | License | Purpose |
 | --- | --- | --- | --- |
-| [KitchenKit](https://github.com/ctwelve/KitchenKit) | [d113b3c](https://github.com/ctwelve/KitchenKit/commit/d113b3c44a8d7628e7eeb46f761866bd6499d10a) | MIT | Shared Recipe, planning and cooking rules, model and repository adapters |
+| [KitchenKit](https://github.com/ctwelve/KitchenKit) | [9f08ade](https://github.com/ctwelve/KitchenKit/commit/9f08ade51000e7896a71b086317d69f9f05dff6c) | MIT | Shared Recipe, planning and cooking rules, model and repository adapters |
 | [UndoKit](https://github.com/Folio-Suite/UndoKit) | 1.1.0 | MIT | Device-local [Undo and Redo](docs/undokit-integration.md) for Recipes, organization, planning and cooking |
 | [Defaults](https://github.com/sindresorhus/Defaults) | 9.0.9 | MIT | Typed application preferences, observation and scoped iCloud key-value sync |
 | [swift-collections](https://github.com/apple/swift-collections) | 1.7.0 | Apache-2.0 WITH Swift-exception | `DequeModule` for the ordered Cooking Session outbox, stack-safe causal-graph worklists, and Logic dependency discovery; `OrderedCollections` for first-seen identity coalescing; `HeapModule` for ready organization receipts |
