@@ -3,9 +3,9 @@
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
   "name": "Kitchen Memory 0.3.18 source dependency inventory",
-  "documentNamespace": "https://github.com/ctwelve/KitchenMemory/sbom/0.3.18/2026-12-10-kitchenkit-a7e84f439312",
+  "documentNamespace": "https://github.com/ctwelve/KitchenMemory/sbom/0.3.18/2026-12-23-undokit-1.1.0-kitchenkit-9f08ade51000",
   "creationInfo": {
-    "created": "2026-12-10T20:18:07Z",
+    "created": "2026-12-23T17:41:43Z",
     "creators": [
       "Organization: Kitchen Memory contributors"
     ]
@@ -28,22 +28,16 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:github/ctwelve/KitchenMemory@0.3.18"
+          "referenceLocator": "pkg:github/ctwelve/kitchenmemory@0.3.18"
         }
       ]
     },
     {
       "name": "KitchenKit",
       "SPDXID": "SPDXRef-Package-KitchenKit",
-      "versionInfo": "a7e84f43931236f7d51f5b6cf507f2c5db4cd779",
+      "versionInfo": "9f08ade51000e7896a71b086317d69f9f05dff6c",
       "downloadLocation": "https://github.com/ctwelve/KitchenKit.git",
       "filesAnalyzed": false,
-      "checksums": [
-        {
-          "algorithm": "SHA1",
-          "checksumValue": "a7e84f43931236f7d51f5b6cf507f2c5db4cd779"
-        }
-      ],
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright 2026 the Kitchen Memory contributors",
@@ -52,12 +46,17 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:github/ctwelve/KitchenKit@a7e84f43931236f7d51f5b6cf507f2c5db4cd779"
+          "referenceLocator": "pkg:github/ctwelve/kitchenkit@9f08ade51000e7896a71b086317d69f9f05dff6c"
         },
         {
           "referenceCategory": "OTHER",
           "referenceType": "resolved-package-identity",
           "referenceLocator": "kitchenkit"
+        },
+        {
+          "referenceCategory": "PERSISTENT-ID",
+          "referenceType": "gitoid",
+          "referenceLocator": "gitoid:commit:sha1:9f08ade51000e7896a71b086317d69f9f05dff6c"
         }
       ]
     },
@@ -67,26 +66,25 @@
       "versionInfo": "9.0.9",
       "downloadLocation": "https://github.com/sindresorhus/Defaults",
       "filesAnalyzed": false,
-      "checksums": [
-        {
-          "algorithm": "SHA1",
-          "checksumValue": "00a7465a0668a87fa159e779b9d80f1f9652357e"
-        }
-      ],
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "MIT",
-      "copyrightText": "NOASSERTION",
+      "copyrightText": "Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)",
       "primaryPackagePurpose": "LIBRARY",
       "externalRefs": [
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:github/sindresorhus/Defaults@9.0.9"
+          "referenceLocator": "pkg:github/sindresorhus/defaults@9.0.9"
         },
         {
           "referenceCategory": "OTHER",
           "referenceType": "resolved-package-identity",
           "referenceLocator": "defaults"
+        },
+        {
+          "referenceCategory": "PERSISTENT-ID",
+          "referenceType": "gitoid",
+          "referenceLocator": "gitoid:commit:sha1:00a7465a0668a87fa159e779b9d80f1f9652357e"
         }
       ]
     },
@@ -96,14 +94,8 @@
       "versionInfo": "604.0.0",
       "downloadLocation": "https://github.com/swiftlang/swift-syntax",
       "filesAnalyzed": false,
-      "checksums": [
-        {
-          "algorithm": "SHA1",
-          "checksumValue": "050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf"
-        }
-      ],
       "licenseConcluded": "NOASSERTION",
-      "licenseDeclared": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0 WITH Swift-exception",
       "copyrightText": "NOASSERTION",
       "primaryPackagePurpose": "SOURCE",
       "externalRefs": [
@@ -116,6 +108,11 @@
           "referenceCategory": "OTHER",
           "referenceType": "resolved-package-identity",
           "referenceLocator": "swift-syntax"
+        },
+        {
+          "referenceCategory": "PERSISTENT-ID",
+          "referenceType": "gitoid",
+          "referenceLocator": "gitoid:commit:sha1:050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf"
         }
       ]
     },
@@ -125,12 +122,6 @@
       "versionInfo": "1.2.1",
       "downloadLocation": "https://github.com/apple/swift-algorithms",
       "filesAnalyzed": false,
-      "checksums": [
-        {
-          "algorithm": "SHA1",
-          "checksumValue": "87e50f483c54e6efd60e885f7f5aa946cee68023"
-        }
-      ],
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "Apache-2.0 WITH Swift-exception",
       "copyrightText": "Copyright Apple Inc. and the Swift project authors",
@@ -145,6 +136,11 @@
           "referenceCategory": "OTHER",
           "referenceType": "resolved-package-identity",
           "referenceLocator": "swift-algorithms"
+        },
+        {
+          "referenceCategory": "PERSISTENT-ID",
+          "referenceType": "gitoid",
+          "referenceLocator": "gitoid:commit:sha1:87e50f483c54e6efd60e885f7f5aa946cee68023"
         }
       ]
     },
@@ -154,12 +150,6 @@
       "versionInfo": "1.7.0",
       "downloadLocation": "https://github.com/apple/swift-collections",
       "filesAnalyzed": false,
-      "checksums": [
-        {
-          "algorithm": "SHA1",
-          "checksumValue": "a66de878e87ef5a3d5d390e0f6d9002aa5541a43"
-        }
-      ],
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "Apache-2.0 WITH Swift-exception",
       "copyrightText": "Copyright Apple Inc. and the Swift project authors",
@@ -174,6 +164,11 @@
           "referenceCategory": "OTHER",
           "referenceType": "resolved-package-identity",
           "referenceLocator": "swift-collections"
+        },
+        {
+          "referenceCategory": "PERSISTENT-ID",
+          "referenceType": "gitoid",
+          "referenceLocator": "gitoid:commit:sha1:a66de878e87ef5a3d5d390e0f6d9002aa5541a43"
         }
       ]
     },
@@ -183,16 +178,10 @@
       "versionInfo": "1.1.1",
       "downloadLocation": "https://github.com/apple/swift-numerics.git",
       "filesAnalyzed": false,
-      "checksums": [
-        {
-          "algorithm": "SHA1",
-          "checksumValue": "0c0290ff6b24942dadb83a929ffaaa1481df04a2"
-        }
-      ],
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "Apache-2.0 WITH Swift-exception",
       "copyrightText": "Copyright Apple Inc. and the Swift Numerics project authors",
-      "primaryPackagePurpose": "SOURCE",
+      "primaryPackagePurpose": "LIBRARY",
       "externalRefs": [
         {
           "referenceCategory": "PACKAGE-MANAGER",
@@ -203,21 +192,20 @@
           "referenceCategory": "OTHER",
           "referenceType": "resolved-package-identity",
           "referenceLocator": "swift-numerics"
+        },
+        {
+          "referenceCategory": "PERSISTENT-ID",
+          "referenceType": "gitoid",
+          "referenceLocator": "gitoid:commit:sha1:0c0290ff6b24942dadb83a929ffaaa1481df04a2"
         }
       ]
     },
     {
       "name": "UndoKit",
       "SPDXID": "SPDXRef-Package-UndoKit",
-      "versionInfo": "0.2.2",
+      "versionInfo": "1.1.0",
       "downloadLocation": "https://github.com/Folio-Suite/UndoKit",
       "filesAnalyzed": false,
-      "checksums": [
-        {
-          "algorithm": "SHA1",
-          "checksumValue": "9d04950fb314846e701890ac3095d28056820918"
-        }
-      ],
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright 2026 the Folio Project",
@@ -226,15 +214,20 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:github/Folio-Suite/UndoKit@0.2.2"
+          "referenceLocator": "pkg:github/folio-suite/undokit@1.1.0"
         },
         {
           "referenceCategory": "OTHER",
           "referenceType": "resolved-package-identity",
           "referenceLocator": "undokit"
+        },
+        {
+          "referenceCategory": "PERSISTENT-ID",
+          "referenceType": "gitoid",
+          "referenceLocator": "gitoid:commit:sha1:b3bddbc8d85917e862b01da6b2560d8a6fc3d0ed"
         }
       ],
-      "comment": "The manifest declares a dynamic product, macOS 14 and iOS 17 minimums, Core Data model and privacy manifest resources, and a ScaleProbe executable target. No external package dependencies, plugins, or binary targets. Inspect the signed product separately for the embedded framework and resources."
+      "comment": "Dynamic Swift package product for macOS 14 and iOS 17 or later. UndoKitPersistence provides the versioned Core Data model and privacy manifest in UndoKit_UndoKitPersistence.bundle. ScaleProbe is a separate executable target. No external packages, plugins or binary targets."
     },
     {
       "name": "SwiftLintPlugins",
@@ -242,26 +235,25 @@
       "versionInfo": "0.65.1",
       "downloadLocation": "https://github.com/SimplyDanny/SwiftLintPlugins",
       "filesAnalyzed": false,
-      "checksums": [
-        {
-          "algorithm": "SHA1",
-          "checksumValue": "ef7d692fc6706e8f5628e26bcafaefa445c58a97"
-        }
-      ],
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "MIT",
-      "copyrightText": "NOASSERTION",
+      "copyrightText": "Copyright (c) 2020 Realm Inc.\nCopyright (c) 2024 Danny Mösch",
       "primaryPackagePurpose": "SOURCE",
       "externalRefs": [
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:github/SimplyDanny/SwiftLintPlugins@0.65.1"
+          "referenceLocator": "pkg:github/simplydanny/swiftlintplugins@0.65.1"
         },
         {
           "referenceCategory": "OTHER",
           "referenceType": "resolved-package-identity",
           "referenceLocator": "swiftlintplugins"
+        },
+        {
+          "referenceCategory": "PERSISTENT-ID",
+          "referenceType": "gitoid",
+          "referenceLocator": "gitoid:commit:sha1:ef7d692fc6706e8f5628e26bcafaefa445c58a97"
         }
       ]
     },
@@ -285,7 +277,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:github/realm/SwiftLint@0.65.1"
+          "referenceLocator": "pkg:github/realm/swiftlint@0.65.1"
         }
       ]
     },
@@ -295,12 +287,6 @@
       "versionInfo": "7.0.1",
       "downloadLocation": "https://github.com/actions/checkout",
       "filesAnalyzed": false,
-      "checksums": [
-        {
-          "algorithm": "SHA1",
-          "checksumValue": "3d3c42e5aac5ba805825da76410c181273ba90b1"
-        }
-      ],
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "MIT",
       "copyrightText": "NOASSERTION",
@@ -310,6 +296,11 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:github/actions/checkout@v7.0.1"
+        },
+        {
+          "referenceCategory": "PERSISTENT-ID",
+          "referenceType": "gitoid",
+          "referenceLocator": "gitoid:commit:sha1:3d3c42e5aac5ba805825da76410c181273ba90b1"
         }
       ],
       "comment": "CI action source revision; bundled JavaScript transitive dependencies are not individually enumerated."
@@ -320,12 +311,6 @@
       "versionInfo": "7.0.1",
       "downloadLocation": "https://github.com/actions/upload-artifact",
       "filesAnalyzed": false,
-      "checksums": [
-        {
-          "algorithm": "SHA1",
-          "checksumValue": "043fb46d1a93c77aae656e7c1c64a875d1fc6a0a"
-        }
-      ],
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "MIT",
       "copyrightText": "NOASSERTION",
@@ -335,6 +320,11 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:github/actions/upload-artifact@v7.0.1"
+        },
+        {
+          "referenceCategory": "PERSISTENT-ID",
+          "referenceType": "gitoid",
+          "referenceLocator": "gitoid:commit:sha1:043fb46d1a93c77aae656e7c1c64a875d1fc6a0a"
         }
       ],
       "comment": "CI action source revision; bundled JavaScript transitive dependencies are not individually enumerated."

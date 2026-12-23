@@ -53,6 +53,24 @@ later interference; recovery does not replay an accepted action.
 
 ### Persistence compatibility
 
+KitchenKit opens scene history with [UndoKit 1.1.x](../DEPENDENCIES.md#undokit-integration).
+An empty Undo or Redo returns `.noChange` and leaves the scene available.
+Only an accepted command proves a domain change.
+
+On `migrationRequired`, KitchenKit closes the V1 session and calls
+`HistoryStore.migrate` with the same working identity and a separate
+`History.sqlite.v2.sqlite` destination. UndoKit retains the original files in
+`History.sqlite.retired`. Keep that directory intact. The migration affects
+only the device-local history database. The Kitchen store, domain receipts,
+pending delivery files and draft media stay in place.
+
+After the converted session opens and KitchenKit checks eligibility, an atomic
+`History.sqlite.v2-active` marker binds that scene to the replacement. If the
+handoff stops before then, the next open retries the same paths and UndoKit
+checks the destination’s provenance. A missing active store, conflicting
+marker or unrelated destination blocks use. Never create a fresh timeline
+over retained evidence. New scenes create current-format history directly.
+
 The shared organization records
 carry two additive versioned namespaces: `organization-history-receipts-v1` and
 `organization-history-recoveries-v1`. Their version-1 payloads contain the full

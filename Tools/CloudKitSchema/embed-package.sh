@@ -17,8 +17,7 @@ for source in "$products"/PackageFrameworks/{KitchenKit,UndoKit,Collections_*_Pa
   ditto "$source" "$destination"
   codesign --force --sign "$identity" --timestamp=none "$destination"
 done
-for name in KitchenKit UndoKit; do
-  test -d "$frameworks/$name.framework"
-  bundle="${name}_${name}.bundle"
+for bundle in KitchenKit_KitchenKit.bundle UndoKit_UndoKitPersistence.bundle; do
+  test -d "$frameworks/${bundle%%_*}.framework"
   ditto "$products/$bundle" "$resources/$bundle"
 done

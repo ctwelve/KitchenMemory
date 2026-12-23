@@ -355,7 +355,7 @@ final class OrganizationHistoryPresentation {
 extension OrganizationHistoryPresentation {
   func receive(_ result: HistorySubmissionResult) {
     switch result {
-    case .accepted, .rejected: break
+    case .accepted, .noChange, .rejected: break
     case .failed, .unexecuted, .unresolved:
       failed = true
       failureMessage = .historyUndoFailureMessage

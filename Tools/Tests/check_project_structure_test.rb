@@ -638,6 +638,12 @@ class CheckProjectStructureTest < Minitest::Test
     project = File.read(File.expand_path("../../KitchenMemory.xcodeproj/project.pbxproj", __dir__))
     revision = KitchenMemory::KitchenKitPackage.revision
     contract.validate_package_linkage(project, revision)
+    assert_contract_error do
+      contract.validate_package_linkage(project.sub("upToNextMinorVersion", "upToNextMajorVersion"), revision)
+    end
+    assert_contract_error do
+      contract.validate_package_linkage(project.sub("minimumVersion = 1.1.0;", "minimumVersion = 1.0.0;"), revision)
+    end
     without_links = project.gsub("KitchenKit in Frameworks */ = {isa = PBXBuildFile; productRef",
                                  "KitchenKit in Frameworks */ = {isa = PBXBuildFile; fileRef")
     error = assert_contract_error { contract.validate_package_linkage(without_links, revision) }

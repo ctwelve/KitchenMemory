@@ -33,8 +33,8 @@ package_action build-for-testing
 # SwiftPM's optimized Bundle.module ignores PACKAGE_RESOURCE_BUNDLE_PATH.
 # The unhosted runner has no embedding app. Give its two dynamic frameworks
 # their own compiled resources, only inside this unsigned testing product.
-for module in KitchenKit UndoKit; do
-  bundle="${module}_${module}.bundle"
+for bundle in KitchenKit_KitchenKit.bundle UndoKit_UndoKitPersistence.bundle; do
+  module=${bundle%%_*}
   folder="$products/PackageFrameworks/$module.framework$resources"
   test -d "$folder"
   ditto "$products/$bundle" "$folder/$bundle"
